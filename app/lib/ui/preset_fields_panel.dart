@@ -28,8 +28,11 @@ class PresetFieldsPanel extends StatelessWidget {
     required this.patchKnobKey,
     required this.onVolume,
     required this.onBpm,
+    this.originalVolume,
+    this.originalBpm,
   });
 
+  final int? originalVolume, originalBpm;
   final int presetVolume;
   final int presetBpm;
   final bool isLoading;
@@ -48,6 +51,7 @@ class PresetFieldsPanel extends StatelessWidget {
     final patchVol = KnobControl(
       key: patchKnobKey,
       value: presetVolume,
+      resetValue: originalVolume,
       min: 0,
       max: 100,
       step: 1,
@@ -59,6 +63,7 @@ class PresetFieldsPanel extends StatelessWidget {
 
     final bpm = KnobControl(
       value: presetBpm,
+      resetValue: originalBpm,
       min: presetBpmMin,
       max: presetBpmMax,
       step: 1,

@@ -20,6 +20,29 @@ void main() {
   const modules = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
   group('detect', () {
+    test('辨識完整 Pocket Master 名稱並拒絕將 Pocket Control/QCT-4 認作音箱', () {
+      expect(
+        caps.detect(name: 'SONICAKE PocketMaster', kind: .usb),
+        DeviceModel.pocketMaster,
+      );
+      expect(
+        caps.detect(name: 'SmartBox BLE', kind: .ble),
+        DeviceModel.smartBox,
+      );
+      expect(
+        caps.detect(name: 'Pocket Control BLE', kind: .ble),
+        DeviceModel.unknown,
+      );
+      expect(
+        caps.detect(name: 'PocketControl', kind: .usb),
+        DeviceModel.unknown,
+      );
+      expect(caps.detect(name: 'QCT-4', kind: .usb), DeviceModel.unknown);
+      expect(
+        caps.detect(name: 'Pocket Other', kind: .usb),
+        DeviceModel.unknown,
+      );
+    });
     test('USB port names map to models, case-insensitively', () {
       expect(
         caps.detect(name: 'Smart Box MIDI 1', kind: .usb),

@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart'; // re-exports Matrix4 (vector_math)
 import 'package:flutter_hooks/flutter_hooks.dart';
 
 import '../model/slider_nudge.dart';
+import 'sonic_controls.dart' show SonicTip;
 import 'sonic_field.dart';
 import 'sonic_metrics.dart';
 
@@ -27,6 +28,7 @@ class KnobControl extends HookWidget {
     required this.label,
     required this.onChanged,
     this.unit,
+    this.resetValue,
     this.isEnabled = true,
     this.size = 120,
     this.isHoldToTurnOnTouch = false,
@@ -48,6 +50,7 @@ class KnobControl extends HookWidget {
   /// How long a finger rests on a hold-to-turn knob before it turns.
   static const Duration _holdToTurnDelay = Duration(milliseconds: 200);
 
+  final num? resetValue;
   final num value;
   final num min;
   final num max;
@@ -67,6 +70,9 @@ class KnobControl extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final isEditing = useState(false);
+    final optionAtPointerDown = useRef(false);
+    final lastDialTap = useRef<DateTime?>(null);
+    final lastDialPosition = useRef<Offset?>(null);
     final dragValue = useState<double>(0); // unsnapped accumulator (no drift)
     // The hold-to-turn drag's last offset (dy); null until its first move.
     final holdDy = useRef<double?>(null);
@@ -88,7 +94,10 @@ class KnobControl extends HookWidget {
       onChanged(snapToStep(dragValue.value, step));
     }
 
-    void dragStart(DragStartDetails d) => dragValue.value = value.toDouble();
+    void dragStart(DragStartDetails d) {
+      lastDialTap.value = null;
+      dragValue.value = value.toDouble();
+    }
 
     void dragUpdate(DragUpdateDetails d) => turnBy(d.delta.dy);
 
@@ -170,6 +179,10 @@ class KnobControl extends HookWidget {
     };
 
     void startEdit() {
+      if (optionAtPointerDown.value && resetValue != null) {
+        onChanged(resetValue!);
+        return;
+      }
       final text = '$value';
 
       // Compact (phones): open with the whole value selected, so the first
@@ -222,6 +235,27 @@ class KnobControl extends HookWidget {
       return () => editorFocus.removeListener(onFocusChange);
     });
 
+    void dialTap(TapUpDetails details) {
+      if (optionAtPointerDown.value && resetValue != null) {
+        lastDialTap.value = null;
+        onChanged(resetValue!);
+        return;
+      }
+      final now = DateTime.now();
+      final previous = lastDialTap.value;
+      final position = lastDialPosition.value;
+      if (previous != null &&
+          now.difference(previous) <= const Duration(milliseconds: 300) &&
+          position != null &&
+          (position - details.globalPosition).distance < 18) {
+        lastDialTap.value = null;
+        startEdit();
+      } else {
+        lastDialTap.value = now;
+        lastDialPosition.value = details.globalPosition;
+      }
+    }
+
     final knob = MouseRegion(
       cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: SizedBox(
@@ -237,6 +271,7 @@ class KnobControl extends HookWidget {
           // which onSignal handles.
           child: GestureDetector(
             supportedDevices: const {.mouse, .trackpad},
+            onTapUp: isEnabled ? dialTap : null,
             onPanStart: isEnabled ? dragStart : null,
             onPanUpdate: isEnabled ? dragUpdate : null,
             child: RawGestureDetector(
@@ -290,6 +325,7 @@ class KnobControl extends HookWidget {
             // the digits (~16x21 px on a phone). Regular keeps today's
             // digits-only target.
             behavior: metrics.isCompact ? .opaque : .deferToChild,
+            onTap: isEnabled ? startEdit : null,
             onDoubleTap: isEnabled ? startEdit : null,
             child: SizedBox(
               width: size,
@@ -304,19 +340,27 @@ class KnobControl extends HookWidget {
 
     // A vertical cell — value on top, knob, name below — so cells sit side by
     // side in a Wrap like the knobs on a hardware unit.
-    return Padding(
-      padding: EdgeInsets.all(metrics.knobCellPadding),
-      child: Column(
-        mainAxisSize: .min,
-        children: [
-          readout,
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 2),
-            child: knob,
+    return SonicTip(
+      message:
+          'Click the number or double-click the dial to type. Shift-drag for fine adjustment.${resetValue == null ? '' : ' Option-click restores the loaded preset value.'}',
+      child: Listener(
+        onPointerDown: (_) =>
+            optionAtPointerDown.value = HardwareKeyboard.instance.isAltPressed,
+        child: Padding(
+          padding: EdgeInsets.all(metrics.knobCellPadding),
+          child: Column(
+            mainAxisSize: .min,
+            children: [
+              readout,
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 2),
+                child: knob,
+              ),
+              if (label.isNotEmpty)
+                Text(label.toUpperCase(), style: metrics.knobLabelStyle),
+            ],
           ),
-          if (label.isNotEmpty)
-            Text(label.toUpperCase(), style: metrics.knobLabelStyle),
-        ],
+        ),
       ),
     );
   }

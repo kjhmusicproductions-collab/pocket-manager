@@ -1,4 +1,4 @@
-# Pocket Manager — test preview
+# Pocket Manager 1.0.0 — by KJH Productions (test preview)
 
 KJH Productions' independent editor for SONICAKE Pocket Master / Smart Box, based on [SonicMaster](https://github.com/Skyggedans/SonicMaster), upstream revision `931a68f4ee06263e1eb622ee0fccf9f84d2b9751`. Existing Flutter architecture and device-specific command data are retained. Internal `tonedock-*` file/storage identifiers preserve this work-in-progress session's data compatibility.
 
@@ -6,12 +6,22 @@ KJH Productions' independent editor for SONICAKE Pocket Master / Smart Box, base
 
 ## P0 additions
 
-- Reorder with the dedicated right-side grip and insertion line. Other rows shift. Double-click the preset name to rename inline; Escape cancels. Alt + Up / Down on a focused grip opens the same one-slot movement review.
+- Reorder with the dedicated right-side grip and insertion line. Other rows shift. The pencil beside the current preset opens Rename without switching slots; double-clicking a row name also remains available. Escape cancels. Alt + Up / Down on a focused grip opens the same one-slot movement review.
 - Hardware Save / Save As and overwrite operations validate the complete plan, persist a recovery backup, write, reselect, then compare content and name readback before reporting success.
 - Software Library save, delete and batch import/export are separate from hardware slots. A library load changes the current live edits; Save chooses the hardware destination.
 - Duplicate / initialize / restore review their destination and share the guarded transaction. Initialization uses a bypassed normal-mode template; a clone-mode template is rejected rather than claiming a bypass that the device may not honor.
 - Back up all 50 User presets, export an active setlist, and keep the last three overwrite recovery points. Interrupted writes stop; Recovery retains the backup and intended drafts. The protocol does not offer an atomic multi-slot transaction.
-- App-connected setlists wrap forward/backward, e.g. 01–10. They do not reprogram standalone navigation or Pocket Control.
+- App-connected setlists wrap forward/backward, e.g. 01–10, including physical pedal +1/-1 notifications. Out-of-range starting slots return to the list on the next step. The hardware may briefly sound its original next slot before redirection. This does not reprogram standalone navigation or Pocket Control.
+
+## 1.0.0 workflow improvements
+
+Save comes first in the toolbar; Preset Manager follows, and the gear for global device settings sits at the right. Import/export live inside Preset Manager. Text captions and monospace hover tips explain these actions. The original butler logo is generated from one SVG source; install icons use the same source.
+
+Hover a chain block and press Space to enable/bypass it. Text inputs and modal routes are protected from this shortcut. Click a parameter number or double-click its dial to type; Option/Alt-click restores the value captured when the current preset was loaded, rather than the effect factory default. Model changes never reuse unrelated parameter scales. Management text uses the bundled OFL-licensed Inter font; hardware readouts retain their existing metrics. Hover tips do not consume touch drags, and reduced-motion settings stop decorative loading motion.
+
+The reported move failure occurred before destination writes because a preset-name request timed out. Name reads now make up to three attempts (8/10/12 seconds), reject unrelated reply types and require all 50 User names. Cached names are never substituted for hardware verification. The physical result of this fix still requires the user's test.
+
+See [tomorrow's test guide](docs/TESTING_1_0_0.md).
 
 ## Boundaries
 
@@ -30,7 +40,7 @@ bash tools/build_web.sh --release --base-href /pocket-manager/
 
 The build script includes the existing DSP worker; a bare Flutter web build omits that worker. GitHub Pages uses `.github/workflows/pages.yml`, branch `main`. `/build-info.json` records the deployed source SHA and preview status. Original native packaging remains historical upstream configuration and is not a released Pocket Manager installer.
 
-See [P0 acceptance](docs/p0-acceptance.md), [verification](docs/P0_VERIFICATION.md) and [hardware compatibility](docs/HARDWARE_COMPATIBILITY.md). Full local suite: 898 passed, 2 skipped due to the absent upstream local-only NAM fixture. Golden images were reviewed on macOS / Flutter 3.44.2; Linux and Windows pixel parity is unverified.
+See [P0 acceptance](docs/p0-acceptance.md), [verification](docs/P0_VERIFICATION.md) and [hardware compatibility](docs/HARDWARE_COMPATIBILITY.md). Full local suite: 909 passed, 2 skipped due to the absent upstream local-only NAM fixture. Golden images were reviewed on macOS / Flutter 3.44.2; Linux and Windows pixel parity is unverified.
 
 ## Credits and license
 

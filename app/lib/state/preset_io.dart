@@ -157,7 +157,12 @@ Future<bool> movePresetSlots(WidgetRef ref, int source, int boundary) async {
   String? backup;
   try {
     session.requireSupportedModel();
-    names.addAll(await session.readNames());
+    names.addAll(
+      await session.readNames(
+        onAttempt: (attempt) =>
+            status.state = 'Reading hardware preset names ($attempt/3)…',
+      ),
+    );
     final slots = mapping.keys.toList()..sort();
     for (final slot in slots) {
       final preset = PresetRef(.user, slot);

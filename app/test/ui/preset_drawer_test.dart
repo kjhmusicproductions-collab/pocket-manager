@@ -47,7 +47,10 @@ Finder get _save =>
 
 /// The rail footer's plate (its top hairline and padding).
 Finder get _footer => find
-    .ancestor(of: find.text('by Skyggedans'), matching: find.byType(Container))
+    .ancestor(
+      of: find.text('by KJH Productions'),
+      matching: find.byType(Container),
+    )
     .first;
 
 /// The drawer row of the preset in [slot].
@@ -219,7 +222,10 @@ void main() {
 
       await _openDrawer(tester);
       // tune sits right of the panel, under the scrim.
-      await tester.tap(find.byIcon(Icons.tune), warnIfMissed: false);
+      await tester.tap(
+        find.byIcon(Icons.settings_outlined),
+        warnIfMissed: false,
+      );
       await tester.pumpAndSettle();
 
       expect(container.read(presetDrawerOpenProvider), isFalse);
@@ -259,7 +265,7 @@ void main() {
         find.text('FACTORY'),
         find.byType(EditableText),
         find.text('P02'),
-        find.text('by Skyggedans'),
+        find.text('by KJH Productions'),
       ]) {
         expect(
           find.descendant(of: _drawerList, matching: finder),
@@ -337,7 +343,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(tester.getSize(_drawerHeader), const Size(railWidth, 48));
 
-        await tester.ensureVisible(find.text('by Skyggedans'));
+        await tester.ensureVisible(find.text('by KJH Productions'));
         await tester.pump();
 
         expectWithin(
@@ -745,11 +751,11 @@ void main() {
 
       final semantics = tester.ensureSemantics();
 
-      expect(find.bySemanticsLabel('by Skyggedans'), findsNothing);
+      expect(find.bySemanticsLabel('by KJH Productions'), findsNothing);
 
       await _openDrawer(tester);
 
-      expect(find.bySemanticsLabel('by Skyggedans'), findsOneWidget);
+      expect(find.bySemanticsLabel('by KJH Productions'), findsOneWidget);
       semantics.dispose();
     });
 

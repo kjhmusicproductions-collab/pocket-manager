@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../model/preset_ref.dart';
+import '../model/preset_setlist.dart';
 import '../protocol/inbound_message.dart';
 import 'data_providers.dart';
+import 'device_providers.dart';
 import 'names_providers.dart';
+import 'preset_manager.dart';
 import 'preset_providers.dart';
 
 /// A device-originated change worth mirroring into the UI.
@@ -161,6 +164,31 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
     case null:
       return;
     case PresetSelected(:final preset):
+      final target =
+          ref.read(useSetlistProvider) && ref.read(connectionStateProvider)
+          ? redirectedHardwareSetlistStep(
+              ref.read(activeSetlistProvider),
+              ref.read(currentPresetProvider),
+              preset,
+            )
+          : null;
+      ref.read(presetOriginalValuesProvider.notifier).state = null;
+      if (target != null) {
+        _modifiedDebounce?.cancel();
+        ref.read(presetModifiedProvider.notifier).state = false;
+        unawaited(() async {
+          await loadPreset(ref, target);
+          if (ref.read(currentPresetProvider) == target) {
+            ref.read(presetLoadStatusProvider.notifier).state =
+                'Setlist: ${preset.label} redirected to ${target.label}. App-connected routing; standalone slots unchanged.';
+          } else {
+            ref.read(currentPresetProvider.notifier).state = null;
+            ref.read(presetLoadStatusProvider.notifier).state =
+                'Setlist routing was not acknowledged. Reconnect to resync the physical preset.';
+          }
+        }());
+        return;
+      }
       ref.read(currentPresetProvider.notifier).state = preset;
       ref.read(presetDraftNameProvider.notifier).state = null;
       // Follow the pedal's bank so the rail lists (and highlights) the new

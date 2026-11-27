@@ -32,11 +32,17 @@ class _Service extends DeviceService {
   final String dump;
   final frames = <String>[];
   bool ack = true;
+  int nameReads = 0;
+  int missingNameReplies = 0;
   bool rejectSelection = false;
   @override
   Future<String?> requestPresetNames({
     Duration timeout = const Duration(seconds: 2),
-  }) async => presetNamesDump;
+  }) async {
+    nameReads++;
+    return nameReads <= missingNameReplies ? null : presetNamesDump;
+  }
+
   @override
   Future<String?> requestStateDump({
     Duration timeout = const Duration(seconds: 1),
@@ -142,6 +148,17 @@ void main() {
       throwsStateError,
     );
     expect(service.frames, isEmpty);
+  });
+  test('名稱多封包逾時可重讀，第三次完整回覆才允許使用', () async {
+    final service = _Service(u01StateDump)..missingNameReplies = 2;
+    final names = await PresetSession(
+      service,
+      data,
+      DeviceModel.smartBox,
+    ).readNames();
+    expect(service.nameReads, 3);
+    expect(names.keys.where((p) => p.bank == .user), hasLength(50));
+    expect(service.frames, isEmpty); // Reads never start a destination write.
   });
   test('未知設備不會建立寫入計畫', () async {
     final snapshot = await PresetSession(

@@ -85,7 +85,10 @@ Future<String> writePresetTargets(
         },
     };
   });
-  final names = await session.readNames();
+  final names = await session.readNames(
+    onAttempt: (attempt) => ref.read(presetLoadStatusProvider.notifier).state =
+        'Verifying hardware preset names ($attempt/3)…',
+  );
   final id =
       await PresetTransaction(
         SessionSlotAccess(

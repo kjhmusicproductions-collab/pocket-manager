@@ -92,9 +92,8 @@ void main() {
     await pumpPage(tester, size: phone);
 
     for (final icon in [
-      Icons.tune,
-      Icons.file_download,
-      Icons.file_upload,
+      Icons.settings_outlined,
+      Icons.library_music,
       Icons.save,
     ]) {
       expect(

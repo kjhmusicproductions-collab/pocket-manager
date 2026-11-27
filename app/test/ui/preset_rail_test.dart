@@ -351,7 +351,7 @@ void main() {
       expect(find.text('FACTORY'), findsOneWidget);
       expect(find.byType(EditableText), findsOneWidget);
       expect(find.byType(PresetChip), findsNWidgets(50));
-      expect(find.text('by Skyggedans'), findsOneWidget);
+      expect(find.text('by KJH Productions'), findsOneWidget);
       expect((currentRowKey.currentWidget! as PresetChip).slot, 'P07');
     },
   );

@@ -5,7 +5,6 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../state/device_providers.dart';
 import '../state/names_providers.dart';
-import '../state/preset_io.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -15,6 +14,7 @@ import 'global_settings_dialog.dart';
 import 'preset_manager_dialog.dart';
 import 'preset_rail.dart';
 import 'save_preset_dialog.dart';
+import 'slot_exchange_dialog.dart';
 import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 import 'window_controls.dart';
@@ -51,23 +51,23 @@ class SonicLogo extends StatelessWidget {
       fit: BoxFit.scaleDown,
       alignment: Alignment.centerLeft,
       child: Row(
-      mainAxisSize: .min,
-      children: [
-        SvgPicture.asset(
-          'assets/images/tonedock_symbol.svg',
-          width: 26,
-          height: 26,
-        ),
-        const SizedBox(width: 8),
-        Text(
-          'POCKET MANAGER',
-          style: AppText.moduleTitle.copyWith(
-            fontSize: 18,
-            letterSpacing: 1,
-            color: Palette.textPrimary,
+        mainAxisSize: .min,
+        children: [
+          SvgPicture.asset(
+            'assets/images/pocket_manager.svg',
+            width: 26,
+            height: 26,
           ),
-        ),
-      ],
+          const SizedBox(width: 8),
+          Text(
+            'POCKET MANAGER',
+            style: AppText.moduleTitle.copyWith(
+              fontSize: 18,
+              letterSpacing: 1,
+              color: Palette.textPrimary,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -101,10 +101,10 @@ class TopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final metrics = SonicMetrics.of(context);
     final isCompact = metrics.isCompact;
+    final showCaptions = !isCompact;
     final isConnected = ref.watch(connectionStateProvider);
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
-    final state = ref.watch(currentPresetStateProvider);
     final names = ref.watch(presetNamesProvider);
     final isModified = ref.watch(presetModifiedProvider);
 
@@ -114,6 +114,13 @@ class TopBar extends ConsumerWidget {
             name: ref.watch(presetDraftNameProvider) ?? names[current] ?? '',
             isModified: isModified,
             isCompact: isCompact,
+            onRename: isLoading
+                ? null
+                : () => showPresetRenameDialog(
+                    context,
+                    current,
+                    ref.read(presetDraftNameProvider) ?? names[current] ?? '',
+                  ),
           )
         : null;
 
@@ -157,55 +164,32 @@ class TopBar extends ConsumerWidget {
                         ),
                         const FullscreenButton(),
                       ] else ...[
-                        ?well,
-                        const Spacer(),
+                        Expanded(
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: well,
+                          ),
+                        ),
                       ],
                       SonicIconButton(
+                        icon: Icons.save,
+                        label: 'Save / Save As to a hardware User slot',
+                        caption: showCaptions ? 'Save' : null,
+                        padding: metrics.topBarIconPadding,
+                        onPressed:
+                            (isConnected && !isLoading && current != null)
+                            ? () => showSavePresetDialog(context)
+                            : null,
+                      ),
+                      SonicIconButton(
                         icon: Icons.library_music,
+                        caption: showCaptions ? 'Presets' : null,
                         label:
                             'Preset Manager: Hardware, Library, Recovery and Setlist',
                         padding: metrics.topBarIconPadding,
                         onPressed: isLoading
                             ? null
                             : () => showPresetManager(context),
-                      ),
-                      SonicIconButton(
-                        icon: Icons.tune,
-                        padding: metrics.topBarIconPadding,
-                        onPressed: (isConnected && !isLoading)
-                            ? () {
-                                refreshGlobalSettings(ref);
-                                showSonicDialog<void>(
-                                  context: context,
-                                  builder: (_) => const GlobalSettingsDialog(),
-                                );
-                              }
-                            : null,
-                      ),
-                      // Export writes the preset out to a file on disk (arrow
-                      // down, "save"); import reads a file in and pushes it to
-                      // the pedal (arrow up).
-                      SonicIconButton(
-                        icon: Icons.file_download,
-                        padding: metrics.topBarIconPadding,
-                        onPressed: (isConnected && !isLoading && state != null)
-                            ? () => exportPreset(ref)
-                            : null,
-                      ),
-                      SonicIconButton(
-                        icon: Icons.file_upload,
-                        padding: metrics.topBarIconPadding,
-                        onPressed: (isConnected && !isLoading)
-                            ? () => importPreset(ref)
-                            : null,
-                      ),
-                      SonicIconButton(
-                        icon: Icons.save,
-                        padding: metrics.topBarIconPadding,
-                        onPressed:
-                            (isConnected && !isLoading && current != null)
-                            ? () => showSavePresetDialog(context)
-                            : null,
                       ),
                       // Developer/protocol-RE console — debug builds only. It
                       // streams raw MIDI and writes a capture log to disk, so it
@@ -248,6 +232,22 @@ class TopBar extends ConsumerWidget {
                           ),
                         ),
                       ),
+                      SonicIconButton(
+                        icon: Icons.settings_outlined,
+                        label:
+                            'Device settings: backlight, MIDI and model selection',
+                        caption: showCaptions ? 'Settings' : null,
+                        padding: metrics.topBarIconPadding,
+                        onPressed: (isConnected && !isLoading)
+                            ? () {
+                                refreshGlobalSettings(ref);
+                                showSonicDialog<void>(
+                                  context: context,
+                                  builder: (_) => const GlobalSettingsDialog(),
+                                );
+                              }
+                            : null,
+                      ),
                       if (isDesktopWindow) const SizedBox(width: 8),
                       if (isDesktopWindow) const WindowControls(),
                     ],
@@ -286,8 +286,10 @@ class _PresetWell extends StatelessWidget {
     required this.name,
     required this.isModified,
     required this.isCompact,
+    this.onRename,
   });
 
+  final VoidCallback? onRename;
   final String slot;
   final String name;
   final bool isModified;
@@ -318,8 +320,15 @@ class _PresetWell extends StatelessWidget {
           PresetSlotChip(slot),
           if (name.isNotEmpty) ...[
             const SizedBox(width: 8),
-            if (isCompact) Flexible(child: nameBox) else nameBox,
+            Flexible(child: nameBox),
           ],
+          SonicIconButton(
+            icon: Icons.edit_outlined,
+            label: 'Rename current preset',
+            size: 16,
+            padding: const EdgeInsets.all(4),
+            onPressed: onRename,
+          ),
           // Unsaved-edits marker, kept outside the ellipsizing name box so a
           // long name can't truncate it. "✱" is not in Oswald: the forced
           // Oswald strut keeps its fallback face's taller line from growing

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_model.dart';
 import '../device/transport.dart';
+import '../model/device_capabilities.dart';
 import 'connection_prefs.dart';
 import 'data_providers.dart';
 import 'device_providers.dart';
@@ -21,8 +22,12 @@ Future<bool> connectAndSync(
   required String statusOnSuccess,
 }) async {
   final kind = ref.read(transportKindProvider);
-  if (target?.toLowerCase().contains('pocket control') == true ||
-      target?.toLowerCase().contains('matribox') == true) {
+  if (isPocketControlName(target)) {
+    throw StateError(
+      'Pocket Control detected: this is a controller. Its configuration adapter is not available; no amp-editor commands were sent.',
+    );
+  }
+  if (target?.toLowerCase().contains('matribox') == true) {
     throw StateError(
       'This editor protocol supports Pocket Master / Smart Box only. Pocket Control configuration is not implemented.',
     );

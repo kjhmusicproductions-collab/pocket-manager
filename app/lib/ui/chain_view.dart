@@ -344,6 +344,8 @@ class _DashPainter extends CustomPainter {
 
 /// Assembles the module cards into a reorderable horizontal signal chain,
 /// wired to the decoded preset state and edit providers.
+final hoveredModuleProvider = StateProvider<int?>((_) => null);
+
 class ChainView extends ConsumerWidget {
   const ChainView({super.key});
 
@@ -379,7 +381,7 @@ class ChainView extends ConsumerWidget {
       return effectDisplayName(fx, data.effects, userNames);
     }
 
-    ModuleCard card(String m, double width, {bool draggable = true}) {
+    Widget card(String m, double width, {bool draggable = true}) {
       final isOn = state.moduleStates[m] ?? false;
       final sid = slotId(m);
       final fs = sid == null
@@ -390,21 +392,34 @@ class ChainView extends ConsumerWidget {
               sid,
             );
 
-      return ModuleCard(
-        iconId: data?.modules.idOf(m) ?? 0,
-        name: m,
-        effect: effectName(m),
-        isOn: isOn,
-        isSelected: editId(m) == selectedModule,
-        isEnabled: !isLoading && sid != null,
-        footswitch: fs,
-        draggable: draggable,
-        width: width,
-        onSelect: () =>
-            ref.read(selectedModuleProvider.notifier).state = editId(m),
-        onToggle: (isLoading || sid == null)
-            ? null
-            : () => toggleModule(ref, sid, !isOn),
+      return SonicTip(
+        message:
+            '$m: click to edit. Hover + Space enables / bypasses the block.',
+        child: MouseRegion(
+          key: ValueKey('module-hover-$m'),
+          onEnter: (_) => ref.read(hoveredModuleProvider.notifier).state = sid,
+          onExit: (_) {
+            if (ref.read(hoveredModuleProvider) == sid) {
+              ref.read(hoveredModuleProvider.notifier).state = null;
+            }
+          },
+          child: ModuleCard(
+            iconId: data?.modules.idOf(m) ?? 0,
+            name: m,
+            effect: effectName(m),
+            isOn: isOn,
+            isSelected: editId(m) == selectedModule,
+            isEnabled: !isLoading && sid != null,
+            footswitch: fs,
+            draggable: draggable,
+            width: width,
+            onSelect: () =>
+                ref.read(selectedModuleProvider.notifier).state = editId(m),
+            onToggle: (isLoading || sid == null)
+                ? null
+                : () => toggleModule(ref, sid, !isOn),
+          ),
+        ),
       );
     }
 

@@ -82,7 +82,9 @@ class SonicToggle extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.all(m * 0.85),
                     child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 160),
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 160),
                       opacity: value ? 1 : 0,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
@@ -108,7 +110,9 @@ class SonicToggle extends StatelessWidget {
                 ),
                 // sliding knob
                 AnimatedPositioned(
-                  duration: const Duration(milliseconds: 160),
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 160),
                   curve: const Cubic(0.4, 0.15, 0.3, 1),
                   top: m,
                   left: value ? m + travel : m,
@@ -911,7 +915,9 @@ class _DropdownTrigger extends StatelessWidget {
           const SizedBox(width: 8),
           AnimatedRotation(
             turns: isOpen ? 0.5 : 0,
-            duration: const Duration(milliseconds: 180),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 180),
             child: const Icon(
               Icons.keyboard_arrow_down,
               size: 22,
@@ -1236,11 +1242,15 @@ class SonicSpinner extends HookWidget {
       duration: const Duration(milliseconds: 900),
     );
 
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     useEffect(() {
-      controller.repeat();
-
+      if (reduceMotion) {
+        controller.stop();
+      } else {
+        controller.repeat();
+      }
       return null;
-    }, const []);
+    }, [reduceMotion]);
 
     return SizedBox(
       width: size,
@@ -1289,6 +1299,28 @@ class _SpinnerPainter extends CustomPainter {
 
 /// A Material-free icon button: a tappable [Icon] with no ripple. Dims when
 /// [onPressed] is null.
+/// A tooltip that also works when a control is embedded without a Navigator.
+class SonicTip extends StatelessWidget {
+  const SonicTip({super.key, required this.message, required this.child});
+  final String message;
+  final Widget child;
+  @override
+  Widget build(BuildContext context) {
+    if (Overlay.maybeOf(context) == null) {
+      return Semantics(tooltip: message, child: child);
+    }
+    return Tooltip(
+      message: message,
+      triggerMode: TooltipTriggerMode.manual,
+      excludeFromSemantics: true,
+      textStyle: AppText.hoverTip,
+      waitDuration: const Duration(milliseconds: 600),
+      showDuration: const Duration(seconds: 4),
+      child: child,
+    );
+  }
+}
+
 class SonicIconButton extends StatelessWidget {
   const SonicIconButton({
     super.key,
@@ -1296,12 +1328,14 @@ class SonicIconButton extends StatelessWidget {
     required this.onPressed,
     this.size = 22,
     this.label,
+    this.caption,
     this.color,
     this.padding = const EdgeInsets.all(8),
   });
 
   final IconData icon;
   final String? label;
+  final String? caption;
   final VoidCallback? onPressed;
   final double size;
   final Color? color;
@@ -1311,7 +1345,7 @@ class SonicIconButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final isEnabled = onPressed != null;
 
-    return MouseRegion(
+    final button = MouseRegion(
       cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
       child: GestureDetector(
         behavior: .opaque,
@@ -1320,16 +1354,35 @@ class SonicIconButton extends StatelessWidget {
           opacity: isEnabled ? 1 : 0.4,
           child: Padding(
             padding: padding,
-            child: Icon(
-              icon,
-              size: size,
-              color: color ?? Palette.textPrimary,
-              semanticLabel: label,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  icon,
+                  size: size,
+                  color: color ?? Palette.textPrimary,
+                  semanticLabel: label,
+                ),
+                if (caption != null) ...[
+                  const SizedBox(height: 2),
+                  ExcludeSemantics(
+                    child: Text(
+                      caption!,
+                      style: AppText.uiHint.copyWith(
+                        fontSize: 11,
+                        height: 1.2,
+                        color: Palette.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
             ),
           ),
         ),
       ),
     );
+    return label == null ? button : SonicTip(message: label!, child: button);
   }
 }
 

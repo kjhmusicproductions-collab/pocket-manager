@@ -17,6 +17,38 @@ import 'app_colors.dart';
 /// verbatim. Only [monoLog] deliberately opts out of the display face.
 abstract final class AppText {
   static const String _display = 'Oswald';
+  // Readable management UI; hardware parameter displays retain their existing metrics.
+  static const uiBody = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 13,
+    height: 1.5,
+    color: Palette.textMuted,
+  );
+  static const uiTitle = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    color: Palette.textPrimary,
+  );
+  static const uiHint = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 12,
+    height: 1.5,
+    color: Palette.textMuted,
+  );
+  static const uiLabel = TextStyle(
+    fontFamily: 'Inter',
+    fontSize: 13,
+    height: 1.4,
+    fontWeight: FontWeight.w600,
+    color: Palette.textPrimary,
+  );
+  static const hoverTip = TextStyle(
+    fontFamily: 'monospace',
+    fontSize: 12,
+    height: 1.4,
+    color: Palette.textPrimary,
+  );
 
   /// Section header on the preset rail.
   static const TextStyle railHeader = TextStyle(

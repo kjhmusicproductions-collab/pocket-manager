@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Tooltip;
+import 'package:flutter/material.dart' show Tooltip, Scrollbar;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -12,6 +12,7 @@ import '../model/preset_ref.dart';
 import '../model/preset_setlist.dart';
 import '../state/device_providers.dart';
 import '../state/file_download.dart';
+import '../state/preset_io.dart';
 import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../state/preset_storage.dart';
@@ -30,6 +31,7 @@ class PresetManagerDialog extends HookConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final tab = useState('Hardware');
+    final scrollController = useScrollController();
     final busy = useState(false);
     final revision = useState(0);
     final message = useState<String?>(null);
@@ -92,18 +94,28 @@ class PresetManagerDialog extends HookConsumerWidget {
           current == null
               ? 'No hardware preset loaded'
               : 'Current hardware slot: ${current.label}${dirty ? ' · unsaved edits' : ''}',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
         const Text(
           'Save / Save As write the current edits to a hardware User slot. Software Library stores a separate local copy.',
-          style: AppText.inputHint,
+          style: AppText.uiHint,
         ),
         const SizedBox(height: 12),
         Wrap(
           spacing: 8,
           runSpacing: 8,
           children: [
+            button(
+              'Import preset JSON',
+              () => importPreset(ref),
+              enabled: connected && current != null && !dirty,
+            ),
+            button(
+              'Export current edits JSON',
+              () => exportPreset(ref),
+              enabled: connected && current != null,
+            ),
             button(
               'Save current to Library',
               () => saveCurrentToLibrary(ref),
@@ -122,7 +134,7 @@ class PresetManagerDialog extends HookConsumerWidget {
           ],
         ),
         const SizedBox(height: 14),
-        const Text('Destination User slot', style: AppText.inputLabel),
+        const Text('Destination User slot', style: AppText.uiLabel),
         const SizedBox(height: 6),
         SonicDropdown<int>(
           value: target.value,
@@ -137,7 +149,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         const SizedBox(height: 8),
         const Text(
           'Duplicate copies the loaded sound. Initialize replaces the destination with a bypassed template; it does not remove a physical slot. Both create a local recovery backup before writing.',
-          style: AppText.inputHint,
+          style: AppText.uiHint,
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -164,7 +176,7 @@ class PresetManagerDialog extends HookConsumerWidget {
           const SizedBox(height: 12),
           Text(
             'Replace ${PresetRef(.user, hardwareAction.value!.slot).label} with ${hardwareAction.value!.clear ? 'a bypassed template' : 'the current sound'}? Its existing content will be backed up before writing.',
-            style: AppText.dialogBody,
+            style: AppText.uiBody,
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -194,7 +206,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         const SizedBox(height: 14),
         const Text(
           'User preset backups contain parameters, chain order, names and footswitch assignments. Custom IR/NAM audio binaries and firmware are not embedded. Keep those original files separately.',
-          style: AppText.inputHint,
+          style: AppText.uiHint,
         ),
       ]);
     } else if (tab.value == 'Library') {
@@ -202,7 +214,7 @@ class PresetManagerDialog extends HookConsumerWidget {
       sections.addAll([
         const Text(
           'Software Library · stored on this computer/browser',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -221,12 +233,12 @@ class PresetManagerDialog extends HookConsumerWidget {
         if (library.isEmpty)
           const Text(
             'Import presets or save the current sound to build your library. This does not write hardware.',
-            style: AppText.dialogBody,
+            style: AppText.uiBody,
           ),
         for (final raw in library) ...[
           Text(
             (raw['preset']['presetName'] as String?) ?? 'Untitled',
-            style: AppText.inputLabel,
+            style: AppText.uiLabel,
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -256,12 +268,12 @@ class PresetManagerDialog extends HookConsumerWidget {
       sections.addAll([
         const Text(
           'Recovery · last three automatic overwrite backups',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
         const Text(
           'Choose a local recovery point or import an exported backup. Review its affected slots before restoring. Restoration also backs up the current destinations.',
-          style: AppText.inputHint,
+          style: AppText.uiHint,
         ),
         const SizedBox(height: 8),
         button('Open backup JSON', () async {
@@ -271,13 +283,13 @@ class PresetManagerDialog extends HookConsumerWidget {
           const SizedBox(height: 12),
           const Text(
             'Drafts from the last incomplete write · these are intended edits, not the overwritten originals',
-            style: AppText.inputLabel,
+            style: AppText.uiLabel,
           ),
           for (final entry in drafts.entries) ...[
             const SizedBox(height: 6),
             Text(
               'P${entry.key} · ${entry.value['presetName']}',
-              style: AppText.dialogBody,
+              style: AppText.uiBody,
             ),
             Wrap(
               spacing: 8,
@@ -307,7 +319,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         for (final raw in recovery) ...[
           Text(
             'Backup ${raw['id']} · ${(raw['backup']['slots'] as Map).length} slots',
-            style: AppText.inputLabel,
+            style: AppText.uiLabel,
           ),
           const SizedBox(height: 6),
           Wrap(
@@ -335,7 +347,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         if (pending.value != null) ...[
           Text(
             'Restore ${pending.value!.slots.length} User slots: ${pending.value!.slots.keys.join(', ')}',
-            style: AppText.dialogBody,
+            style: AppText.uiBody,
           ),
           const SizedBox(height: 8),
           button(
@@ -353,12 +365,12 @@ class PresetManagerDialog extends HookConsumerWidget {
       sections.addAll([
         const Text(
           'Active setlist · app-connected navigation',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
         const Text(
-          'Enter User slots in performance order (1-10 or 1,3,7). Next / Previous wrap within this list. This setting does not change the pedal’s standalone navigation or program Pocket Control.',
-          style: AppText.inputHint,
+          'Enter User slots in performance order (1-10 or 1,3,7). Next / Previous wrap within this list. Physical footswitch steps are redirected while this app is connected; the original next slot may sound briefly. Standalone navigation and Pocket Control programming are unchanged.',
+          style: AppText.uiHint,
         ),
         const SizedBox(height: 8),
         SonicField(controller: setlistText, hintText: '1-10'),
@@ -387,22 +399,25 @@ class PresetManagerDialog extends HookConsumerWidget {
         const SizedBox(height: 16),
         const Text(
           'Pocket Control · configuration protocol not verified',
-          style: AppText.inputLabel,
+          style: AppText.uiLabel,
         ),
         const SizedBox(height: 8),
         const Text(
           'Officially documented: four programmable switches, PC/CC/Note messages and standalone host operation. Pocket Manager does not yet read/write its configurations. Range-limited standalone Next/Previous, bypass and tap mappings require device-specific protocol captures; no unsupported configuration commands are sent.',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
       ]);
     }
     if (tab.value == 'Credits') {
       sections.addAll([
-        const Text('Pocket Manager · KJH Productions · TEST', style: AppText.dialogBody),
+        const Text(
+          'Pocket Manager · KJH Productions · TEST',
+          style: AppText.uiBody,
+        ),
         const SizedBox(height: 12),
         const Text(
           'Independent work in progress based on SonicMaster. Original copyright © 2026 Andrii Klaptsov (Skyggedans), MIT License. The complete license and copyright notices remain included in the source distribution.',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
         const SizedBox(height: 12),
         button('Copy SonicMaster source link', () async {
@@ -417,7 +432,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         const SizedBox(height: 12),
         const Text(
           'PocketEdit by suckyble informed the workflow research. Its code and graphic assets are not bundled: no explicit source license was found during this review.',
-          style: AppText.dialogBody,
+          style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
         button('Copy PocketEdit reference link', () async {
@@ -430,7 +445,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         const SizedBox(height: 12),
         const Text(
           'Added by KJH Productions: guarded hardware slot transactions, recovery journals, separate Software Library, setlists, insertion drag handles and inline rename. Test build: hardware behavior has not been verified on Pocket Master 1.3.3. This is not an official SONICAKE application.',
-          style: AppText.inputHint,
+          style: AppText.uiHint,
         ),
       ]);
     }
@@ -444,7 +459,7 @@ class PresetManagerDialog extends HookConsumerWidget {
           child: Column(
             crossAxisAlignment: .stretch,
             children: [
-              const Text('Preset Manager', style: AppText.dialogTitle),
+              const Text('Preset Manager', style: AppText.uiTitle),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 6,
@@ -466,10 +481,16 @@ class PresetManagerDialog extends HookConsumerWidget {
               ),
               const SizedBox(height: 12),
               Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: .stretch,
-                    children: sections,
+                child: Scrollbar(
+                  controller: scrollController,
+                  thumbVisibility: true,
+                  child: SingleChildScrollView(
+                    controller: scrollController,
+                    padding: const EdgeInsets.only(right: 12),
+                    child: Column(
+                      crossAxisAlignment: .stretch,
+                      children: sections,
+                    ),
                   ),
                 ),
               ),
@@ -484,7 +505,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                           : 'Hardware writes are complete only after readback verification.'),
                   maxLines: 4,
                   overflow: TextOverflow.ellipsis,
-                  style: AppText.inputHint.copyWith(
+                  style: AppText.uiHint.copyWith(
                     color: failed.value || readError != null
                         ? Palette.error
                         : Palette.textMuted,

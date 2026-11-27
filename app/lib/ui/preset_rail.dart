@@ -731,23 +731,30 @@ class _EditableSlotRow extends HookConsumerWidget {
                           }
                           return KeyEventResult.handled;
                         },
-                        child: Semantics(
-                          label:
-                              'Drag ${preset.label} to reorder. Alt plus Up or Down moves one slot.',
-                          child: MouseRegion(
-                            cursor: draggable
-                                ? SystemMouseCursors.grab
-                                : SystemMouseCursors.basic,
-                            child: SizedBox(
-                              key: ValueKey('slot-grip-${preset.number}'),
-                              width: 32,
-                              height: 44,
-                              child: Icon(
-                                Icons.drag_indicator,
-                                size: 18,
-                                color: draggable
-                                    ? Palette.railMuted
-                                    : Palette.railMuted.withValues(alpha: 0.35),
+                        child: SonicTip(
+                          message: draggable
+                              ? 'Drag this grip to reorder; other presets shift. Alt + Up/Down moves one slot.'
+                              : 'Connect a device, clear search and show all User slots to reorder. Wait for any operation to finish.',
+                          child: Semantics(
+                            label:
+                                'Drag ${preset.label} to reorder. Alt plus Up or Down moves one slot.',
+                            child: MouseRegion(
+                              cursor: draggable
+                                  ? SystemMouseCursors.grab
+                                  : SystemMouseCursors.basic,
+                              child: SizedBox(
+                                key: ValueKey('slot-grip-${preset.number}'),
+                                width: 32,
+                                height: 44,
+                                child: Icon(
+                                  Icons.drag_indicator,
+                                  size: 18,
+                                  color: draggable
+                                      ? Palette.railMuted
+                                      : Palette.railMuted.withValues(
+                                          alpha: 0.35,
+                                        ),
+                                ),
                               ),
                             ),
                           ),
@@ -804,13 +811,15 @@ class RailFooter extends HookWidget {
       child: Column(
         children: [
           Text(
-            version.isEmpty ? 'Pocket Manager · TEST' : 'Pocket Manager · TEST $version',
+            version.isEmpty
+                ? 'Pocket Manager · TEST'
+                : 'Pocket Manager · TEST $version',
             textAlign: .center,
             style: _railStyle(11, w: .w600, ls: 0.5),
           ),
           const SizedBox(height: 2),
           Text(
-            'by Skyggedans',
+            'by KJH Productions',
             textAlign: .center,
             style: _railStyle(10, color: Palette.railMuted, ls: 0.5),
           ),

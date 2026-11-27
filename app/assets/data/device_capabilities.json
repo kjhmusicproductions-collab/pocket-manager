@@ -3,7 +3,7 @@
     "pocketMaster": {
       "displayName": "Pocket Master",
       "match": {
-        "usb": ["pocket master", "pocket"],
+        "usb": ["pocket master", "pocketmaster"],
         "ble": ["pocket master ble", "pocket master"]
       },
       "effects": {

@@ -99,7 +99,9 @@ void main() {
     );
     expect(
       tester.getCenter(toggle).dx,
-      lessThan(tester.getCenter(inBar(find.byIcon(Icons.tune))).dx),
+      lessThan(
+        tester.getCenter(inBar(find.byIcon(Icons.settings_outlined))).dx,
+      ),
     );
 
     await tester.tap(toggle);
@@ -233,20 +235,32 @@ void main() {
 
     // Start and advance the queued capture timeout in bounded steps; each pump
     // flushes microtasks before the next request's timer can begin.
-    for(var tick=0;tick<20&&container.read(presetLoadingProvider);tick++){
-      await tester.pump(const Duration(milliseconds:500));
-      await tester.runAsync(()async{}); // StreamSubscription.cancel finishes in the root zone.
+    for (
+      var tick = 0;
+      tick < 20 && container.read(presetLoadingProvider);
+      tick++
+    ) {
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.runAsync(
+        () async {},
+      ); // StreamSubscription.cancel finishes in the root zone.
     }
     await tester.pump();
 
     expect(tester.takeException(), isNull);
     expect(container.read(presetLoadingProvider), isFalse);
-    expect(container.read(presetLoadStatusProvider), contains('Save could not be verified'));
-    expect(find.byType(SavePresetDialog), findsOneWidget); // Readback failure stays visible.
+    expect(
+      container.read(presetLoadStatusProvider),
+      contains('Save could not be verified'),
+    );
+    expect(
+      find.byType(SavePresetDialog),
+      findsOneWidget,
+    ); // Readback failure stays visible.
     // The >2-second test crossed the page's USB heartbeat. Drain its native
     // enumeration timeout after disconnecting the fake, without another poll.
-    container.read(connectionStateProvider.notifier).state=false;
-    await tester.pump(const Duration(seconds:2));
-    await tester.runAsync(()async{});
+    container.read(connectionStateProvider.notifier).state = false;
+    await tester.pump(const Duration(seconds: 2));
+    await tester.runAsync(() async {});
   });
 }

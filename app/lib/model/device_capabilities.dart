@@ -56,9 +56,13 @@ class DeviceCapabilities {
     if (name == null) return .unknown;
 
     final needle = name.toLowerCase();
-    if (needle.contains('pocket control') || needle.contains('matribox')) {
+    if (isPocketControlName(name) || needle.contains('matribox')) {
       return DeviceModel.unknown;
     }
+
+    final id = needle.replaceAll(RegExp('[^a-z0-9]'), '');
+    if (id.contains('pocketmaster')) return .pocketMaster;
+    if (id.contains('smartbox')) return .smartBox;
 
     for (final entry in _matchers.entries) {
       final subs = kind == .usb ? entry.value.usb : entry.value.ble;
@@ -103,4 +107,10 @@ class DeviceCapabilities {
   static List<String> _lower(dynamic list) => [
     for (final s in list as List) (s as String).toLowerCase(),
   ];
+}
+
+/// Controller and amp-editor protocols must never share an inferred adapter.
+bool isPocketControlName(String? name) {
+  final id = (name ?? '').toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
+  return id.contains('pocketcontrol') || id.contains('qct4');
 }

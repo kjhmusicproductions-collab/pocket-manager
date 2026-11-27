@@ -63,6 +63,37 @@ final presetModifiedProvider = StateProvider<bool>((ref) => false);
 /// Imported name is an edit draft; never rename a stored slot before saving.
 final presetDraftNameProvider = StateProvider<String?>((ref) => null);
 
+class PresetOriginalValues {
+  PresetOriginalValues(
+    this.volume,
+    this.bpm,
+    Map<int, int> effects,
+    Map<int, Map<int, num>> values,
+  ) : effects = Map.unmodifiable(effects),
+      parameters = Map.unmodifiable({
+        for (final e in values.entries)
+          e.key: Map<int, num>.unmodifiable(e.value),
+      });
+  final int volume, bpm;
+  final Map<int, int> effects;
+  final Map<int, Map<int, num>> parameters;
+}
+
+final presetOriginalValuesProvider = StateProvider<PresetOriginalValues?>(
+  (_) => null,
+);
+
+void rememberPresetOriginalValues(WidgetRef ref) {
+  final state = ref.read(currentPresetStateProvider);
+  if (state == null) return;
+  ref.read(presetOriginalValuesProvider.notifier).state = PresetOriginalValues(
+    state.presetVolume,
+    state.presetBpm,
+    ref.read(currentSelectedEffectsProvider),
+    ref.read(currentParametersProvider),
+  );
+}
+
 /// Loads [preset] onto the device: send its `0403` frame, await the ACK.
 /// Called from the UI, so it takes a [WidgetRef]. Ignores taps while a load is
 /// already in flight.
@@ -98,6 +129,7 @@ Future<void> loadPreset(WidgetRef ref, PresetRef preset) async {
     if (ok) {
       ref.read(currentPresetProvider.notifier).state = preset;
       ref.read(presetDraftNameProvider.notifier).state = null;
+      ref.read(presetOriginalValuesProvider.notifier).state = null;
       ref.read(presetModifiedProvider.notifier).state = false;
       status('loaded ${preset.label}');
       await refreshDecodedState(ref); // fetch + decode the preset's content
@@ -164,6 +196,11 @@ void applyDecodedDump(WidgetRef ref, DataAssets data, String dumpHex) {
   ref.read(currentParametersProvider.notifier).state = ParameterValuesDecoder(
     data.parameters,
   ).decode(dumpHex, selected, data.effects);
+  if (ref.read(presetOriginalValuesProvider) == null &&
+      !ref.read(presetModifiedProvider) &&
+      ref.read(currentPresetProvider) != null) {
+    rememberPresetOriginalValues(ref);
+  }
 }
 
 /// Fetches the pedal's stored preset + User-Profile + User-IR names in the
@@ -504,6 +541,7 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
     ref.read(presetDraftNameProvider.notifier).state = null;
     ref.read(presetModifiedProvider.notifier).state = false;
     ref.read(presetTabProvider.notifier).state = .user;
+    ref.read(presetOriginalValuesProvider.notifier).state = null;
     await refreshDecodedState(ref);
     status.state = 'Verified "$normalized" in ${saved.label}';
     return true;

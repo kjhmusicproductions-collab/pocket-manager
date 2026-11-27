@@ -60,16 +60,38 @@ class PresetSession {
     }
   }
 
-  Future<Map<PresetRef, String>> readNames() async {
-    checkConnection();
-    final dump = await service.requestPresetNames(
-      timeout: const Duration(seconds: 4),
+  Future<Map<PresetRef, String>> readNames({
+    void Function(int attempt)? onAttempt,
+  }) async {
+    // Name dumps span many packets, especially over BLE. A single short read
+    // can expire while the device is still transmitting. Retry reads only;
+    // never substitute cached names or retry a flash write automatically.
+    for (var attempt = 1; attempt <= 3; attempt++) {
+      checkConnection();
+      onAttempt?.call(attempt);
+      await service.flushWrites();
+      final dump = await service.requestPresetNames(
+        timeout: Duration(seconds: 6 + attempt * 2),
+      );
+      checkConnection();
+      if (dump != null &&
+          dump.length >= 30 &&
+          dump.toUpperCase().substring(22, 30) == '01020400') {
+        final names = decodePresetNames(dump, data.characters);
+        if (List.generate(
+          50,
+          (i) => PresetRef(.user, i + 1),
+        ).every(names.containsKey)) {
+          return names;
+        }
+      }
+      if (attempt < 3) {
+        await Future<void>.delayed(const Duration(milliseconds: 250));
+      }
+    }
+    throw StateError(
+      'Could not verify all 50 User preset names after 3 reads (8/10/12s). No destination write may start without a complete reply. Keep the pedal connected and retry; if using Bluetooth, test USB.',
     );
-    checkConnection();
-    if (dump == null) throw StateError('Could not verify preset names');
-    final names = decodePresetNames(dump, data.characters);
-    if (names.isEmpty) throw StateError('Invalid preset name response');
-    return names;
   }
 
   Future<PresetSnapshot> capture(String name) async {
@@ -329,7 +351,30 @@ void assertSamePreset(
   final b = content(actual);
   if (!equal(a, b)) {
     throw StateError(
-      'Preset readback differs. Keep the backup and retry after reconnecting.',
+      'Preset readback differs: ${_presetDifference(a, b)}. Keep the backup and reconnect before recovery.',
     );
   }
+}
+
+String _presetDifference(dynamic a, dynamic b, [String path = 'preset']) {
+  if (a is Map && b is Map) {
+    for (final key in {...a.keys, ...b.keys}) {
+      if (!a.containsKey(key) || !b.containsKey(key)) {
+        return '$path.$key missing';
+      }
+      final difference = _presetDifference(a[key], b[key], '$path.$key');
+      if (difference.isNotEmpty) return difference;
+    }
+    return '';
+  }
+  if (a is List && b is List) {
+    if (a.length != b.length) return '$path length ${a.length} / ${b.length}';
+    for (var i = 0; i < a.length; i++) {
+      final difference = _presetDifference(a[i], b[i], '$path[$i]');
+      if (difference.isNotEmpty) return difference;
+    }
+    return '';
+  }
+  if (a is num && b is num && (a - b).abs() < 0.001) return '';
+  return a == b ? '' : '$path expected $a, received $b';
 }

@@ -99,7 +99,7 @@ void main() {
 
     testWidgets('tune opens Settings while connected', (tester) async {
       await pumpPage(tester, size: const Size(1280, 800));
-      await tester.tap(_inBar(find.byIcon(Icons.tune)));
+      await tester.tap(_inBar(find.byIcon(Icons.settings_outlined)));
       await tester.pumpAndSettle();
 
       expect(find.byType(GlobalSettingsDialog), findsOneWidget);
@@ -115,7 +115,7 @@ void main() {
       tester,
     ) async {
       await pumpPage(tester, size: const Size(1280, 800), isConnected: false);
-      await tester.tap(_inBar(find.byIcon(Icons.tune)));
+      await tester.tap(_inBar(find.byIcon(Icons.settings_outlined)));
       await tester.tap(_inBar(find.byIcon(Icons.save)));
       await tester.pumpAndSettle();
 
@@ -212,7 +212,9 @@ void main() {
       // The longest preset name (10 characters) fits beside the actions.
       expect(
         tester.getRect(_inBar(find.text('WWWWWWWWWW'))).right,
-        lessThanOrEqualTo(tester.getRect(_inBar(find.byIcon(Icons.tune))).left),
+        lessThanOrEqualTo(
+          tester.getRect(_inBar(find.byIcon(Icons.settings_outlined))).left,
+        ),
       );
     });
 

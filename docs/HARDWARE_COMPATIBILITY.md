@@ -23,7 +23,7 @@ Delay and reverb are independent DLY/RVB blocks. FX1/FX2 selectors only expose t
 
 ## Pocket Control and standalone setlists
 
-The official Pocket Control manual documents four switches, PC/CC/Note messages, up to 16 messages per switch, and USB host operation. It does not establish a configuration SysEx protocol compatible with Pocket Master. No arbitrary config commands are sent. A range-limited standalone next/previous sequence has not been demonstrated. The implemented setlist remains app-connected only.
+The official Pocket Control manual documents four switches, PC/CC/Note messages, up to 16 messages per switch, and USB host operation. It does not establish a configuration SysEx protocol compatible with Pocket Master. No arbitrary config commands are sent. A range-limited standalone next/previous sequence has not been demonstrated. The implemented setlist remains app-connected only. Physical +1/-1 preset notifications are redirected within the setlist while connected, including when starting outside it. The original next slot may be audible briefly; standalone behavior remains unchanged.
 
 ## Smart Gain boundary
 

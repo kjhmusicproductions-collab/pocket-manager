@@ -328,7 +328,17 @@ class ModuleEditor extends ConsumerWidget {
           );
         }
 
+        final original = ref.watch(presetOriginalValuesProvider);
+        final originalParameters =
+            original?.parameters[moduleId] ?? const <int, num>{};
+        final originalValue =
+            original != null &&
+                original.effects[moduleId] ==
+                    ref.watch(currentSelectedEffectsProvider)[moduleId]
+            ? originalParameters[param.algId]
+            : null;
         return KnobControl(
+          resetValue: originalValue,
           value: value,
           min: param.min ?? 0,
           max: param.max ?? 100,

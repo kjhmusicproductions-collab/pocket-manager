@@ -2,11 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../model/preset_ref.dart';
+import '../state/data_providers.dart';
 import '../state/device_providers.dart';
 import '../state/edit_providers.dart';
 import '../state/hardware_sync.dart';
@@ -129,6 +131,38 @@ class PresetBrowserPage extends HookConsumerWidget {
       return timer.cancel;
     }, const []);
 
+    useEffect(() {
+      bool shortcut(KeyEvent event) {
+        if (event.logicalKey != LogicalKeyboardKey.space || event is KeyUpEvent) {
+          return false;
+        }
+        final focusContext = FocusManager.instance.primaryFocus?.context;
+        if (focusContext?.widget is EditableText ||
+            focusContext?.findAncestorWidgetOfExactType<EditableText>() != null) {
+          return false;
+        }
+        if (ModalRoute.of(context)?.isCurrent != true ||
+            !ref.read(connectionStateProvider) ||
+            ref.read(presetLoadingProvider)) {
+          return false;
+        }
+        final id = ref.read(hoveredModuleProvider);
+        final name = id == null
+            ? null
+            : ref.read(dataAssetsProvider).valueOrNull?.modules.nameOf(id);
+        final state = ref.read(currentPresetStateProvider);
+        if (id == null || name == null || state == null) return false;
+        if (event is KeyDownEvent) {
+          unawaited(
+            toggleModule(ref, id, !(state.moduleStates[name] ?? false)),
+          );
+        }
+        return true;
+      }
+
+      HardwareKeyboard.instance.addHandler(shortcut);
+      return () => HardwareKeyboard.instance.removeHandler(shortcut);
+    }, const []);
     final isConnected = ref.watch(connectionStateProvider);
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
@@ -325,6 +359,16 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                               .stretch,
                                                           children: [
                                                             PresetFieldsPanel(
+                                                              originalVolume: ref
+                                                                  .watch(
+                                                                    presetOriginalValuesProvider,
+                                                                  )
+                                                                  ?.volume,
+                                                              originalBpm: ref
+                                                                  .watch(
+                                                                    presetOriginalValuesProvider,
+                                                                  )
+                                                                  ?.bpm,
                                                               presetVolume: state
                                                                   .presetVolume,
                                                               presetBpm: state

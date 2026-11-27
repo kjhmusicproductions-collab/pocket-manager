@@ -8,4 +8,7 @@ Future<void> loadOswald() async {
     ..addFont(rootBundle.load('assets/fonts/Oswald.ttf'));
 
   await loader.load();
+  await (FontLoader(
+    'Inter',
+  )..addFont(rootBundle.load('assets/fonts/Inter.ttf'))).load();
 }

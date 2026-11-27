@@ -85,7 +85,7 @@ Future<ProviderContainer> pumpPage(
   PackageInfo.setMockInitialValues(
     appName: 'SonicMaster',
     packageName: 'dev.skyggedans.sonicmaster',
-    version: '1.0.8',
+    version: '1.0.0',
     buildNumber: '1',
     buildSignature: '',
   );
