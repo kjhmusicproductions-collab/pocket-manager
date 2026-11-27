@@ -132,6 +132,7 @@ class PresetBrowserPage extends HookConsumerWidget {
     final isConnected = ref.watch(connectionStateProvider);
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
+    final operationStatus = ref.watch(presetLoadStatusProvider);
     final state = ref.watch(currentPresetStateProvider);
     final selectedModule = ref.watch(selectedModuleProvider);
 
@@ -409,6 +410,22 @@ class PresetBrowserPage extends HookConsumerWidget {
                                         ],
                                       ),
                                     ),
+                                    if (operationStatus != null)
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 16,
+                                          vertical: 8,
+                                        ),
+                                        child: Semantics(
+                                          liveRegion: true,
+                                          child: Text(
+                                            operationStatus,
+                                            maxLines: 3,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: AppText.inputHint,
+                                          ),
+                                        ),
+                                      ),
                                     if (kDebugMode &&
                                         isConsoleOpen.value &&
                                         !metrics.isCompact) ...[

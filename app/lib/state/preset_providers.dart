@@ -1,12 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_service.dart';
+import '../device/preset_session.dart';
 import '../model/chain_order.dart';
 import '../model/data_assets.dart';
 import '../model/decoded_preset_state.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
 import '../model/global_settings.dart';
+import '../model/preset_naming.dart';
 import '../model/preset_ref.dart';
 import '../protocol/footswitch_frame.dart';
 import '../protocol/global_setting_writer.dart';
@@ -17,12 +19,13 @@ import '../protocol/parameter_values_decoder.dart';
 import '../protocol/preset_field_frame.dart';
 import '../protocol/preset_name_codec.dart';
 import '../protocol/preset_state_decoder.dart';
-import '../protocol/save_preset_frame.dart';
+
 import '../protocol/selected_effects_decoder.dart';
 import 'data_providers.dart';
 import 'device_providers.dart';
 import 'edit_providers.dart'; // selectedModuleProvider (reset by setAmpMode)
 import 'names_providers.dart';
+import 'preset_workflows.dart';
 
 /// The last preset successfully loaded onto the device.
 final currentPresetProvider = StateProvider<PresetRef?>((ref) => null);
@@ -56,6 +59,9 @@ final presetLoadingProvider = StateProvider<bool>((ref) => false);
 
 /// True once the current preset has unsaved edits (the `*` marker).
 final presetModifiedProvider = StateProvider<bool>((ref) => false);
+
+/// Imported name is an edit draft; never rename a stored slot before saving.
+final presetDraftNameProvider = StateProvider<String?>((ref) => null);
 
 /// Loads [preset] onto the device: send its `0403` frame, await the ACK.
 /// Called from the UI, so it takes a [WidgetRef]. Ignores taps while a load is
@@ -91,6 +97,7 @@ Future<void> loadPreset(WidgetRef ref, PresetRef preset) async {
 
     if (ok) {
       ref.read(currentPresetProvider.notifier).state = preset;
+      ref.read(presetDraftNameProvider.notifier).state = null;
       ref.read(presetModifiedProvider.notifier).state = false;
       status('loaded ${preset.label}');
       await refreshDecodedState(ref); // fetch + decode the preset's content
@@ -464,63 +471,48 @@ Future<void> setParameter(
 /// Brackets its device I/O with [presetLoadingProvider] so it serializes
 /// against loads/edits (the wire ACK carries no correlation id).
 Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
-  if (ref.read(presetLoadingProvider)) return false; // don't save mid-load
-
+  if (ref.read(presetLoadingProvider) || !ref.read(connectionStateProvider)) {
+    return false;
+  }
   final data = ref.read(dataAssetsProvider).valueOrNull;
-
-  if (data == null) return false;
-
-  if (slot < 1 || slot > 50) return false;
-
+  if (data == null || slot < 1 || slot > 50) return false;
   final status = ref.read(presetLoadStatusProvider.notifier);
-  final frame = SavePresetFrame(
-    PresetNameCodec(data.characters),
-  ).build(name: name, presetNumber: slot);
-
-  final cur = ref.read(currentPresetProvider);
-  final sameSlot = cur != null && cur.bank == .user && cur.number == slot;
-
+  final codec = PresetNameCodec(data.characters);
+  final normalized = normalizedPresetName(codec, name);
+  if (normalized.isEmpty ||
+      normalized != name.trim() ||
+      name.trim().length > 10) {
+    status.state = 'Use 1–10 supported characters for the device name';
+    return false;
+  }
   ref.read(presetLoadingProvider.notifier).state = true;
-
   try {
-    final ok = await ref.read(deviceServiceProvider).sendAndAwaitAck(frame);
-
-    if (!ok) {
-      status.state = 'save: no ACK (timeout)';
-
-      return false;
-    }
-
-    // A cross-slot "Save As" leaves the device on the originally-loaded preset;
-    // re-select the target so the pedal and the decoded view reflect it. A
-    // same-slot save needs no reload — the live state already matches.
-    if (!sameSlot) {
-      final selectFrame = data.commands.presetSelect(.user, slot);
-
-      if (selectFrame != null) {
-        // Let the flash write commit before re-selecting, or the reload could
-        // read the slot's pre-save content (same settle the save probe needed).
-        await Future<void>.delayed(const Duration(milliseconds: 600));
-        await ref.read(deviceServiceProvider).sendAndAwaitAck(selectFrame);
-        await Future<void>.delayed(const Duration(milliseconds: 300));
-        await refreshDecodedState(ref);
-      }
-    }
-
+    final session = PresetSession(
+      ref.read(deviceServiceProvider),
+      data,
+      ref.read(effectiveDeviceModelProvider),
+    );
+    final expected = await session.capture(normalized);
+    status.state = 'Saving and verifying P${slot.toString().padLeft(2, '0')}…';
+    await writePresetTargets(ref, session, {slot: expected});
     final saved = PresetRef(.user, slot);
-
     ref.read(currentPresetProvider.notifier).state = saved;
     ref.read(presetNamesProvider.notifier).state = {
       ...ref.read(presetNamesProvider),
-      saved: name,
+      saved: normalized,
     };
+    ref.read(presetDraftNameProvider.notifier).state = null;
     ref.read(presetModifiedProvider.notifier).state = false;
-    status.state = 'saved "$name" to U${slot.toString().padLeft(2, '0')}';
-
+    ref.read(presetTabProvider.notifier).state = .user;
+    await refreshDecodedState(ref);
+    status.state = 'Verified "$normalized" in ${saved.label}';
     return true;
   } catch (e) {
-    status.state = 'save failed: $e';
-
+    ref.read(presetModifiedProvider.notifier).state = true;
+    // Selection may have succeeded even if later readback failed: don't leave
+    // an earlier slot highlighted as if the session were still synchronized.
+    ref.read(currentPresetProvider.notifier).state = null;
+    status.state = 'Save could not be verified: $e';
     return false;
   } finally {
     ref.read(presetLoadingProvider.notifier).state = false;

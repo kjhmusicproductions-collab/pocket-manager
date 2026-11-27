@@ -3,6 +3,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
+import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/mobile_screen.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/fullscreen_button.dart';
@@ -13,7 +14,6 @@ import 'package:sonicmaster/ui/top_bar.dart';
 
 import '../support/fake_mobile_screen.dart';
 import '../support/page_harness.dart';
-import '../support/silent_transport.dart';
 import '../support/view_helpers.dart';
 
 const prompt = 'Rotate your device to landscape';
@@ -231,12 +231,22 @@ void main() {
 
     expect(find.text(prompt), findsOneWidget);
 
-    await pumpPastAckTimeout(tester);
-    await tester.pump(const Duration(milliseconds: 200)); // the route fades
+    // Start and advance the queued capture timeout in bounded steps; each pump
+    // flushes microtasks before the next request's timer can begin.
+    for(var tick=0;tick<20&&container.read(presetLoadingProvider);tick++){
+      await tester.pump(const Duration(milliseconds:500));
+      await tester.runAsync(()async{}); // StreamSubscription.cancel finishes in the root zone.
+    }
+    await tester.pump();
 
     expect(tester.takeException(), isNull);
     expect(container.read(presetLoadingProvider), isFalse);
-    expect(container.read(presetLoadStatusProvider), 'save: no ACK (timeout)');
-    expect(find.byType(SavePresetDialog), findsNothing);
+    expect(container.read(presetLoadStatusProvider), contains('Save could not be verified'));
+    expect(find.byType(SavePresetDialog), findsOneWidget); // Readback failure stays visible.
+    // The >2-second test crossed the page's USB heartbeat. Drain its native
+    // enumeration timeout after disconnecting the fake, without another poll.
+    container.read(connectionStateProvider.notifier).state=false;
+    await tester.pump(const Duration(seconds:2));
+    await tester.runAsync(()async{});
   });
 }

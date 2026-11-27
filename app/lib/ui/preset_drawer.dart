@@ -296,6 +296,7 @@ class _DrawerBody extends ConsumerWidget {
                         math.max(20, constraints.maxHeight - 64),
                       ),
                       onMasterVolume: onMasterVolume,
+                      onPick: onPick,
                     ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),

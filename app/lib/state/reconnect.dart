@@ -21,7 +21,12 @@ Future<bool> connectAndSync(
   required String statusOnSuccess,
 }) async {
   final kind = ref.read(transportKindProvider);
-
+  if (target?.toLowerCase().contains('pocket control') == true ||
+      target?.toLowerCase().contains('matribox') == true) {
+    throw StateError(
+      'This editor protocol supports Pocket Master / Smart Box only. Pocket Control configuration is not implemented.',
+    );
+  }
   await ref.read(deviceServiceProvider).connect(target: target);
 
   if (ref.read(transportKindProvider) != kind) return false;
@@ -48,7 +53,19 @@ Future<bool> connectAndSync(
   final caps = ref.read(dataAssetsProvider).valueOrNull?.capabilities;
 
   ref.read(detectedDeviceModelProvider.notifier).state =
-      caps?.detect(name: resolvedName, kind: kind) ?? DeviceModel.unknown;
+      caps?.detect(name: resolvedName, kind: kind) ??
+      (resolvedName.toLowerCase().contains('smart box')
+          ? DeviceModel.smartBox
+          : resolvedName.toLowerCase().contains('pocket master')
+          ? DeviceModel.pocketMaster
+          : DeviceModel.unknown);
+  if (ref.read(effectiveDeviceModelProvider) == DeviceModel.unknown) {
+    ref.read(connectionStateProvider.notifier).state = false;
+    await ref.read(deviceServiceProvider).disconnect();
+    throw StateError(
+      'Unrecognized device. No effect-editor commands were sent.',
+    );
+  }
 
   ref.read(presetLoadStatusProvider.notifier).state = statusOnSuccess;
   // Enter the pedal's edit session (020300) first, exactly as the official tool
@@ -100,6 +117,7 @@ Future<void> connectAndPersist(WidgetRef ref, {String? target}) async {
 /// disconnect — a user disconnect / transport switch / reconnect aborts the
 /// monitor first — so this always attempts reconnection when BLE.
 Future<void> handleConnectionDrop(WidgetRef ref) async {
+  ref.read(deviceServiceProvider).invalidateConnection();
   ref.read(connectionStateProvider.notifier).state = false;
   ref.read(detectedDeviceModelProvider.notifier).state = .unknown;
   final target = ref.read(lastBleTargetProvider);
@@ -112,6 +130,11 @@ Future<void> handleConnectionDrop(WidgetRef ref) async {
 
   if (ref.read(reconnectingProvider)) return; // a retry loop is already running
 
+  if (ref.read(presetLoadingProvider)) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        'Connection lost during operation. Transaction stopped; reconnect manually and check Recovery.';
+    return;
+  }
   ref.read(reconnectingProvider.notifier).state = true;
 
   try {
@@ -168,6 +191,7 @@ void applyUserDisconnect(WidgetRef ref) {
 /// manual reconnect — USB has no auto-reconnect. A distinct status from a user
 /// disconnect so the UI reads as an unexpected loss.
 void handleUsbConnectionLost(WidgetRef ref) {
+  ref.read(deviceServiceProvider).invalidateConnection();
   ref.read(connectionStateProvider.notifier).state = false;
   ref.read(detectedDeviceModelProvider.notifier).state = .unknown;
   ref.read(connectedDeviceNameProvider.notifier).state = null;

@@ -1,19 +1,25 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart'; // Icons glyph font only
+import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
 import '../model/command_library.dart';
 import '../model/preset_ref.dart';
+import '../model/preset_setlist.dart';
+import '../model/slot_move.dart';
 import '../state/device_providers.dart';
 import '../state/layout_providers.dart';
 import '../state/names_providers.dart';
+import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'knob_control.dart';
+import 'slot_exchange_dialog.dart';
+import 'smart_gain_dialog.dart';
 import 'sonic_controls.dart';
 import 'sonic_field.dart';
 import 'sonic_metrics.dart';
@@ -69,6 +75,9 @@ class PresetChip extends StatelessWidget {
     required this.isSelected,
     required this.isEnabled,
     this.onTap,
+    this.onRename,
+    this.nameEditor,
+    this.trailing,
   });
 
   final String slot;
@@ -76,6 +85,9 @@ class PresetChip extends StatelessWidget {
   final bool isSelected;
   final bool isEnabled;
   final VoidCallback? onTap;
+  final VoidCallback? onRename;
+  final Widget? nameEditor;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -103,17 +115,29 @@ class PresetChip extends StatelessWidget {
             child: Row(
               children: [
                 PresetSlotChip(slot),
-                if (n != null && n.isNotEmpty) ...[
+                if ((n != null && n.isNotEmpty) || nameEditor != null) ...[
                   const SizedBox(width: 8),
                   Expanded(
-                    child: Text(
-                      n,
-                      maxLines: 1,
-                      overflow: .ellipsis,
-                      style: _railStyle(14),
-                    ),
+                    child:
+                        nameEditor ??
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: isEnabled ? onTap : null,
+                          onDoubleTap: isEnabled ? onRename : null,
+                          child: Semantics(
+                            label: n,
+                            child: Text(
+                              n ?? '',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: _railStyle(14),
+                            ),
+                          ),
+                        ),
                   ),
-                ],
+                ] else
+                  const Spacer(),
+                ?trailing,
               ],
             ),
           ),
@@ -277,7 +301,7 @@ class PresetRail extends ConsumerWidget {
           // Connect/Disconnect now lives in the top bar's device well; the rail
           // shows the master knob + preset browser only when connected.
           if (isConnected) ...[
-            RailControls(onMasterVolume: onMasterVolume),
+            RailControls(onMasterVolume: onMasterVolume, onPick: onPick),
             // chip list
             Expanded(
               child: Padding(
@@ -296,12 +320,13 @@ class PresetRail extends ConsumerWidget {
 
 /// The rail's fixed controls, top to bottom: the Master Vol knob, a hairline,
 /// the Factory/User tabs and the preset search box.
-class RailControls extends StatelessWidget {
+class RailControls extends ConsumerWidget {
   const RailControls({
     super.key,
     this.isHoldToTurnOnTouch = false,
     this.searchScrollPadding = const EdgeInsets.all(20),
     required this.onMasterVolume,
+    this.onPick,
   });
 
   /// Passed to the Master Vol knob: true inside the compact drawer's scroll
@@ -315,9 +340,10 @@ class RailControls extends StatelessWidget {
 
   /// Called with each new Master Vol level ([PresetRail.onMasterVolume]).
   final ValueChanged<int> onMasterVolume;
+  final ValueChanged<PresetRef>? onPick;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
@@ -329,7 +355,58 @@ class RailControls extends StatelessWidget {
         // thin rail divider — same hairline as the footer's top border,
         // separating the master knob from the bank selector.
         Container(height: 1, color: Palette.railBorder),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: SonicButton(
+            label: 'Smart Gain · later',
+            onPressed:
+                const bool.fromEnvironment('SMART_GAIN_PREVIEW') &&
+                    !ref.watch(presetLoadingProvider)
+                ? () => showSmartGainDialog(context)
+                : null,
+          ),
+        ),
+        if (ref.watch(useSetlistProvider))
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final previous in [true, false])
+                  SonicButton(
+                    label: previous ? 'Previous' : 'Next',
+                    onPressed:
+                        onPick == null || ref.watch(presetLoadingProvider)
+                        ? null
+                        : () {
+                            final current = ref.read(currentPresetProvider);
+                            onPick!(
+                              PresetRef(
+                                .user,
+                                nextSetlistSlot(
+                                  ref.read(activeSetlistProvider),
+                                  current?.bank == .user
+                                      ? current?.number
+                                      : null,
+                                  previous: previous,
+                                ),
+                              ),
+                            );
+                          },
+                  ),
+              ],
+            ),
+          ),
         const _BankTabs(),
+        if (ref.watch(presetTabProvider) == PresetBank.user)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: Text(
+              'Drag the right grip · Double-click to rename',
+              style: AppText.inputHint,
+            ),
+          ),
         // search — a grey recessed well (rail-toned), borderless. Extra top
         // padding gives a harmonious gap below the selector.
         Padding(
@@ -400,40 +477,310 @@ class _BankTabs extends ConsumerWidget {
 /// The active bank's preset rows that match the search, in slot order.
 /// [currentRowKey] tags the loaded preset's row while it is listed, so the
 /// compact drawer can scroll it into view.
-class PresetChipColumn extends ConsumerWidget {
+class PresetChipColumn extends HookConsumerWidget {
   const PresetChipColumn({super.key, required this.onPick, this.currentRowKey});
-
-  /// Called with the tapped row's preset.
   final ValueChanged<PresetRef> onPick;
-
-  /// Given to the loaded preset's row.
   final GlobalKey? currentRowKey;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final isConnected = ref.watch(connectionStateProvider);
-    final isLoading = ref.watch(presetLoadingProvider);
+    final connected = ref.watch(connectionStateProvider);
+    final loading = ref.watch(presetLoadingProvider);
     final current = ref.watch(currentPresetProvider);
     final names = ref.watch(presetNamesProvider);
     final query = ref.watch(presetSearchProvider);
     final tab = ref.watch(presetTabProvider);
-    final chips = PresetRef.all()
-        .where((p) => p.bank == tab && presetMatchesQuery(p, query, names))
+    final boundary = useState<int?>(null);
+    final dragging = useState<PresetRef?>(null);
+    final pointer = useRef<Offset?>(null);
+    final rowPositions = useMemoized(
+      () => {for (final preset in PresetRef.all()) preset: GlobalKey()},
+    );
+    final hideUnused = ref.watch(hideUnusedPresetsProvider);
+    final activeSlots = ref.watch(activeSetlistProvider);
+    final slots = PresetRef.all()
+        .where(
+          (p) =>
+              p.bank == tab &&
+              presetMatchesQuery(p, query, names) &&
+              (!hideUnused ||
+                  p.bank != PresetBank.user ||
+                  activeSlots.contains(p.number)),
+        )
         .toList();
+    // 搜尋結果省略了中間槽位，無法明確表達順移範圍；清除搜尋後再拖曳。
+    final canDrag =
+        connected &&
+        !loading &&
+        tab == PresetBank.user &&
+        query.trim().isEmpty &&
+        !hideUnused;
+    useEffect(() {
+      if (dragging.value == null) return null;
+      final timer = Timer.periodic(const Duration(milliseconds: 40), (_) {
+        final scrollable = Scrollable.maybeOf(context);
+        final box = scrollable?.context.findRenderObject();
+        final pos = pointer.value;
+        if (scrollable == null || box is! RenderBox || pos == null) return;
+        final dy = box.globalToLocal(pos).dy;
+        final delta = dy < 44
+            ? -12.0
+            : dy > box.size.height - 44
+            ? 12.0
+            : 0.0;
+        if (delta != 0 && scrollable.position.hasContentDimensions) {
+          scrollable.position.jumpTo(
+            (scrollable.position.pixels + delta).clamp(
+              scrollable.position.minScrollExtent,
+              scrollable.position.maxScrollExtent,
+            ),
+          );
+          // 捲動後即使滑鼠沒再動，插入線也必須跟著目前指標所在列更新。
+          for (final entry in rowPositions.entries) {
+            final row = entry.value.currentContext?.findRenderObject();
+            if (row is! RenderBox || !row.hasSize) continue;
+            final local = row.globalToLocal(pos);
+            if (local.dy >= 0 && local.dy <= row.size.height) {
+              boundary.value =
+                  entry.key.number - (local.dy < row.size.height / 2 ? 1 : 0);
+              break;
+            }
+          }
+        }
+      });
+      return timer.cancel;
+    }, [dragging.value]);
 
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        for (final p in chips)
-          PresetChip(
-            key: p == current ? currentRowKey : null,
-            slot: p.label,
-            name: names[p],
-            isSelected: current == p,
-            isEnabled: isConnected && !isLoading,
-            onTap: () => onPick(p),
+        for (final preset in slots)
+          _EditableSlotRow(
+            positionKey: rowPositions[preset]!,
+            key: ValueKey(preset),
+            rowKey: preset == current ? currentRowKey : null,
+            preset: preset,
+            name: names[preset],
+            selected: preset == current,
+            enabled: connected && !loading,
+            draggable: canDrag,
+            lineBefore: boundary.value == preset.number - 1,
+            lineAfter: preset == slots.last && boundary.value == preset.number,
+            onPick: () => onPick(preset),
+            onStart: () => dragging.value = preset,
+            onEnd: () {
+              dragging.value = null;
+              boundary.value = null;
+              pointer.value = null;
+            },
+            onHover: (position, before) {
+              pointer.value = position;
+              boundary.value = before ? preset.number - 1 : preset.number;
+            },
+            onDrop: (source) {
+              final at = boundary.value;
+              boundary.value = null;
+              if (at != null && planSlotMove(source.number, at).isNotEmpty) {
+                showSlotMoveDialog(
+                  context,
+                  source: source.number,
+                  boundary: at,
+                );
+              }
+            },
           ),
       ],
+    );
+  }
+}
+
+class _EditableSlotRow extends HookConsumerWidget {
+  const _EditableSlotRow({
+    super.key,
+    required this.positionKey,
+    required this.preset,
+    required this.name,
+    required this.selected,
+    required this.enabled,
+    required this.draggable,
+    required this.lineBefore,
+    required this.lineAfter,
+    required this.onPick,
+    required this.onStart,
+    required this.onEnd,
+    required this.onHover,
+    required this.onDrop,
+    this.rowKey,
+  });
+  final PresetRef preset;
+  final String? name;
+  final bool selected, enabled, draggable, lineBefore, lineAfter;
+  final VoidCallback onPick, onStart, onEnd;
+  final void Function(Offset position, bool before) onHover;
+  final ValueChanged<PresetRef> onDrop;
+  final GlobalKey? rowKey;
+  final GlobalKey positionKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final editing = useState(false);
+    final controller = useTextEditingController();
+    final boxKey = positionKey;
+    void beginRename() {
+      if (!enabled ||
+          preset.bank != PresetBank.user ||
+          ref.read(presetModifiedProvider)) {
+        return;
+      }
+      controller.text = name ?? '';
+      editing.value = true;
+    }
+
+    void commit() {
+      final value = controller.text.trim();
+      editing.value = false;
+      if (value.isNotEmpty && value != name) {
+        showRenameProgress(context, preset, value);
+      }
+    }
+
+    return DragTarget<PresetRef>(
+      onWillAcceptWithDetails: (details) =>
+          draggable && details.data.bank == PresetBank.user,
+      onMove: (details) {
+        final box = boxKey.currentContext?.findRenderObject() as RenderBox?;
+        if (box != null) {
+          onHover(
+            details.offset,
+            box.globalToLocal(details.offset).dy < box.size.height / 2,
+          );
+        }
+      },
+      onAcceptWithDetails: (details) => onDrop(details.data),
+      builder: (_, candidates, rejected) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          SizedBox(
+            key: boxKey,
+            child: PresetChip(
+              key: rowKey,
+              slot: preset.label,
+              name: name,
+              isSelected: selected,
+              isEnabled: enabled,
+              onTap: editing.value ? null : onPick,
+              onRename: beginRename,
+              nameEditor: editing.value
+                  ? Focus(
+                      onKeyEvent: (_, event) {
+                        if (event.logicalKey == LogicalKeyboardKey.escape) {
+                          editing.value = false;
+                          return KeyEventResult.handled;
+                        }
+                        return KeyEventResult.ignored;
+                      },
+                      child: SonicField(
+                        controller: controller,
+                        autofocus: true,
+                        maxLength: 10,
+                        isRecessed: false,
+                        padding: EdgeInsets.zero,
+                        onSubmitted: (_) => commit(),
+                        onTapOutside: (_) => commit(),
+                      ),
+                    )
+                  : null,
+              trailing: preset.bank == PresetBank.user
+                  ? Draggable<PresetRef>(
+                      data: preset,
+                      maxSimultaneousDrags: draggable && !editing.value ? 1 : 0,
+                      dragAnchorStrategy: pointerDragAnchorStrategy,
+                      onDragStarted: onStart,
+                      onDragEnd: (_) => onEnd(),
+                      feedback: SizedBox(
+                        width: railWidth - 20,
+                        child: PresetChip(
+                          slot: preset.label,
+                          name: name,
+                          isSelected: true,
+                          isEnabled: true,
+                          onTap: () {},
+                        ),
+                      ),
+                      child: Focus(
+                        onKeyEvent: (_, event) {
+                          if (!draggable ||
+                              event is! KeyDownEvent ||
+                              !HardwareKeyboard.instance.isAltPressed) {
+                            return KeyEventResult.ignored;
+                          }
+                          final up =
+                              event.logicalKey == LogicalKeyboardKey.arrowUp;
+                          final down =
+                              event.logicalKey == LogicalKeyboardKey.arrowDown;
+                          if (!up && !down) return KeyEventResult.ignored;
+                          final boundary = up
+                              ? preset.number - 2
+                              : preset.number + 1;
+                          if (boundary >= 0 && boundary <= 50) {
+                            showSlotMoveDialog(
+                              context,
+                              source: preset.number,
+                              boundary: boundary,
+                            );
+                          }
+                          return KeyEventResult.handled;
+                        },
+                        child: Semantics(
+                          label:
+                              'Drag ${preset.label} to reorder. Alt plus Up or Down moves one slot.',
+                          child: MouseRegion(
+                            cursor: draggable
+                                ? SystemMouseCursors.grab
+                                : SystemMouseCursors.basic,
+                            child: SizedBox(
+                              key: ValueKey('slot-grip-${preset.number}'),
+                              width: 32,
+                              height: 44,
+                              child: Icon(
+                                Icons.drag_indicator,
+                                size: 18,
+                                color: draggable
+                                    ? Palette.railMuted
+                                    : Palette.railMuted.withValues(alpha: 0.35),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    )
+                  : null,
+            ),
+          ),
+          if (lineBefore)
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                key: ValueKey('slot-insert-${preset.number - 1}'),
+                height: 3,
+                color: Palette.accent,
+              ),
+            ),
+          if (lineAfter)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                key: ValueKey('slot-insert-${preset.number}'),
+                height: 3,
+                color: Palette.accent,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -457,7 +804,7 @@ class RailFooter extends HookWidget {
       child: Column(
         children: [
           Text(
-            version.isEmpty ? 'SonicMaster' : 'SonicMaster $version',
+            version.isEmpty ? 'Pocket Manager · TEST' : 'Pocket Manager · TEST $version',
             textAlign: .center,
             style: _railStyle(11, w: .w600, ls: 0.5),
           ),

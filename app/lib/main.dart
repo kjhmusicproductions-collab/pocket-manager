@@ -11,6 +11,8 @@ import 'device/transport.dart';
 import 'src/rust/frb_generated.dart';
 import 'state/connection_prefs.dart';
 import 'state/device_providers.dart';
+import 'state/preset_manager.dart';
+import 'state/preset_storage.dart';
 import 'theme/app_colors.dart';
 import 'ui/preset_browser_page.dart';
 import 'ui/rotate_device_overlay.dart';
@@ -64,7 +66,7 @@ Future<void> main() async {
       titleBarStyle: .hidden, // no native title bar; drag by our top bar
       windowButtonVisibility:
           false, // hide macOS traffic lights; we draw our own
-      title: 'SonicMaster',
+      title: 'Pocket Manager · Test',
     );
 
     unawaited(
@@ -80,10 +82,24 @@ Future<void> main() async {
 
   final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
 
+  final localStorage = PresetStorage(await SharedPreferences.getInstance());
+  List<int>? storedSetlist;
+  var useStoredSetlist = false;
+  try {
+    final stored = localStorage.read();
+    storedSetlist = (stored['setlist'] as List?)?.cast<int>();
+    useStoredSetlist = stored['useSetlist'] == true;
+  } catch (_) {
+    /* Preserve corrupt storage for recovery; do not overwrite it. */
+  }
   runApp(
     ProviderScope(
       overrides: [
         connectionPrefsProvider.overrideWithValue(prefs),
+        presetStorageProvider.overrideWith((_) => localStorage),
+        useSetlistProvider.overrideWith((_) => useStoredSetlist),
+        if (storedSetlist != null)
+          activeSetlistProvider.overrideWith((_) => storedSetlist!),
         // Seed the manual model override from the persisted value so a device
         // whose name we don't auto-recognize stays gated across launches.
         deviceModelOverrideProvider.overrideWith((_) => prefs.modelOverride),
@@ -102,7 +118,7 @@ class SonicMasterApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
-    title: 'SonicMaster',
+    title: 'Pocket Manager · Test',
     debugShowCheckedModeBanner: false,
     color: Palette.background,
     // Oswald is the app's display font everywhere; there is no Material theme.

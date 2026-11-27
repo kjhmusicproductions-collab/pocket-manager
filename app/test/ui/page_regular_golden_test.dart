@@ -5,11 +5,11 @@ import 'package:sonicmaster/ui/preset_browser_page.dart';
 
 import '../support/page_harness.dart';
 
-/// Characterization goldens of the regular (desktop / tablet) layout, captured
-/// before the compact work touched any layout code. Every later change must
-/// keep them pixel-identical. Regenerate them only for an intentional
-/// regular-layout change, and then in CI's environment (ubuntu-latest) —
-/// never to absorb an unexplained diff.
+/// ToneDock desktop characterization: right-side preset grips, independent
+/// branding and manager entry point are intentional changes from SonicMaster.
+/// Baseline reviewed on macOS / Flutter 3.44.2, 2026-11-27. Original upstream
+/// images remain recoverable in Git history (931a68f4). Do not regenerate an
+/// unexplained diff; Linux/Windows rasterization requires its own verification.
 void main() {
   testWidgets('regular layout, connected', (tester) async {
     await pumpPage(tester, size: const Size(1280, 800));

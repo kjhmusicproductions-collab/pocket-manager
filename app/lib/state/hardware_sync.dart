@@ -129,6 +129,10 @@ const _modifiedRereadDelay = Duration(milliseconds: 300);
 /// re-read ([refreshDecodedState]) reads the device but sends no edit command,
 /// so this cannot create a write feedback loop.
 void handleHardwareSync(WidgetRef ref, InboundMessage m) {
+  // A transaction owns selection/state until readback finishes. Echoes must
+  // never clear its dirty marker or replace it with an intermediate slot.
+  if (ref.read(presetLoadingProvider)) return;
+
   // On-pedal parameter edit: a content-less "modified" flag (the pedal does NOT
   // push a state dump per edit). Mark modified and debounce a re-read to pull
   // the actual value.
@@ -158,6 +162,7 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
       return;
     case PresetSelected(:final preset):
       ref.read(currentPresetProvider.notifier).state = preset;
+      ref.read(presetDraftNameProvider.notifier).state = null;
       // Follow the pedal's bank so the rail lists (and highlights) the new
       // preset instead of filtering it out on the other tab.
       ref.read(presetTabProvider.notifier).state = preset.bank;

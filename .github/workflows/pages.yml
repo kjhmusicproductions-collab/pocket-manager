@@ -1,4 +1,4 @@
-name: pages
+name: Pocket Manager Test Pages
 
 # Builds the Flutter Web app (CanvasKit-JS renderer — no COOP/COEP needed) plus
 # the dart2js DSP web-worker, and deploys it to GitHub Pages. Pages serves over
@@ -17,7 +17,7 @@ name: pages
 on:
   workflow_dispatch:
   push:
-    branches: [master, main, web]
+    branches: [main]
 
 permissions:
   contents: read
@@ -44,6 +44,13 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
+      - name: P0 static and regression checks
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze lib test web
+          flutter test test/device/preset_session_test.dart test/device/preset_transaction_test.dart test/model/preset_archive_test.dart test/state/preset_storage_test.dart test/ui_p0_test.dart
+          git diff --check
       - name: Build web + DSP worker
         working-directory: app
         # build_web.sh compiles web/dsp_level_worker.dart -> JS, then runs
@@ -51,7 +58,16 @@ jobs:
         # and end with '/'.
         run: |
           flutter pub get
-          bash tools/build_web.sh --base-href "/${{ github.event.repository.name }}/"
+          bash tools/build_web.sh --release --base-href "/${{ github.event.repository.name }}/"
+      - name: Record tested source revision
+        env:
+          REVISION: ${{ github.sha }}
+        run: |
+          python3 - <<'BUILDINFO'
+          import json, os
+          from pathlib import Path
+          Path('app/build/web/build-info.json').write_text(json.dumps({'product':'Pocket Manager','status':'test-preview','source':os.environ['REVISION'],'hardwareVerified':False,'smartGainEnabled':False,'pocketControlConfigurationEnabled':False}))
+          BUILDINFO
       # Artifacts are scoped to the workflow RUN, not the attempt: on a re-run
       # the previous attempt's artifact survives, so with the default fixed name
       # the run would hold two "github-pages" artifacts and deploy-pages would

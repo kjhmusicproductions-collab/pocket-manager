@@ -31,6 +31,12 @@ class DeviceService {
   DeviceService(this._transport);
 
   final Transport _transport;
+  int _connectionEpoch = 0;
+  int get connectionEpoch => _connectionEpoch;
+  void invalidateConnection() {
+    _connectionEpoch++;
+  }
+
   Stream<InboundMessage>? _inbound;
   StreamSubscription<InboundMessage>? _keepAlive;
 
@@ -51,6 +57,7 @@ class DeviceService {
   /// provider dispose (a transport switch rebuilds the service), so the outgoing
   /// transport's device connection is closed rather than left open.
   Future<void> dispose() async {
+    invalidateConnection();
     await _keepAlive?.cancel();
     await _transport.disconnect();
   }
@@ -66,10 +73,28 @@ class DeviceService {
   Stream<bool>? get connectionEvents => _transport.connectionEvents();
 
   /// Connects to the pedal ([target] overrides the transport's default device).
-  Future<void> connect({String? target}) => _transport.connect(target: target);
+  Future<void> connect({String? target}) async {
+    invalidateConnection();
+    await _transport.connect(target: target);
+  }
 
   /// Sends a stored command frame hex (the transport applies its own framing).
-  Future<void> sendFrame(String frameHex) => _transport.sendFrame(frameHex);
+  Future<void> _writes = Future<void>.value();
+
+  Future<void> sendFrame(String frameHex) {
+    final epoch = _connectionEpoch;
+    final write = _writes.then((_) {
+      if (epoch != _connectionEpoch) {
+        throw StateError('Connection changed; queued write cancelled');
+      }
+      return _transport.sendFrame(frameHex);
+    });
+    _writes = write.then((_) {}, onError: (_) {});
+    return write;
+  }
+
+  /// Wait until edits already queued by sliders have reached the transport.
+  Future<void> flushWrites() => _writes;
 
   /// Sends [frameHex] and resolves true if the device ACKs before [timeout].
   Future<bool> sendAndAwaitAck(
@@ -261,5 +286,8 @@ class DeviceService {
     ),
   );
 
-  Future<void> disconnect() => _transport.disconnect();
+  Future<void> disconnect() async {
+    invalidateConnection();
+    await _transport.disconnect();
+  }
 }

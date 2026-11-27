@@ -2,6 +2,7 @@ import 'package:flutter/material.dart'; // Icons glyph font only
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/device_providers.dart';
+import '../state/preset_providers.dart';
 import '../state/reconnect.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -82,7 +83,9 @@ class ConnectionControls extends ConsumerWidget {
           height: 26,
           minWidth: 0,
           isAccent: !isConnected,
-          onPressed: isConnected
+          onPressed: ref.watch(presetLoadingProvider)
+              ? null
+              : isConnected
               ? () => disconnectDevice(ref)
               : connectAction(context, ref),
         ),

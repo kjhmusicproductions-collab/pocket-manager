@@ -12,6 +12,7 @@ import '../theme/app_text.dart';
 import 'connection_controls.dart';
 import 'fullscreen_button.dart';
 import 'global_settings_dialog.dart';
+import 'preset_manager_dialog.dart';
 import 'preset_rail.dart';
 import 'save_preset_dialog.dart';
 import 'sonic_controls.dart';
@@ -46,13 +47,27 @@ class SonicLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      height: 40,
-      child: SvgPicture.asset(
-        'assets/images/logo.svg',
-        fit: .contain,
-        alignment: Alignment.centerLeft,
-        colorFilter: const ColorFilter.mode(Palette.textPrimary, .srcIn),
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Row(
+      mainAxisSize: .min,
+      children: [
+        SvgPicture.asset(
+          'assets/images/tonedock_symbol.svg',
+          width: 26,
+          height: 26,
+        ),
+        const SizedBox(width: 8),
+        Text(
+          'POCKET MANAGER',
+          style: AppText.moduleTitle.copyWith(
+            fontSize: 18,
+            letterSpacing: 1,
+            color: Palette.textPrimary,
+          ),
+        ),
+      ],
       ),
     );
   }
@@ -96,7 +111,7 @@ class TopBar extends ConsumerWidget {
     final well = (isConnected && current != null)
         ? _PresetWell(
             slot: current.label,
-            name: names[current] ?? '',
+            name: ref.watch(presetDraftNameProvider) ?? names[current] ?? '',
             isModified: isModified,
             isCompact: isCompact,
           )
@@ -146,6 +161,15 @@ class TopBar extends ConsumerWidget {
                         const Spacer(),
                       ],
                       SonicIconButton(
+                        icon: Icons.library_music,
+                        label:
+                            'Preset Manager: Hardware, Library, Recovery and Setlist',
+                        padding: metrics.topBarIconPadding,
+                        onPressed: isLoading
+                            ? null
+                            : () => showPresetManager(context),
+                      ),
+                      SonicIconButton(
                         icon: Icons.tune,
                         padding: metrics.topBarIconPadding,
                         onPressed: (isConnected && !isLoading)
@@ -164,7 +188,7 @@ class TopBar extends ConsumerWidget {
                       SonicIconButton(
                         icon: Icons.file_download,
                         padding: metrics.topBarIconPadding,
-                        onPressed: (isConnected && state != null)
+                        onPressed: (isConnected && !isLoading && state != null)
                             ? () => exportPreset(ref)
                             : null,
                       ),

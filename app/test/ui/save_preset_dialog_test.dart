@@ -82,12 +82,12 @@ void main() {
     expect(find.text('P01'), findsOneWidget); // no User slot loaded -> P01
   });
 
-  testWidgets('stays empty when the name dump has not been decoded', (
+  testWidgets('suggests a device-safe name when no stored name is available', (
     tester,
   ) async {
     await open(tester, current: const PresetRef(.user, 5));
 
-    expect(fieldText(tester), '');
+    expect(fieldText(tester), 'My Tone');
   });
 
   testWidgets('outside-tap dismisses the dialog', (tester) async {
@@ -163,7 +163,7 @@ void main() {
       await tester.testTextInput.receiveAction(.done);
       await tester.pumpAndSettle();
 
-      expect(find.text('Save preset'), findsNothing);
+      expect(find.text('Save preset'), findsOneWidget); // Failure remains visible.
     });
 
     testWidgets('regular: Done saves, keyboard or not (unchanged)', (
@@ -173,7 +173,7 @@ void main() {
       await tester.testTextInput.receiveAction(.done);
       await tester.pumpAndSettle();
 
-      expect(find.text('Save preset'), findsNothing);
+      expect(find.text('Save preset'), findsOneWidget); // Failure remains visible.
     });
   });
 }

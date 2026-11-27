@@ -56,6 +56,9 @@ class DeviceCapabilities {
     if (name == null) return .unknown;
 
     final needle = name.toLowerCase();
+    if (needle.contains('pocket control') || needle.contains('matribox')) {
+      return DeviceModel.unknown;
+    }
 
     for (final entry in _matchers.entries) {
       final subs = kind == .usb ? entry.value.usb : entry.value.ble;
@@ -97,6 +100,7 @@ class DeviceCapabilities {
     _ => null,
   };
 
-  static List<String> _lower(dynamic list) =>
-      [for (final s in list as List) (s as String).toLowerCase()];
+  static List<String> _lower(dynamic list) => [
+    for (final s in list as List) (s as String).toLowerCase(),
+  ];
 }

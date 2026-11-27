@@ -2,6 +2,10 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../model/preset_naming.dart';
+import '../model/preset_ref.dart';
+import '../protocol/preset_name_codec.dart';
+import '../state/data_providers.dart';
 import '../state/names_providers.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
@@ -10,62 +14,65 @@ import 'sonic_controls.dart';
 import 'sonic_field.dart';
 import 'sonic_metrics.dart';
 
-/// Presents [SavePresetDialog]. Like every other pop-up in the app it dismisses
-/// on an outside tap (the in-flight save is guarded by the dialog's own
-/// PopScope, not by a non-dismissible barrier). Resolves to true when the save
-/// ACKed, false on Cancel, null when dismissed.
-Future<bool?> showSavePresetDialog(BuildContext context) {
-  return showSonicDialog<bool>(
-    context: context,
-    builder: (_) => const SavePresetDialog(),
-  );
-}
+Future<bool?> showSavePresetDialog(BuildContext context) =>
+    showSonicDialog<bool>(
+      context: context,
+      builder: (_) => const SavePresetDialog(),
+    );
 
-/// Name + target-slot dialog for saving the current edits to flash (`040A`).
+/// Name + physical target slot. Failures remain visible in the dialog.
 class SavePresetDialog extends HookConsumerWidget {
   const SavePresetDialog({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    // Read once: the dialog seeds its fields from the preset that was loaded
-    // when it opened, and must not re-seed them under the user mid-edit.
     final current = useMemoized(() => ref.read(currentPresetProvider));
-
-    // Prefill the loaded preset's decoded *name* so a re-save doesn't force the
-    // user to retype it. Never the slot *label* (e.g. "P05"/"F03") — that is not
-    // a stored name, and writing it to flash would be misleading. Empty when the
-    // name dump hasn't been decoded yet.
-    final name = useTextEditingController(
-      text: current == null ? '' : ref.read(presetNamesProvider)[current] ?? '',
-    );
-
+    final names = ref.watch(presetNamesProvider);
+    final data = ref.watch(dataAssetsProvider).valueOrNull;
+    final initial = useMemoized(() {
+      final selected = ref.read(currentSelectedEffectsProvider);
+      final amp = data?.effects.byId(selected[3] ?? selected[9] ?? -1)?.name;
+      return suggestPresetName(
+        draft: ref.read(presetDraftNameProvider),
+        stored: names[current],
+        amp: amp,
+      );
+    });
+    final name = useTextEditingController(text: initial);
     final nameText = useValueListenable(name).text;
-
-    final slot = useState(
-      (current != null && current.bank == .user) ? current.number : 1,
-    );
-
-    final isSaving = useState(false);
+    final slot = useState(current?.bank == .user ? current!.number : 1);
+    final saving = useState(false);
+    final error = useState<String?>(null);
+    final compact = SonicMetrics.of(context).isCompact;
+    final normalized = data == null
+        ? nameText.trim()
+        : normalizedPresetName(PresetNameCodec(data.characters), nameText);
+    final valid =
+        nameText.trim().isNotEmpty &&
+        nameText.trim().length <= 10 &&
+        normalized == nameText.trim();
+    final target = PresetRef(.user, slot.value);
 
     Future<void> save() async {
-      isSaving.value = true;
-
+      if (!valid || saving.value) return;
+      saving.value = true;
+      error.value = null;
       final ok = await savePreset(ref, slot.value, name.text);
-
-      if (context.mounted) Navigator.pop(context, ok);
+      if (!context.mounted) return;
+      saving.value = false;
+      if (ok) {
+        Navigator.pop(context, true);
+      } else {
+        error.value =
+            ref.read(presetLoadStatusProvider) ??
+            'Unable to save. Connect a supported device and load a preset.';
+      }
     }
 
-    final isSaveEnabled = !isSaving.value && nameText.trim().isNotEmpty;
-    final isCompact = SonicMetrics.of(context).isCompact;
-
-    // Block dismissal while a save is in flight, so the WidgetRef passed into
-    // savePreset isn't disposed before savePreset's post-await provider writes
-    // run. This covers every route out: back button, Escape and outside-taps
-    // all go through Navigator.maybePop, which honours canPop.
     return PopScope(
-      canPop: !isSaving.value,
+      canPop: !saving.value,
       child: SonicDialog(
-        maxWidth: 380,
+        maxWidth: 440,
         child: Column(
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,
@@ -80,63 +87,72 @@ class SavePresetDialog extends HookConsumerWidget {
               ],
             ),
             const SizedBox(height: 6),
-            SonicField(
-              controller: name,
-              autofocus: true,
-              maxLength: 10,
-              hintText: 'Name',
-              style: AppText.input,
-              onSubmitted: (_) {
-                // Compact with the soft keyboard up: Done only closes the
-                // keyboard (it has already unfocused the field), revealing the
-                // Slot picker below; saving stays an explicit tap on Save.
-                // A hardware Enter (no inset) and the regular layout still
-                // save at once.
-                if (isCompact && MediaQuery.viewInsetsOf(context).bottom > 0) {
-                  return;
-                }
-
-                if (isSaveEnabled) save();
-              },
+            IgnorePointer(
+              ignoring: saving.value,
+              child: SonicField(
+                controller: name,
+                autofocus: true,
+                maxLength: 10,
+                hintText: 'Name',
+                style: AppText.input,
+                onSubmitted: (_) {
+                  if (compact && MediaQuery.viewInsetsOf(context).bottom > 0) {
+                    return;
+                  }
+                  save();
+                },
+              ),
             ),
-            const SizedBox(height: 4),
-            Row(
-              children: [
-                Text(
-                  'Slot: ',
-                  style: AppText.input.copyWith(
-                    color: Palette.fieldText,
-                    fontSize: 14,
-                  ),
-                ),
-                const SizedBox(width: 8),
-                SonicDropdown<int>(
-                  value: slot.value,
-                  width: 110,
-                  items: [
-                    for (var n = 1; n <= 50; n++)
-                      (value: n, label: 'P${n.toString().padLeft(2, '0')}'),
-                  ],
-                  isEnabled: !isSaving.value,
-                  onChanged: (v) => slot.value = v,
-                ),
+            if (!valid && nameText.isNotEmpty)
+              Text(
+                'Use up to 10 device-supported characters (A–Z, numbers and punctuation).',
+                style: AppText.inputHint.copyWith(color: Palette.error),
+              ),
+            const SizedBox(height: 12),
+            const Text('Device User slot', style: AppText.inputLabel),
+            const SizedBox(height: 6),
+            SonicDropdown<int>(
+              value: slot.value,
+              width: 260,
+              items: [
+                for (var n = 1; n <= 50; n++)
+                  (value: n, label: PresetRef(.user, n).label),
               ],
+              isEnabled: !saving.value,
+              onChanged: (v) => slot.value = v,
             ),
-            const SizedBox(height: 22),
+            const SizedBox(height: 8),
+            Text(
+              'Will replace ${target.label}: ${names[target] ?? 'name not loaded'}. Factory slots remain read-only.',
+              style: AppText.dialogBody,
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'The suggested name is saved to the pedal and used for JSON export. Saving includes a reload and verification.',
+              style: AppText.inputHint,
+            ),
+            if (error.value != null) ...[
+              const SizedBox(height: 10),
+              Text(
+                error.value!,
+                style: AppText.dialogBody.copyWith(color: Palette.error),
+              ),
+            ],
+            const SizedBox(height: 18),
             Row(
               mainAxisAlignment: .end,
               children: [
                 SonicButton(
                   label: 'Cancel',
-                  onPressed: isSaving.value
+                  onPressed: saving.value
                       ? null
                       : () => Navigator.pop(context, false),
                 ),
                 const SizedBox(width: 10),
                 SonicButton(
-                  label: 'Save',
+                  label: saving.value ? 'Verifying…' : 'Save',
                   isAccent: true,
-                  onPressed: isSaveEnabled ? save : null,
+                  onPressed: valid && !saving.value ? save : null,
                 ),
               ],
             ),

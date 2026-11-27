@@ -1295,11 +1295,13 @@ class SonicIconButton extends StatelessWidget {
     required this.icon,
     required this.onPressed,
     this.size = 22,
+    this.label,
     this.color,
     this.padding = const EdgeInsets.all(8),
   });
 
   final IconData icon;
+  final String? label;
   final VoidCallback? onPressed;
   final double size;
   final Color? color;
@@ -1318,7 +1320,12 @@ class SonicIconButton extends StatelessWidget {
           opacity: isEnabled ? 1 : 0.4,
           child: Padding(
             padding: padding,
-            child: Icon(icon, size: size, color: color ?? Palette.textPrimary),
+            child: Icon(
+              icon,
+              size: size,
+              color: color ?? Palette.textPrimary,
+              semanticLabel: label,
+            ),
           ),
         ),
       ),

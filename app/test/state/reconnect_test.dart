@@ -104,14 +104,14 @@ void main() {
 
     final ok = await connectAndSync(
       ref,
-      target: 'My Pedal',
+      target: 'Pocket Master Test',
       statusOnSuccess: 'connected',
     );
 
     expect(ok, isTrue);
     expect(fake.connectCount, 1);
     expect(container.read(connectionStateProvider), isTrue);
-    expect(container.read(lastBleTargetProvider), 'My Pedal');
+    expect(container.read(lastBleTargetProvider), 'Pocket Master Test');
     expect(container.read(presetLoadStatusProvider), 'connected');
   });
 
@@ -133,7 +133,7 @@ void main() {
 
       final future = connectAndSync(
         ref,
-        target: 'My Pedal',
+        target: 'Pocket Master Test',
         statusOnSuccess: 'connected',
       );
 
@@ -174,7 +174,7 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
 
-    await prefs.saveProfile(.ble, 'My Pedal'); // armed
+    await prefs.saveProfile(.ble, 'Pocket Master Test'); // armed
     final fake = FakeTransport();
     final container = ProviderContainer(
       overrides: [
@@ -322,7 +322,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
 
-      await prefs.saveProfile(.ble, 'My Pedal');
+      await prefs.saveProfile(.ble, 'Pocket Master Test');
       final fake = FakeTransport();
       final container = ProviderContainer(
         overrides: [
@@ -340,9 +340,9 @@ void main() {
       await autoConnectOnStartup(ref);
 
       expect(container.read(transportKindProvider), TransportKind.ble);
-      expect(container.read(lastBleTargetProvider), 'My Pedal');
+      expect(container.read(lastBleTargetProvider), 'Pocket Master Test');
       expect(fake.connectCount, 1);
-      expect(fake.lastTarget, 'My Pedal');
+      expect(fake.lastTarget, 'Pocket Master Test');
       expect(container.read(connectionStateProvider), isTrue);
     },
   );
@@ -353,7 +353,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
 
-      await prefs.saveProfile(.ble, 'My Pedal');
+      await prefs.saveProfile(.ble, 'Pocket Master Test');
       final fake = FakeTransport(failConnect: true);
       final container = ProviderContainer(
         overrides: [

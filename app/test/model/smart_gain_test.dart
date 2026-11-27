@@ -1,0 +1,53 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sonicmaster/model/slot_move.dart';
+import 'package:sonicmaster/model/smart_gain.dart';
+
+Uint8List tone(double amplitude,{int channels=1,int rate=48000,int seconds=4}){
+  final out=ByteData(rate*seconds*channels*2);
+  for(var i=0;i<rate*seconds;i++){
+    final value=(amplitude*math.sin(2*math.pi*1000*i/rate)*32767).round();
+    for(var c=0;c<channels;c++){out.setInt16((i*channels+c)*2,value,Endian.little);}
+  }
+  return out.buffer.asUint8List();
+}
+void main(){
+  test('插入移動會順移中間槽位，不會只交換兩列',(){
+    expect(planSlotMove(5,1),{2:5,3:2,4:3,5:4});
+    expect(planSlotMove(2,5),{5:2,2:3,3:4,4:5});
+    expect(planSlotMove(1,0),isEmpty);
+    expect(planSlotMove(3,3),isEmpty);
+    expect(planSlotMove(50,0).length,50);
+  });
+  test('BS.1770 的 1 kHz mono -23 dBFS sine 約為 -26 LUFS',(){
+    final m=measurePcm16(tone(math.pow(10,-23/20).toDouble()),channels:1);
+    expect(m.lufs,closeTo(-26.0,0.15));
+    expect(m.rmsDbfs,closeTo(-26.01,0.02));
+    expect(m.samplePeakDbfs,closeTo(-23,0.02));
+  });
+  test('雙聲道相同訊號比單聲道增加 3.01 LU，振幅加倍增加 6.02 LU',(){
+    final mono=measurePcm16(tone(0.05),channels:1);
+    final stereo=measurePcm16(tone(0.05,channels:2));
+    final loud=measurePcm16(tone(0.1),channels:1);
+    expect(stereo.lufs!-mono.lufs!,closeTo(3.0103,0.01));
+    expect(loud.lufs!-mono.lufs!,closeTo(6.0206,0.01));
+  });
+  test('靜音不產生假響度，也不能用來抬升 preset 音量',(){
+    final m=measurePcm16(Uint8List(48000*2*2));
+    expect(m.lufs,isNull);
+    expect(()=>nextMeasuredVolume(currentVolume:50,currentLufs:double.negativeInfinity,targetLufs:-20,samplePeakDbfs:-100),throwsStateError);
+  });
+  test('參考值取 P01–P10 的中位數並要求全部十個實測',(){
+    final refs={for(var i=1;i<=10;i++)i:LoudnessMeasurement(lufs:-30+i.toDouble(),rmsDbfs:-30,samplePeakDbfs:-10,seconds:10)};
+    expect(referenceMedian(refs),-24.5);
+    refs.remove(10);
+    expect(()=>referenceMedian(refs),throwsStateError);
+  });
+  test('音量小步閉環並保留峰值餘裕',(){
+    expect(nextMeasuredVolume(currentVolume:60,currentLufs:-24,targetLufs:-20,samplePeakDbfs:-10),61);
+    expect(nextMeasuredVolume(currentVolume:60,currentLufs:-24,targetLufs:-20,samplePeakDbfs:-1),60);
+    expect(nextMeasuredVolume(currentVolume:60,currentLufs:-18,targetLufs:-24,samplePeakDbfs:-10,measuredDbPerUnit:0.5),57);
+  });
+}

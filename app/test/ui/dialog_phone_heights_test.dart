@@ -363,7 +363,7 @@ void main() {
   group('regular 1280x800 plates are unchanged', () {
     for (final (name, rect) in const [
       ('unsaved changes', Rect.fromLTRB(400, 305, 880, 495)),
-      ('save preset', Rect.fromLTRB(450, 270, 830, 530)),
+      ('save preset', Rect.fromLTRB(420, 216.5, 860, 583.5)),
       ('device picker, scanning', Rect.fromLTRB(420, 160, 860, 640)),
       ('settings', Rect.fromLTRB(420, 84, 860, 716)),
     ]) {
