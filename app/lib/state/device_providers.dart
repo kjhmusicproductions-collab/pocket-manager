@@ -4,6 +4,7 @@ import '../device/device_model.dart';
 import '../device/device_service.dart';
 import '../device/transport.dart';
 import '../device/transport_factory.dart';
+import '../model/device_capabilities.dart';
 import '../protocol/inbound_message.dart';
 
 /// Which transport the app talks to the pedal over.
@@ -65,11 +66,16 @@ final deviceModelOverrideProvider = StateProvider<DeviceModel?>((ref) => null);
 
 /// The model the UI gates the effect/amp pickers on: the manual override if set,
 /// otherwise the detected model.
-final effectiveDeviceModelProvider = Provider<DeviceModel>(
-  (ref) =>
-      ref.watch(deviceModelOverrideProvider) ??
-      ref.watch(detectedDeviceModelProvider),
-);
+final effectiveDeviceModelProvider = Provider<DeviceModel>((ref) {
+  final manual = ref.watch(deviceModelOverrideProvider);
+  if (manual != null) return manual;
+  // Shared Smart Box names cannot prove a model. Keep the known editor
+  // connection usable, but expose only the conservative Pocket Master set.
+  if (isSharedEditorName(ref.watch(connectedDeviceNameProvider))) {
+    return DeviceModel.pocketMaster;
+  }
+  return ref.watch(detectedDeviceModelProvider);
+});
 
 /// True while an auto-reconnect retry loop is in flight (disables Connect,
 /// prevents a second overlapping loop).

@@ -27,7 +27,7 @@ void main() {
       );
       expect(
         caps.detect(name: 'SmartBox BLE', kind: .ble),
-        DeviceModel.smartBox,
+        DeviceModel.unknown,
       );
       expect(
         caps.detect(name: 'Pocket Control BLE', kind: .ble),
@@ -46,7 +46,7 @@ void main() {
     test('USB port names map to models, case-insensitively', () {
       expect(
         caps.detect(name: 'Smart Box MIDI 1', kind: .usb),
-        DeviceModel.smartBox,
+        DeviceModel.unknown,
       );
       expect(
         caps.detect(name: 'SONICAKE POCKET MASTER', kind: .usb),
@@ -57,7 +57,7 @@ void main() {
     test('BLE advertised names map to models', () {
       expect(
         caps.detect(name: 'Smart Box BLE', kind: .ble),
-        DeviceModel.smartBox,
+        DeviceModel.unknown,
       );
       expect(
         caps.detect(name: 'Pocket Master BLE', kind: .ble),

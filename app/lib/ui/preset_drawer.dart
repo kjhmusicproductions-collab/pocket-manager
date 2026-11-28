@@ -157,7 +157,9 @@ class _Scrim extends StatelessWidget {
         onTap: onTap,
         child: AnimatedOpacity(
           opacity: isOpen ? 1 : 0,
-          duration: sonicMotionDuration,
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : sonicMotionDuration,
           curve: sonicMotionCurve,
           child: const ColoredBox(color: Palette.scrim),
         ),
@@ -197,10 +199,30 @@ class _DrawerPanel extends StatelessWidget {
           excluding: !isOpen,
           child: AnimatedSlide(
             offset: isOpen ? Offset.zero : const Offset(-1, 0),
-            duration: sonicMotionDuration,
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : sonicMotionDuration,
             curve: sonicMotionCurve,
-            child: DecoratedBox(
-              decoration: railDecoration,
+            child: AnimatedContainer(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : sonicMotionDuration,
+              curve: sonicMotionCurve,
+              foregroundDecoration: BoxDecoration(
+                border: railDecoration.border,
+              ),
+              decoration: BoxDecoration(
+                color: railDecoration.color,
+                boxShadow: isOpen
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x66000000),
+                          blurRadius: 24,
+                          offset: Offset(8, 0),
+                        ),
+                      ]
+                    : const [],
+              ),
               child: Column(
                 crossAxisAlignment: .stretch,
                 children: [

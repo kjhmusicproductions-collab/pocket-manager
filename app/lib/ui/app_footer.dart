@@ -153,12 +153,6 @@ class _FeedbackLink extends HookWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.chat_bubble_outline,
-                  size: 13,
-                  color: Palette.textMuted,
-                ),
-                const SizedBox(width: 6),
                 Text(
                   'Feedback',
                   style: AppText.uiHint.copyWith(

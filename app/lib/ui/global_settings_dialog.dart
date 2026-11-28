@@ -85,6 +85,8 @@ class GlobalSettingsDialog extends ConsumerWidget {
                         style: AppText.dialogBody,
                       ),
                     ),
+                    const _DeviceModelSelector(),
+                    const SizedBox(height: 20),
                     const ProductCredits(),
                   ],
                 ),
@@ -491,7 +493,9 @@ class _DeviceModelSelector extends ConsumerWidget {
     final detected = ref.watch(detectedDeviceModelProvider);
     final caps = ref.watch(dataAssetsProvider).valueOrNull?.capabilities;
     final hint = override == null
-        ? 'Auto — ${caps?.displayName(detected) ?? 'detecting…'}'
+        ? (detected == DeviceModel.unknown
+              ? 'Auto · unconfirmed'
+              : 'Auto · ${caps?.displayName(detected) ?? 'detecting…'}')
         : 'Manual';
 
     return Column(
@@ -509,6 +513,13 @@ class _DeviceModelSelector extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 6),
+        if (override == null && detected == DeviceModel.unknown) ...[
+          const Text(
+            'Shared transport names cannot confirm the model. Smart Box connections use Pocket Master compatible controls until you choose the actual device.',
+            style: AppText.uiHint,
+          ),
+          const SizedBox(height: 8),
+        ],
         SonicSegmented<DeviceModel>(
           value: override ?? DeviceModel.unknown,
           isExpanded: true,

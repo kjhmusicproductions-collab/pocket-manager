@@ -62,7 +62,9 @@ class DeviceCapabilities {
 
     final id = needle.replaceAll(RegExp('[^a-z0-9]'), '');
     if (id.contains('pocketmaster')) return .pocketMaster;
-    if (id.contains('smartbox')) return .smartBox;
+    // Pocket Master can advertise the same Smart Box transport name.
+    // A shared transport label is not a verified hardware identity.
+    if (isSharedEditorName(name)) return .unknown;
 
     for (final entry in _matchers.entries) {
       final subs = kind == .usb ? entry.value.usb : entry.value.ble;
@@ -114,3 +116,11 @@ bool isPocketControlName(String? name) {
   final id = (name ?? '').toLowerCase().replaceAll(RegExp('[^a-z0-9]'), '');
   return id.contains('pocketcontrol') || id.contains('qct4');
 }
+
+/// Shared editor transport label, reported by multiple hardware models.
+bool isSharedEditorName(String? name) =>
+    name
+        ?.toLowerCase()
+        .replaceAll(RegExp('[^a-z0-9]'), '')
+        .contains('smartbox') ??
+    false;

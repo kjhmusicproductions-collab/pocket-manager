@@ -413,7 +413,14 @@ void main() {
       statusOnSuccess: 'connected',
     );
 
-    expect(container.read(detectedDeviceModelProvider), DeviceModel.smartBox);
+    expect(container.read(detectedDeviceModelProvider), DeviceModel.unknown);
+    expect(
+      container.read(effectiveDeviceModelProvider),
+      DeviceModel.pocketMaster,
+    );
+    container.read(deviceModelOverrideProvider.notifier).state =
+        DeviceModel.smartBox;
+    expect(container.read(effectiveDeviceModelProvider), DeviceModel.smartBox);
   });
 
   testWidgets('applyUserDisconnect resets the detected model to unknown', (

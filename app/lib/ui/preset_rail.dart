@@ -465,15 +465,20 @@ class _BankTabs extends ConsumerWidget {
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-      child: SonicSegmented<PresetBank>(
-        value: tab,
-        isExpanded: true,
-        height: 40,
-        segments: const [
-          (value: .factory, label: 'Factory'),
-          (value: .user, label: 'User'),
-        ],
-        onChanged: (b) => ref.read(presetTabProvider.notifier).state = b,
+      child: Center(
+        child: SizedBox(
+          width: 200,
+          child: SonicSegmented<PresetBank>(
+            value: tab,
+            isExpanded: true,
+            height: SonicMetrics.of(context).isCompact ? 40 : 34,
+            segments: const [
+              (value: .factory, label: 'Factory'),
+              (value: .user, label: 'User'),
+            ],
+            onChanged: (b) => ref.read(presetTabProvider.notifier).state = b,
+          ),
+        ),
       ),
     );
   }

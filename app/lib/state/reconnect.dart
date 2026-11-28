@@ -59,9 +59,7 @@ Future<bool> connectAndSync(
 
   ref.read(detectedDeviceModelProvider.notifier).state =
       caps?.detect(name: resolvedName, kind: kind) ??
-      (resolvedName.toLowerCase().contains('smart box')
-          ? DeviceModel.smartBox
-          : resolvedName.toLowerCase().contains('pocket master')
+      (resolvedName.toLowerCase().contains('pocket master')
           ? DeviceModel.pocketMaster
           : DeviceModel.unknown);
   if (ref.read(effectiveDeviceModelProvider) == DeviceModel.unknown) {
