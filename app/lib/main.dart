@@ -121,9 +121,9 @@ class SonicMasterApp extends StatelessWidget {
     title: 'Pocket Manager · Test',
     debugShowCheckedModeBanner: false,
     color: Palette.background,
-    // Oswald is the app's display font everywhere; there is no Material theme.
+    // Barlow is the app's display font everywhere; there is no Material theme.
     textStyle: const TextStyle(
-      fontFamily: 'Oswald',
+      fontFamily: 'Barlow',
       color: Palette.textPrimary,
     ),
     pageRouteBuilder: <T>(RouteSettings settings, WidgetBuilder builder) =>

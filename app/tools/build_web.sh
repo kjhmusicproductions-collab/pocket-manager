@@ -26,4 +26,7 @@ echo '==> Building Flutter web bundle (--no-tree-shake-icons)'
 # for GitHub Pages project sites).
 flutter build web --no-tree-shake-icons "$@"
 
+# Keep the upstream permission/copyright notice with the compiled distribution.
+cp ../LICENSE build/web/LICENSE.txt
+
 echo '==> Done. Worker bundled at build/web/dsp_level_worker.dart.js'

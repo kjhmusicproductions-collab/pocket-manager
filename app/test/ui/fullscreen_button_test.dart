@@ -127,11 +127,11 @@ void main() {
   testWidgets('sized like the title-bar icons of each layout', (tester) async {
     await pumpButton(tester, FakeMobileScreen());
 
-    expect(tester.getSize(find.byType(FullscreenButton)), const Size(38, 46));
+    expect(tester.getSize(find.byType(FullscreenButton)), const Size(44, 46));
 
     await pumpButton(tester, FakeMobileScreen(), metrics: SonicMetrics.regular);
 
-    expect(tester.getSize(find.byType(FullscreenButton)), const Size(38, 38));
+    expect(tester.getSize(find.byType(FullscreenButton)), const Size(44, 44));
   });
 
   testWidgets('screen readers hear a button named for what it does', (

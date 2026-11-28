@@ -5,11 +5,14 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/device/device_model.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/device/preset_rename.dart';
 import 'package:sonicmaster/device/preset_session.dart';
+import 'package:sonicmaster/device/preset_transaction.dart';
 import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/data_assets.dart';
 import 'package:sonicmaster/model/preset_json.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
+import 'package:sonicmaster/protocol/preset_name_codec.dart';
 
 import '../fixtures/name_dumps.dart';
 import '../fixtures/preset_state_dumps.dart';
@@ -29,7 +32,8 @@ class _Transport implements Transport {
 
 class _Service extends DeviceService {
   _Service(this.dump) : super(_Transport());
-  final String dump;
+  String dump;
+  String nameDump = presetNamesDump;
   final frames = <String>[];
   bool ack = true;
   int nameReads = 0;
@@ -40,7 +44,7 @@ class _Service extends DeviceService {
     Duration timeout = const Duration(seconds: 2),
   }) async {
     nameReads++;
-    return nameReads <= missingNameReplies ? null : presetNamesDump;
+    return nameReads <= missingNameReplies ? null : nameDump;
   }
 
   @override
@@ -139,6 +143,119 @@ void main() {
     await session.saveVerified(1, name, snapshot);
     expect(service.frames, hasLength(2));
   });
+  test(
+    'Rename backs up the old name and sends only select/save/select',
+    () async {
+      final service = _Service(u01StateDump);
+      final session = PresetSession(
+        service,
+        data,
+        DeviceModel.smartBox,
+        settle: Duration.zero,
+      );
+      final oldName = (await session.readNames())[const PresetRef(.user, 1)]!;
+      var backedUp = false;
+      // Same name allows the fixed name-dump fixture to verify successfully.
+      await renameStoredPreset(
+        session,
+        1,
+        oldName,
+        persistBackup: (archive) async {
+          expect(archive.slots[1]!['presetName'], oldName);
+          expect(archive.slots[1]!['modules'], isNotEmpty);
+          expect(service.frames, hasLength(1)); // Nothing saved before backup.
+          backedUp = true;
+          return 'qa-recovery';
+        },
+      );
+      expect(backedUp, isTrue);
+      expect(service.frames, hasLength(3));
+      expect(service.frames.first, service.frames.last);
+      // No effect selection, enable toggle or parameter write occurred.
+    },
+  );
+  test('Rename stops before saving when recovery persistence fails', () async {
+    final service = _Service(u01StateDump);
+    final session = PresetSession(
+      service,
+      data,
+      DeviceModel.smartBox,
+      settle: Duration.zero,
+    );
+    await expectLater(
+      renameStoredPreset(
+        session,
+        1,
+        'QA Name',
+        persistBackup: (_) async => throw StateError('storage unavailable'),
+      ),
+      throwsStateError,
+    );
+    expect(service.frames, hasLength(1));
+  });
+  test(
+    'Rename verifies a new name while preserving the complete tone',
+    () async {
+      final service = _Service(u01StateDump);
+      final session = PresetSession(
+        service,
+        data,
+        DeviceModel.smartBox,
+        settle: Duration.zero,
+      );
+      final original = await session.capture('Original');
+      const newName = 'QA Name';
+      final encoded = PresetNameCodec(data.characters).encodeForSave(newName);
+      await renameStoredPreset(
+        session,
+        1,
+        newName,
+        persistBackup: (archive) async {
+          expect(archive.slots[1]!['presetName'], isNot(newName));
+          assertSamePreset(original.document, archive.slots[1]!);
+          service.nameDump = presetNamesDump.replaceRange(46, 86, encoded);
+          return 'qa-name-backup';
+        },
+      );
+      expect(service.frames, hasLength(3));
+      expect(service.frames[1].toUpperCase(), contains(encoded.toUpperCase()));
+      assertSamePreset(
+        original.document,
+        (await session.capture(newName)).document,
+      );
+    },
+  );
+  test(
+    'Rename refuses a physical tone edit during backup without a save',
+    () async {
+      final service = _Service(u01StateDump);
+      final session = PresetSession(
+        service,
+        data,
+        DeviceModel.smartBox,
+        settle: Duration.zero,
+      );
+      await expectLater(
+        renameStoredPreset(
+          session,
+          1,
+          'QA Name',
+          persistBackup: (_) async {
+            service.dump = u02StateDump;
+            return 'qa-safe-original';
+          },
+        ),
+        throwsA(
+          isA<PresetWriteFailure>().having(
+            (e) => e.backupId,
+            'backup retained',
+            'qa-safe-original',
+          ),
+        ),
+      );
+      expect(service.frames, hasLength(1)); // Only select; no flash save.
+    },
+  );
   test('連線 epoch 改變後停止後續命令', () async {
     final service = _Service(u01StateDump);
     final session = PresetSession(service, data, DeviceModel.smartBox);

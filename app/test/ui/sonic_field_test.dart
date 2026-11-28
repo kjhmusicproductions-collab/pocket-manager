@@ -1,5 +1,10 @@
+import 'dart:ui' show Tristate;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonicmaster/main.dart';
 import 'package:sonicmaster/ui/sonic_field.dart';
 
 void main() {
@@ -70,5 +75,62 @@ void main() {
     expect(editable.selectAllOnFocus, isFalse); // the android default
     expect(editable.autocorrect, isTrue);
     expect(editable.enableSuggestions, isTrue);
+  });
+  testWidgets('mouse clicks position the caret and dragging selects text', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    final controller = TextEditingController(text: '0123456789');
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        child: SonicMasterApp(
+          home: Center(
+            child: SizedBox(
+              width: 320,
+              child: SonicField(
+                controller: controller,
+                selectAllOnFocus: false,
+                style: const TextStyle(fontSize: 20, fontFamily: 'Ahem'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final semantics = tester.ensureSemantics();
+    expect(
+      tester.getSemantics(find.byType(EditableText)).flagsCollection.isEnabled,
+      Tristate.isTrue,
+    );
+    final start =
+        tester.getTopLeft(find.byType(EditableText)) + const Offset(1, 10);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: start);
+    await mouse.down(start + const Offset(40, 0));
+    await mouse.up();
+    await tester.pump();
+    expect(controller.selection.isCollapsed, isTrue);
+    expect(controller.selection.baseOffset, inInclusiveRange(1, 3));
+    await tester.pump(const Duration(milliseconds: 500));
+    await mouse.down(start + const Offset(140, 0));
+    await mouse.up();
+    await tester.pump();
+    expect(controller.selection.baseOffset, greaterThan(4));
+    await tester.pump(const Duration(milliseconds: 500));
+    await mouse.down(start + const Offset(20, 0));
+    await mouse.moveTo(start + const Offset(120, 0));
+    await mouse.up();
+    await tester.pump();
+    expect(controller.selection.isCollapsed, isFalse);
+    expect(
+      controller.selection.textInside(controller.text).length,
+      inInclusiveRange(4, 6),
+    );
+    await mouse.removePointer();
+    await tester.pumpWidget(const SizedBox.shrink());
+    semantics.dispose();
+    debugDefaultTargetPlatformOverride = null;
   });
 }

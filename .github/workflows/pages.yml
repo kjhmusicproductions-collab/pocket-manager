@@ -49,7 +49,7 @@ jobs:
         run: |
           flutter pub get
           flutter analyze lib test web
-          flutter test test/device/preset_session_test.dart test/device/preset_transaction_test.dart test/model/preset_archive_test.dart test/state/preset_storage_test.dart test/ui_p0_test.dart test/ui/manager_interactions_test.dart test/model/device_capabilities_test.dart
+          flutter test test/device/read_response_filter_test.dart test/ui/sonic_field_test.dart test/device/preset_session_test.dart test/device/preset_transaction_test.dart test/model/preset_archive_test.dart test/state/preset_storage_test.dart test/ui_p0_test.dart test/ui/manager_interactions_test.dart test/model/device_capabilities_test.dart
           git diff --check
       - name: Build web + DSP worker
         working-directory: app

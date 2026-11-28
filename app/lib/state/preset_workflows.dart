@@ -11,7 +11,14 @@ import 'preset_providers.dart';
 import 'preset_storage.dart';
 
 class SessionSlotAccess implements PresetSlotAccess {
-  SessionSlotAccess(this.session, this.names, {this.assetNames = const {}});
+  SessionSlotAccess(
+    this.session,
+    this.names, {
+    this.assetNames = const {},
+    this.originalSnapshots = const {},
+  });
+  // Only same-session, pre-write captures from movePresetSlots. No UI cache.
+  final Map<int, PresetSnapshot> originalSnapshots;
   final PresetSession session;
   final Map<PresetRef, String> names;
   final Map<int, String> assetNames;
@@ -22,8 +29,10 @@ class SessionSlotAccess implements PresetSlotAccess {
     final preset = PresetRef(.user, slot);
     final name = names[preset];
     if (name == null) throw StateError('Could not read ${preset.label} name');
-    await session.select(preset);
-    final doc = (await session.capture(name)).document;
+    session.checkConnection();
+    final original = originalSnapshots[slot];
+    if (original == null) await session.select(preset);
+    final doc = (original ?? await session.capture(name)).document;
     doc['externalAssets'] = [
       for (final fx in importedPresetFromJson(
         doc,
@@ -61,8 +70,10 @@ class SessionSlotAccess implements PresetSlotAccess {
 Future<String> writePresetTargets(
   WidgetRef ref,
   PresetSession session,
-  Map<int, PresetSnapshot> targets,
-) async {
+  Map<int, PresetSnapshot> targets, {
+  Map<PresetRef, String>? verifiedNames,
+  Map<int, PresetSnapshot> originalSnapshots = const {},
+}) async {
   session.requireSupportedModel();
   final storage = await ref.read(presetStorageProvider.future);
   await storage.update((state) {
@@ -85,16 +96,20 @@ Future<String> writePresetTargets(
         },
     };
   });
-  final names = await session.readNames(
-    onAttempt: (attempt) => ref.read(presetLoadStatusProvider.notifier).state =
-        'Verifying hardware preset names ($attempt/3)…',
-  );
+  final names =
+      verifiedNames ??
+      await session.readNames(
+        onAttempt: (attempt) =>
+            ref.read(presetLoadStatusProvider.notifier).state =
+                'Verifying hardware preset names ($attempt/3)…',
+      );
   final id =
       await PresetTransaction(
         SessionSlotAccess(
           session,
           names,
           assetNames: ref.read(userNamesProvider),
+          originalSnapshots: originalSnapshots,
         ),
       ).write(
         targets,

@@ -13,3 +13,13 @@
 回報問題時請附操作步驟、USB/Bluetooth、型號/韌體、完整狀態文字與是否有 Recovery ID；不必公開整份私人音色。P01–P10 是使用者的參考音色，本次開發沒有替使用者操作或覆寫這些槽位。
 
 尚未完成：Smart Gain、Pocket Control 設定 adapter、跨全產品線協議、完整硬體風格面板、PWA 安裝實測及正式穩定版驗收。
+
+
+## UI/workflow preview · 2026-11-28
+
+- TEST 1.0.0 remains pending user approval; V1.0.0 is not promoted.
+- Rename now saves the selected sound's name without replaying effect models/parameters. On a spare backed-up User slot, compare Delay Mix and the other parameters before/after rename and reconnect. Do not assume a previously failed rename restored its original tone; retain its Recovery point.
+- For 01–10 looping, enter `1-10` in Preset Manager → Setlist, choose **Enable setlist loop**, and keep Pocket Manager connected. **Hide unused slots in browser** is a display filter. The new fallback reads the current physical slot and redirects to the appropriate absolute slot; physical verification is still required and an unwanted slot may briefly sound. With the app disconnected, the pedal retains normal 50-slot navigation.
+- The Hardware tab has four icon actions: Import, Export, Backup and Setlist export. Local-only sound saving is in Library. Settings stays at the far right of the toolbar.
+- Visual/input checks: new file-concept logo, Barlow, blue connected status, hover tips, pencil Rename, click caret placement, mouse range selection, numeric editing, hover Space bypass, and Option-click restore to the loaded preset value.
+- Local verification: 921 tests passed, 2 local-only NAM fixtures skipped; analyze and production JS/DSP-worker build passed. Synthetic Library import → actual browser download → exact field comparison → reimport and reload persistence passed in the local IAB. Hardware and real Chrome/PWA acceptance remain open.

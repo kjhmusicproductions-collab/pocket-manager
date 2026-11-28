@@ -54,13 +54,15 @@ class ConnectionControls extends ConsumerWidget {
               statusLabel,
               maxLines: 1,
               overflow: .ellipsis,
-              style: AppText.connectionLabel,
+              style: AppText.connectionLabel.copyWith(
+                color: isConnected ? Palette.info : Palette.textMuted,
+              ),
             ),
           ),
           const SizedBox(width: 8),
         ],
-        // Connected: a green interface glyph (USB fork / Bluetooth "B").
-        // Disconnected: a red dot.
+        // Connected: a blue interface glyph (USB fork / Bluetooth "B").
+        // Disconnected: a neutral dot.
         if (isConnected)
           Icon(
             transport == .ble ? Icons.bluetooth : Icons.usb,

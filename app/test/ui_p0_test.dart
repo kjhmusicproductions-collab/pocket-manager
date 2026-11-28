@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
+import 'package:sonicmaster/state/preset_manager.dart';
 import 'package:sonicmaster/ui/preset_manager_dialog.dart';
 import 'package:sonicmaster/ui/preset_rail.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
@@ -72,6 +73,51 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets(
+    'Hide is a browser filter; loop activation is explicit and persistent',
+    (tester) async {
+      final container = await pumpPage(
+        tester,
+        size: const Size(960, 640),
+        isConnected: false,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.folder_copy_outlined));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.byWidgetPredicate(
+          (w) => w is SonicIconButton && w.label == 'Setlist',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(EditableText), '1-10');
+      await tester.tap(find.text('Hide unused slots in browser'));
+      await tester.pumpAndSettle();
+      expect(container.read(hideUnusedPresetsProvider), isTrue);
+      expect(container.read(useSetlistProvider), isFalse);
+      await tester.tap(find.text('Enable setlist loop'));
+      await tester.pumpAndSettle();
+      expect(container.read(useSetlistProvider), isTrue);
+      expect(
+        container.read(activeSetlistProvider),
+        List.generate(10, (i) => i + 1),
+      );
+      expect(
+        find.text('Loop ready · connect your device to activate'),
+        findsOneWidget,
+      );
+      final close = tester.getRect(find.widgetWithText(SonicButton, 'Close'));
+      expect(close.bottom, lessThanOrEqualTo(640));
+      await tester.ensureVisible(find.text('Disable looping'));
+      await tester.tap(find.text('Disable looping'));
+      await tester.pumpAndSettle();
+      expect(container.read(useSetlistProvider), isFalse);
+      expect(container.read(hideUnusedPresetsProvider), isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.widgetWithText(SonicButton, 'Close'));
+      await tester.pumpAndSettle();
+    },
+  );
   for (final size in [
     const Size(1280, 800),
     const Size(960, 640),
@@ -80,7 +126,7 @@ void main() {
     testWidgets('Preset Manager 首次開啟與每個分頁的 Close 在 $size 完整可達', (tester) async {
       await pumpPage(tester, size: size, isConnected: false);
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.library_music));
+      await tester.tap(find.byIcon(Icons.folder_copy_outlined));
       await tester.pumpAndSettle();
       expect(find.byType(PresetManagerDialog), findsOneWidget);
       for (final tab in [
@@ -90,7 +136,9 @@ void main() {
         'Setlist',
         'Credits',
       ]) {
-        await tester.tap(find.widgetWithText(SonicButton, tab));
+        await tester.tap(
+          find.byWidgetPredicate((w) => w is SonicIconButton && w.label == tab),
+        );
         await tester.pumpAndSettle();
         final close = find.widgetWithText(SonicButton, 'Close');
         final bounds = tester.getRect(close);

@@ -128,7 +128,7 @@ void main() {
     });
   }
 
-  testWidgets('regular: the web Bluetooth button keeps its place (unchanged)', (
+  testWidgets('regular: the web Bluetooth action stays centred and reachable', (
     tester,
   ) async {
     await openShell(
@@ -142,7 +142,7 @@ void main() {
     expect(
       tester.getRect(find.text('Select Bluetooth device')),
       rectMoreOrLessEquals(
-        const Rect.fromLTRB(545.7, 467.5, 734.3, 490.5),
+        const Rect.fromLTRB(564.6, 467.5, 715.4, 484.5),
         epsilon: 0.1,
       ),
     );

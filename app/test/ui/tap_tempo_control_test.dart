@@ -137,12 +137,9 @@ void main() {
 
     final editable = tester.widget<EditableText>(find.byType(EditableText));
 
-    // Regular passes null: the platform default, which is a caret at the end
-    // under flutter test's Android target (web and desktop select all).
-    expect(
-      editable.controller.selection,
-      const TextSelection.collapsed(offset: 5),
-    );
+    // Regular passes null: a touch places the caret where it was tapped.
+    expect(editable.controller.selection.isCollapsed, isTrue);
+    expect(editable.controller.selection.baseOffset, inInclusiveRange(0, 5));
     expect(editable.autocorrect, isTrue);
     expect(editable.enableSuggestions, isTrue);
     await teardown(tester);

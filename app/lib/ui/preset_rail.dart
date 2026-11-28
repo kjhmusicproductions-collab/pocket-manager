@@ -358,7 +358,7 @@ class RailControls extends ConsumerWidget {
         Padding(
           padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
           child: SonicButton(
-            label: 'Smart Gain · later',
+            label: 'Smart Gain · coming soon',
             onPressed:
                 const bool.fromEnvironment('SMART_GAIN_PREVIEW') &&
                     !ref.watch(presetLoadingProvider)

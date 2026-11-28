@@ -9,35 +9,36 @@ import 'app_colors.dart';
 /// Tokens omit `color` where the call site sets it from state (active/disabled,
 /// in-range/out-of-range); they bake a color only where the original style did.
 ///
-/// The display font is Oswald. The root `WidgetsApp` sets it as the app-wide
+/// The display font is Barlow. The root `WidgetsApp` sets it as the app-wide
 /// `DefaultTextStyle`, so a token that omits `fontFamily` still renders in
-/// Oswald through `Text` (which merges the default). Tokens carry
-/// `fontFamily: 'Oswald'` explicitly where that merge does not happen — a canvas
+/// Barlow through `Text` (which merges the default). Tokens carry
+/// `fontFamily: 'Barlow'` explicitly where that merge does not happen — a canvas
 /// / `TextPainter`, or a raw `EditableText`, both of which paint the style
 /// verbatim. Only [monoLog] deliberately opts out of the display face.
 abstract final class AppText {
-  static const String _display = 'Oswald';
-  // Readable management UI; hardware parameter displays retain their existing metrics.
+  static const String _display = 'Barlow';
+  // Product mapping of canonical KJH typography roles. General UI uses
+  // Barlow (SIL OFL); slot IDs and numeric readouts use tabular numerals.
   static const uiBody = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'Barlow',
     fontSize: 13,
     height: 1.5,
     color: Palette.textMuted,
   );
   static const uiTitle = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'Barlow',
     fontSize: 20,
     fontWeight: FontWeight.w600,
     color: Palette.textPrimary,
   );
   static const uiHint = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'Barlow',
     fontSize: 12,
     height: 1.5,
     color: Palette.textMuted,
   );
   static const uiLabel = TextStyle(
-    fontFamily: 'Inter',
+    fontFamily: 'Barlow',
     fontSize: 13,
     height: 1.4,
     fontWeight: FontWeight.w600,
@@ -111,8 +112,8 @@ abstract final class AppText {
   static const TextStyle button = TextStyle(
     fontFamily: _display,
     fontWeight: FontWeight.w600,
-    fontSize: 19,
-    letterSpacing: 19 * 0.12,
+    fontSize: 14,
+    letterSpacing: 0.2,
   );
 
   /// Effect block label in the chain view (bold, tight).
@@ -140,6 +141,7 @@ abstract final class AppText {
   /// Tap-tempo BPM readout.
   static const TextStyle bpm = TextStyle(
     fontFamily: _display,
+    fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
     fontSize: 18,
     color: Palette.textPrimary,
@@ -148,6 +150,7 @@ abstract final class AppText {
   /// Large tap-tempo BPM display (color set per in/out-of-range state).
   static const TextStyle bpmDisplay = TextStyle(
     fontFamily: _display,
+    fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
     fontSize: 22,
   );
@@ -155,6 +158,7 @@ abstract final class AppText {
   /// KnobControl / PanelCell value readout (12pt base × 1.5).
   static const TextStyle knobValue = TextStyle(
     fontFamily: _display,
+    fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
     fontSize: 18,
     color: Palette.textPrimary,
@@ -173,6 +177,7 @@ abstract final class AppText {
   /// not a `copyWith`: SonicMetrics.compact is const.
   static const TextStyle knobValueCompact = TextStyle(
     fontFamily: _display,
+    fontFeatures: [FontFeature.tabularFigures()],
     fontWeight: FontWeight.w600,
     fontSize: 14,
     color: Palette.textPrimary,
@@ -184,7 +189,7 @@ abstract final class AppText {
     fontFamily: _display,
     fontWeight: FontWeight.w500,
     fontSize: 12,
-    letterSpacing: 0.6,
+    letterSpacing: 0.5,
     color: Palette.textMuted,
   );
 

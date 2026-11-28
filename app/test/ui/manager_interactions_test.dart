@@ -37,6 +37,15 @@ class _Service extends DeviceService {
   _Service() : super(_Transport());
   final frames = <String>[];
   bool ack = true;
+  int indexReads = 0;
+  @override
+  Future<String?> requestPresetIndex({
+    Duration timeout = const Duration(seconds: 1),
+  }) async {
+    indexReads++;
+    return '8080F0000100010000000601020403000A00000000000000F7';
+  }
+
   @override
   Future<void> sendFrame(String frameHex) async {
     frames.add(frameHex);
@@ -125,50 +134,59 @@ void main() {
       isNull,
     );
   });
-  for (final ack in [true, false]) {
-    testWidgets('本體通知實際送出 P01 selection，ACK=$ack 不會偽稱同步', (tester) async {
-      final service = _Service()..ack = ack;
-      final container = await pumpPage(
+  for (final polled in [true, false]) {
+    for (final ack in [true, false]) {
+      testWidgets('本體通知/查詢 polled=$polled 送出 P01，ACK=$ack 不偽稱同步', (
         tester,
-        size: const Size(1280, 800),
-        current: const PresetRef(.user, 10),
-        overrides: [
-          deviceServiceProvider.overrideWith((_) => service),
-          useSetlistProvider.overrideWith((_) => true),
-        ],
-      );
-      late WidgetRef widgetRef;
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: Consumer(
-            builder: (context, ref, _) {
-              widgetRef = ref;
-              return const SizedBox();
-            },
+      ) async {
+        final service = _Service()..ack = ack;
+        final container = await pumpPage(
+          tester,
+          size: const Size(1280, 800),
+          current: const PresetRef(.user, 10),
+          overrides: [
+            deviceServiceProvider.overrideWith((_) => service),
+            useSetlistProvider.overrideWith((_) => true),
+          ],
+        );
+        late WidgetRef widgetRef;
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            container: container,
+            child: Consumer(
+              builder: (context, ref, _) {
+                widgetRef = ref;
+                return const SizedBox();
+              },
+            ),
           ),
-        ),
-      );
-      handleHardwareSync(
-        widgetRef,
-        InboundMessage.classify(
-          '8080F0000100010000000601020403000A00000000000000F7',
-        ),
-      );
-      await tester.pump();
-      await tester.pump();
-      final data = await container.read(dataAssetsProvider.future);
-      expect(service.frames, [data.commands.presetSelect(.user, 1)]);
-      expect(
-        container.read(currentPresetProvider),
-        ack ? const PresetRef(.user, 1) : isNull,
-      );
-      expect(
-        container.read(presetLoadStatusProvider),
-        contains(ack ? 'redirected' : 'not acknowledged'),
-      );
-      expect(container.read(presetLoadingProvider), isFalse);
-    });
+        );
+        if (polled) {
+          await pollSetlistSelection(widgetRef);
+          expect(service.indexReads, 1);
+        } else {
+          handleHardwareSync(
+            widgetRef,
+            InboundMessage.classify(
+              '8080F0000100010000000601020403000A00000000000000F7',
+            ),
+          );
+        }
+        await tester.pump();
+        await tester.pump();
+        final data = await container.read(dataAssetsProvider.future);
+        expect(service.frames, [data.commands.presetSelect(.user, 1)]);
+        expect(
+          container.read(currentPresetProvider),
+          ack ? const PresetRef(.user, 1) : isNull,
+        );
+        expect(
+          container.read(presetLoadStatusProvider),
+          contains(ack ? 'redirected' : 'not acknowledged'),
+        );
+        expect(container.read(presetLoadingProvider), isFalse);
+      });
+    }
   }
   testWidgets('Hover + Space 只切換模組一次，輸入文字時不誤觸', (tester) async {
     final service = _Service();
@@ -261,16 +279,16 @@ void main() {
     expect(find.byIcon(Icons.file_download), findsNothing);
     expect(
       tester.getCenter(find.byIcon(Icons.save)).dx,
-      lessThan(tester.getCenter(find.byIcon(Icons.library_music)).dx),
+      lessThan(tester.getCenter(find.byIcon(Icons.folder_copy_outlined)).dx),
     );
     expect(
       tester.getCenter(find.byIcon(Icons.settings_outlined)).dx,
       greaterThan(tester.getCenter(find.text('Disconnect')).dx),
     );
-    await tester.tap(find.byIcon(Icons.library_music));
+    await tester.tap(find.byIcon(Icons.folder_copy_outlined));
     await tester.pumpAndSettle();
-    expect(find.text('Import preset JSON'), findsOneWidget);
-    expect(find.text('Export current edits JSON'), findsOneWidget);
+    expect(find.byIcon(Icons.file_open_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.file_download_outlined), findsOneWidget);
     await tester.tap(find.widgetWithText(SonicButton, 'Close'));
     await tester.pumpAndSettle();
   });

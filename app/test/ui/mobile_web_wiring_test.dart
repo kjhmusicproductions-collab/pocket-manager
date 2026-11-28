@@ -92,7 +92,7 @@ void main() {
     final toggle = inBar(find.byType(FullscreenButton));
 
     expect(find.text(prompt), findsNothing);
-    expect(tester.getSize(toggle), const Size(38, 46));
+    expect(tester.getSize(toggle), const Size(44, 46));
     expect(
       tester.getRect(toggle).left,
       greaterThan(tester.getRect(inBar(find.text('Clean'))).right),

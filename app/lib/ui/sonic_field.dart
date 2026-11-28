@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -91,7 +92,15 @@ class SonicField extends HookWidget {
       context,
     ).style.merge(style ?? AppText.input);
 
+    final editableKey = useMemoized(GlobalKey<EditableTextState>.new);
+    final selection = useMemoized(
+      () => _FieldSelectionBuilder(
+        delegate: _FieldSelectionDelegate(editableKey),
+      ),
+      [editableKey],
+    );
     final editable = EditableText(
+      key: editableKey,
       controller: controller,
       focusNode: node,
       style: textStyle,
@@ -126,8 +135,9 @@ class SonicField extends HookWidget {
       contextMenuBuilder: (_, _) => const SizedBox.shrink(),
     );
 
-    // The raw render object ignores pointers (above), so an outer tap focuses
-    // the field; a hint paints under the (empty) text.
+    // Use the SDK's selection gestures, as TextField/CupertinoTextField do.
+    // Merely requesting focus leaves mouse caret placement and drag selection
+    // disconnected from RenderEditable when rendererIgnoresPointer is true.
     Widget content = Stack(
       children: [
         if (hintText != null)
@@ -155,17 +165,64 @@ class SonicField extends HookWidget {
       ],
     );
 
-    content = GestureDetector(
+    content = selection.buildGestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: node.requestFocus,
       child: MouseRegion(
         cursor: SystemMouseCursors.text,
         child: Padding(padding: padding, child: content),
       ),
     );
 
+    // EditableText leaves the field-level enabled/focus semantics to its host.
+    // Without this, Flutter Web exposes a disabled input over the canvas even
+    // though the controller is editable (blocking native pointer selection).
+    content = Semantics(
+      enabled: true,
+      onTap: () => editableKey.currentState?.requestKeyboard(),
+      onFocus: node.requestFocus,
+      child: content,
+    );
+
     if (!isRecessed) return content;
 
     return SonicRecess(radius: 8, child: content);
+  }
+}
+
+class _FieldSelectionDelegate
+    implements TextSelectionGestureDetectorBuilderDelegate {
+  _FieldSelectionDelegate(this.editableTextKey);
+  @override
+  final GlobalKey<EditableTextState> editableTextKey;
+  @override
+  bool get forcePressEnabled => false;
+  @override
+  bool get selectionEnabled => true;
+}
+
+class _FieldSelectionBuilder extends TextSelectionGestureDetectorBuilder {
+  _FieldSelectionBuilder({required super.delegate});
+  bool _wasFocused = false;
+  @override
+  void onTapDown(TapDragDownDetails details) {
+    _wasFocused = editableText.widget.focusNode.hasFocus;
+    super.onTapDown(details);
+  }
+
+  @override
+  void onSingleTapUp(TapDragUpDetails details) {
+    super.onSingleTapUp(details);
+    if (!_wasFocused && editableText.widget.selectAllOnFocus) {
+      final value = editableText.textEditingValue;
+      editableText.userUpdateTextEditingValue(
+        value.copyWith(
+          selection: TextSelection(
+            baseOffset: 0,
+            extentOffset: value.text.length,
+          ),
+        ),
+        SelectionChangedCause.tap,
+      );
+    }
   }
 }

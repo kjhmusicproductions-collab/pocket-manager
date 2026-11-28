@@ -164,6 +164,8 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
     case null:
       return;
     case PresetSelected(:final preset):
+      // Poll replies and notify echoes for the current slot are not a change.
+      if (preset == ref.read(currentPresetProvider)) return;
       final target =
           ref.read(useSetlistProvider) && ref.read(connectionStateProvider)
           ? redirectedHardwareSetlistStep(
@@ -254,4 +256,37 @@ void _scheduleModifiedReread(WidgetRef ref) {
   _modifiedDebounce = Timer(_modifiedRereadDelay, () {
     if (!ref.read(presetLoadingProvider)) unawaited(refreshDecodedState(ref));
   });
+}
+
+final _setlistPollInFlightProvider = StateProvider<bool>((_) => false);
+
+/// A small read-only fallback, rather than relying solely on unsolicited
+/// notifications. Never runs during a transaction and never writes presets.
+Future<void> pollSetlistSelection(WidgetRef ref) async {
+  if (!ref.read(useSetlistProvider) ||
+      !ref.read(connectionStateProvider) ||
+      ref.read(presetLoadingProvider) ||
+      ref.read(_setlistPollInFlightProvider)) {
+    return;
+  }
+  final service = ref.read(deviceServiceProvider);
+  final epoch = service.connectionEpoch;
+  ref.read(_setlistPollInFlightProvider.notifier).state = true;
+  try {
+    final reply = await service.requestPresetIndex();
+    if (!ref.context.mounted) return;
+    if (service.connectionEpoch != epoch ||
+        !ref.read(connectionStateProvider) ||
+        !ref.read(useSetlistProvider) ||
+        ref.read(presetLoadingProvider)) {
+      return;
+    }
+    if (reply != null) handleHardwareSync(ref, DataFrame(reply));
+  } catch (_) {
+    // Unsupported or missing replies leave ordinary hardware navigation intact.
+  } finally {
+    if (ref.context.mounted) {
+      ref.read(_setlistPollInFlightProvider.notifier).state = false;
+    }
+  }
 }

@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart' show Tooltip, Scrollbar;
+import 'package:flutter/material.dart' show Tooltip, Scrollbar, Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -102,36 +102,65 @@ class PresetManagerDialog extends HookConsumerWidget {
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            button(
-              'Import preset JSON',
-              () => importPreset(ref),
-              enabled: connected && current != null && !dirty,
+        DecoratedBox(
+          decoration: BoxDecoration(
+            color: Palette.background,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: Palette.border),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                SonicIconButton(
+                  icon: Icons.file_open_outlined,
+                  caption: 'Import',
+                  label:
+                      'Import preset JSON into current edits. Save to write a User slot.',
+                  onPressed:
+                      !busy.value && connected && current != null && !dirty
+                      ? () => run(() => importPreset(ref))
+                      : null,
+                ),
+                SonicIconButton(
+                  icon: Icons.file_download_outlined,
+                  caption: 'Export',
+                  label: 'Export current edits as a preset JSON file',
+                  onPressed: !busy.value && connected && current != null
+                      ? () => run(() => exportPreset(ref))
+                      : null,
+                ),
+                SonicIconButton(
+                  icon: Icons.inventory_2_outlined,
+                  caption: 'Backup',
+                  label: 'Back up all 50 User slots to a recovery file',
+                  onPressed: !busy.value && connected && !dirty
+                      ? () => run(
+                          () => exportUserSlots(
+                            ref,
+                            List.generate(50, (i) => i + 1),
+                          ),
+                        )
+                      : null,
+                ),
+                SonicIconButton(
+                  icon: Icons.playlist_add_check_outlined,
+                  caption: 'Setlist',
+                  label: 'Export active setlist with its preset data',
+                  onPressed: !busy.value && connected && !dirty
+                      ? () => run(
+                          () => exportUserSlots(
+                            ref,
+                            ref.read(activeSetlistProvider),
+                          ),
+                        )
+                      : null,
+                ),
+              ],
             ),
-            button(
-              'Export current edits JSON',
-              () => exportPreset(ref),
-              enabled: connected && current != null,
-            ),
-            button(
-              'Save current to Library',
-              () => saveCurrentToLibrary(ref),
-              enabled: connected && current != null,
-            ),
-            button(
-              'Back up all 50 User slots',
-              () => exportUserSlots(ref, List.generate(50, (i) => i + 1)),
-              enabled: connected && !dirty,
-            ),
-            button(
-              'Export active setlist',
-              () => exportUserSlots(ref, ref.read(activeSetlistProvider)),
-              enabled: connected && !dirty,
-            ),
-          ],
+          ),
         ),
         const SizedBox(height: 14),
         const Text('Destination User slot', style: AppText.uiLabel),
@@ -221,6 +250,11 @@ class PresetManagerDialog extends HookConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
+            button(
+              'Save current sound',
+              () => saveCurrentToLibrary(ref),
+              enabled: connected && current != null,
+            ),
             button('Batch import JSON', () => importLibraryFiles(ref)),
             button(
               'Export Library',
@@ -363,38 +397,64 @@ class PresetManagerDialog extends HookConsumerWidget {
       ]);
     } else if (tab.value == 'Setlist') {
       sections.addAll([
-        const Text(
-          'Active setlist · app-connected navigation',
+        Text(
+          ref.watch(useSetlistProvider)
+              ? (connected
+                    ? 'Loop enabled · app connected'
+                    : 'Loop ready · connect your device to activate')
+              : 'Loop disabled · save a range below to enable',
           style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
         const Text(
-          'Enter User slots in performance order (1-10 or 1,3,7). Next / Previous wrap within this list. Physical footswitch steps are redirected while this app is connected; the original next slot may sound briefly. Standalone navigation and Pocket Control programming are unchanged.',
+          'Enter User slots in performance order (1-10 or 1,3,7). Next / Previous wrap within this list. Pocket Manager checks the physical slot and redirects steps while connected. A brief unwanted slot may sound before redirection. Physical looping requires device testing. Standalone navigation and Pocket Control programming are unchanged.',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 8),
         SonicField(controller: setlistText, hintText: '1-10'),
         const SizedBox(height: 8),
-        button('Use this setlist', () async {
-          final slots = parsePresetSetlist(setlistText.text);
-          await (await ref.read(
-            presetStorageProvider.future,
-          )).setSetlist(slots);
-          ref.read(activeSetlistProvider.notifier).state = slots;
-          ref.read(useSetlistProvider.notifier).state = true;
-          ref.read(presetLoadStatusProvider.notifier).state =
-              'Setlist saved locally. App must remain connected.';
-        }),
+        button(
+          ref.watch(useSetlistProvider)
+              ? 'Update loop range'
+              : 'Enable setlist loop',
+          () async {
+            final slots = parsePresetSetlist(setlistText.text);
+            await (await ref.read(
+              presetStorageProvider.future,
+            )).setSetlist(slots);
+            ref.read(activeSetlistProvider.notifier).state = slots;
+            ref.read(useSetlistProvider.notifier).state = true;
+            ref.read(presetLoadStatusProvider.notifier).state =
+                'Loop enabled. Keep Pocket Manager open and connected. Hiding slots only changes the browser.';
+          },
+          accent: true,
+        ),
         const SizedBox(height: 10),
+        if (ref.watch(useSetlistProvider)) ...[
+          button('Disable looping', () async {
+            await (await ref.read(
+              presetStorageProvider.future,
+            )).update((s) => s['useSetlist'] = false);
+            ref.read(useSetlistProvider.notifier).state = false;
+            ref.read(presetLoadStatusProvider.notifier).state =
+                'Loop disabled. Hardware navigation unchanged.';
+          }),
+          const SizedBox(height: 10),
+        ],
         button(
           ref.watch(hideUnusedPresetsProvider)
               ? 'Show all User slots'
-              : 'Hide slots outside setlist',
+              : 'Hide unused slots in browser',
           () async {
             ref.read(hideUnusedPresetsProvider.notifier).state = !ref.read(
               hideUnusedPresetsProvider,
             );
           },
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Hide changes the browser list only. Enable setlist loop above to redirect physical steps while this app stays connected.',
+          style: AppText.uiHint,
         ),
         const SizedBox(height: 16),
         const Text(
@@ -444,7 +504,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         }),
         const SizedBox(height: 12),
         const Text(
-          'Added by KJH Productions: guarded hardware slot transactions, recovery journals, separate Software Library, setlists, insertion drag handles and inline rename. Test build: hardware behavior has not been verified on Pocket Master 1.3.3. This is not an official SONICAKE application.',
+          'Added by KJH Productions: guarded hardware slot transactions, recovery journals, separate Software Library, setlists, insertion drag handles and inline rename. Test build: slot moves have user-reported success. Rename and physical setlist looping still require Pocket Master 1.3.3 testing. This is not an official SONICAKE application.',
           style: AppText.uiHint,
         ),
       ]);
@@ -452,33 +512,65 @@ class PresetManagerDialog extends HookConsumerWidget {
     return PopScope(
       canPop: !busy.value,
       child: SonicDialog(
-        maxWidth: 760,
+        maxWidth: 720,
         isScrollable: false,
         child: SizedBox(
-          height: math.min(650, MediaQuery.sizeOf(context).height - 100),
+          height: math.min(610, MediaQuery.sizeOf(context).height - 100),
           child: Column(
             crossAxisAlignment: .stretch,
             children: [
-              const Text('Preset Manager', style: AppText.uiTitle),
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
+              Row(
                 children: [
-                  for (final name in [
-                    'Hardware',
-                    'Library',
-                    'Recovery',
-                    'Setlist',
-                    'Credits',
-                  ])
-                    SonicButton(
-                      label: name,
-                      isAccent: tab.value == name,
-                      onPressed: busy.value ? null : () => tab.value = name,
-                    ),
+                  const Expanded(
+                    child: Text('Preset Manager', style: AppText.uiTitle),
+                  ),
+                  const Text('TEST 1.0.0', style: AppText.uiHint),
                 ],
               ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  for (final item in const [
+                    (name: 'Hardware', icon: Icons.memory_outlined),
+                    (name: 'Library', icon: Icons.folder_outlined),
+                    (name: 'Recovery', icon: Icons.restore_page_outlined),
+                    (name: 'Setlist', icon: Icons.playlist_play_outlined),
+                    (name: 'Credits', icon: Icons.info_outline),
+                  ]) ...[
+                    DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: tab.value == item.name
+                            ? Palette.accent.withValues(alpha: 0.1)
+                            : null,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: tab.value == item.name
+                              ? Palette.accent
+                              : const Color(0x00000000),
+                        ),
+                      ),
+                      child: SonicIconButton(
+                        icon: item.icon,
+                        label: item.name,
+                        color: tab.value == item.name
+                            ? Palette.accent
+                            : Palette.textMuted,
+                        onPressed: busy.value
+                            ? null
+                            : () {
+                                tab.value = item.name;
+                                if (scrollController.hasClients) {
+                                  scrollController.jumpTo(0);
+                                }
+                              },
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(tab.value, style: AppText.uiLabel.copyWith(fontSize: 16)),
               const SizedBox(height: 12),
               Expanded(
                 child: Scrollbar(

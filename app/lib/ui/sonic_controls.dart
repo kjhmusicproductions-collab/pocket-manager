@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show clampDouble, kIsWeb;
+import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart'; // Icons glyph font only
 import 'package:flutter_hooks/flutter_hooks.dart';
 
@@ -240,104 +240,16 @@ class SonicRecess extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      painter: _RecessPainter(radius: radius, accent: accent, colors: colors),
-      child: Padding(padding: padding, child: child),
+    return Container(
+      padding: padding,
+      decoration: BoxDecoration(
+        color: colors?.last ?? Palette.background,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: accent ?? Palette.border),
+      ),
+      child: child,
     );
   }
-}
-
-class _RecessPainter extends CustomPainter {
-  const _RecessPainter({required this.radius, this.accent, this.colors});
-
-  final double radius;
-  final Color? accent;
-  final List<Color>? colors;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(radius));
-
-    // vertical fill — black toggle-track gradient by default, or a caller grey.
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: colors ?? const [Color(0xFF14100C), Color(0xFF211C18)],
-        ).createShader(rect),
-    );
-
-    canvas.save();
-    canvas.clipRRect(rrect);
-
-    if (kIsWeb) {
-      // `MaskFilter.blur` (the desktop path below) does not render on web
-      // CanvasKit, so the blurred inset rings vanish and the well reads flat.
-      // Fake the recess with plain gradients, which always paint: a soft dark
-      // shadow falling from the top edge, and a thin light lip along the bottom.
-      final topShadow = math.min(size.height, 16.0);
-      final topRect = Rect.fromLTWH(0, 0, size.width, topShadow);
-
-      canvas.drawRect(
-        topRect,
-        Paint()
-          ..shader = const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0x99000000), Color(0x00000000)],
-          ).createShader(topRect),
-      );
-      canvas.drawRect(
-        Rect.fromLTWH(0, size.height - 1.5, size.width, 1.5),
-        Paint()..color = const Color(0x12FFFFFF),
-      );
-    } else {
-      final big = Rect.fromLTRB(
-        -size.width,
-        -size.height,
-        size.width * 2,
-        size.height * 2,
-      );
-      Path insetRing(Offset shift) => Path.combine(
-        PathOperation.difference,
-        Path()..addRect(big),
-        Path()..addRRect(shift == Offset.zero ? rrect : rrect.shift(shift)),
-      );
-
-      // inset 0 3px 7px rgba(0,0,0,.9): the toggle body's top recess
-      canvas.drawPath(
-        insetRing(const Offset(0, 3)),
-        Paint()
-          ..color = const Color(0xE6000000)
-          ..maskFilter = const MaskFilter.blur(.normal, 3.5),
-      );
-      // inset 0 1px 2px rgba(0,0,0,.7)
-      canvas.drawPath(
-        insetRing(const Offset(0, 1)),
-        Paint()
-          ..color = const Color(0xB3000000)
-          ..maskFilter = const MaskFilter.blur(.normal, 1),
-      );
-    }
-
-    // optional accent bar down the left edge (clipped -> rounded corners)
-    if (accent != null) {
-      canvas.drawRect(
-        Rect.fromLTWH(0, 0, 3, size.height),
-        Paint()..color = accent!,
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_RecessPainter oldDelegate) =>
-      oldDelegate.radius != radius ||
-      oldDelegate.accent != accent ||
-      oldDelegate.colors != colors;
 }
 
 /// The kit's PUSH button: a raised (convex) plate that presses into a recessed
@@ -364,49 +276,72 @@ class SonicButton extends HookWidget {
   @override
   Widget build(BuildContext context) {
     final isDown = useState(false);
-    final isEnabled = onPressed != null;
-    final s = height / 54; // kit's native button height
-    final labelColor = (isDown.value || isAccent)
-        ? Palette.accent
-        : Palette.textPrimary;
-
-    return MouseRegion(
-      cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: Opacity(
-        opacity: isEnabled ? 1 : 0.4,
+    final hovered = useState(false);
+    final focused = useState(false);
+    final enabled = onPressed != null;
+    final fill = isAccent ? Palette.accent : Palette.surfaceMuted;
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        onShowHoverHighlight: (v) => hovered.value = v,
+        onShowFocusHighlight: (v) => focused.value = v,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPressed?.call();
+              return null;
+            },
+          ),
+        },
+        mouseCursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
         child: GestureDetector(
-          behavior: .opaque,
-          onTapDown: isEnabled ? (_) => isDown.value = true : null,
-          onTapUp: isEnabled
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => isDown.value = true : null,
+          onTapUp: enabled
               ? (_) {
                   isDown.value = false;
                   onPressed!();
                 }
               : null,
-          onTapCancel: isEnabled ? () => isDown.value = false : null,
-          child: Transform.translate(
-            // pressed relief drops the plate 1px into its well
-            offset: Offset(0, isDown.value ? s : 0),
-            child: ConstrainedBox(
+          onTapCancel: () => isDown.value = false,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.4,
+            child: Container(
               constraints: BoxConstraints(
                 minWidth: minWidth,
                 minHeight: height,
                 maxHeight: height,
               ),
-              child: CustomPaint(
-                painter: _SonicButtonPainter(isDown: isDown.value, s: s),
-                child: Center(
-                  widthFactor: 1,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 22 * s),
-                    child: Text(
-                      label,
-                      style: AppText.button.copyWith(
-                        fontSize: 19 * s,
-                        letterSpacing: 19 * s * 0.12,
-                        color: labelColor,
-                      ),
-                    ),
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              decoration: BoxDecoration(
+                color: isDown.value
+                    ? Color.lerp(fill, Palette.background, 0.2)
+                    : hovered.value
+                    ? Color.lerp(fill, Palette.textPrimary, 0.07)
+                    : fill,
+                boxShadow: focused.value
+                    ? [BoxShadow(color: Palette.textPrimary, spreadRadius: 2)]
+                    : null,
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: focused.value
+                      ? Palette.accent
+                      : isAccent
+                      ? Palette.accent
+                      : Palette.border,
+                ),
+              ),
+              child: Center(
+                widthFactor: 1,
+                child: Text(
+                  label,
+                  style: AppText.button.copyWith(
+                    fontSize: height < 32 ? 12 : 14,
+                    color: isAccent ? Palette.background : Palette.textPrimary,
                   ),
                 ),
               ),
@@ -416,89 +351,6 @@ class SonicButton extends HookWidget {
       ),
     );
   }
-}
-
-class _SonicButtonPainter extends CustomPainter {
-  const _SonicButtonPainter({required this.isDown, required this.s});
-
-  final bool isDown;
-  final double s;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    final rrect = RRect.fromRectAndRadius(rect, Radius.circular(13 * s));
-    final big = Rect.fromLTRB(
-      -size.width,
-      -size.height,
-      size.width * 2,
-      size.height * 2,
-    );
-    Path ring(Offset shift) => Path.combine(
-      PathOperation.difference,
-      Path()..addRect(big),
-      Path()..addRRect(rrect.shift(shift)),
-    );
-
-    // up state casts a drop shadow; pressed sits flush in its well.
-    if (!isDown) {
-      canvas.drawRRect(
-        rrect.shift(Offset(0, 3 * s)),
-        Paint()
-          ..color = const Color(0x80000000)
-          ..maskFilter = MaskFilter.blur(.normal, 3 * s),
-      );
-    }
-
-    canvas.drawRRect(
-      rrect,
-      Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: isDown
-              ? const [Color(0xFF14100C), Color(0xFF201B17)]
-              : const [Color(0xFF2A2521), Color(0xFF17130F)],
-        ).createShader(rect),
-    );
-
-    canvas.save();
-    canvas.clipRRect(rrect);
-    if (isDown) {
-      // recessed: inset 0 3px 7px .9 + inset 0 1px 2px .7
-      canvas.drawPath(
-        ring(Offset(0, 3 * s)),
-        Paint()
-          ..color = const Color(0xE6000000)
-          ..maskFilter = MaskFilter.blur(.normal, 3.5 * s),
-      );
-      canvas.drawPath(
-        ring(Offset(0, 1 * s)),
-        Paint()
-          ..color = const Color(0xB3000000)
-          ..maskFilter = MaskFilter.blur(.normal, 1 * s),
-      );
-    } else {
-      // convex: inset 0 -3px 6px .8 (bottom) + inset 0 1px 2px .12 (top rim)
-      canvas.drawPath(
-        ring(Offset(0, -3 * s)),
-        Paint()
-          ..color = const Color(0xCC000000)
-          ..maskFilter = MaskFilter.blur(.normal, 3 * s),
-      );
-      canvas.drawPath(
-        ring(Offset(0, 1 * s)),
-        Paint()
-          ..color = const Color(0x1FFFFFFF)
-          ..maskFilter = MaskFilter.blur(.normal, 1 * s),
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_SonicButtonPainter oldDelegate) =>
-      oldDelegate.isDown != isDown || oldDelegate.s != s;
 }
 
 /// A non-knob control (toggle / dropdown / button / readout) laid out to match
@@ -616,7 +468,9 @@ Future<T?> showSonicDialog<T>({
     barrierDismissible: barrierDismissible,
     barrierLabel: 'dismiss',
     barrierColor: Palette.scrim,
-    transitionDuration: const Duration(milliseconds: 160),
+    transitionDuration: MediaQuery.maybeOf(context)?.disableAnimations == true
+        ? Duration.zero
+        : const Duration(milliseconds: 160),
     pageBuilder: (context, _, _) => builder(context),
     transitionBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
@@ -1209,15 +1063,11 @@ class SonicSurface extends StatelessWidget {
       clipBehavior: .antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        gradient: const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF221D19), Color(0xFF14100D)],
-        ),
-        border: Border.all(color: const Color(0x99000000)),
+        color: Palette.surface,
+        border: Border.all(color: Palette.border),
         boxShadow: const [
           BoxShadow(
-            color: Color(0xB3000000),
+            color: Color(0x55000000),
             offset: Offset(0, 12),
             blurRadius: 26,
           ),
@@ -1321,7 +1171,7 @@ class SonicTip extends StatelessWidget {
   }
 }
 
-class SonicIconButton extends StatelessWidget {
+class SonicIconButton extends HookWidget {
   const SonicIconButton({
     super.key,
     required this.icon,
@@ -1343,40 +1193,72 @@ class SonicIconButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isEnabled = onPressed != null;
-
-    final button = MouseRegion(
-      cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: GestureDetector(
-        behavior: .opaque,
-        onTap: onPressed,
-        child: Opacity(
-          opacity: isEnabled ? 1 : 0.4,
-          child: Padding(
-            padding: padding,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  icon,
-                  size: size,
-                  color: color ?? Palette.textPrimary,
-                  semanticLabel: label,
+    final enabled = onPressed != null;
+    final hover = useState(false);
+    final focus = useState(false);
+    final button = Semantics(
+      button: true,
+      enabled: enabled,
+      label: label,
+      child: FocusableActionDetector(
+        enabled: enabled,
+        onShowHoverHighlight: (v) => hover.value = v,
+        onShowFocusHighlight: (v) => focus.value = v,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPressed?.call();
+              return null;
+            },
+          ),
+        },
+        mouseCursor: enabled
+            ? SystemMouseCursors.click
+            : SystemMouseCursors.basic,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: Opacity(
+            opacity: enabled ? 1 : 0.4,
+            child: Container(
+              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              padding: padding,
+              decoration: BoxDecoration(
+                color: hover.value ? Palette.surfaceMuted : null,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(
+                  color: focus.value ? Palette.accent : const Color(0x00000000),
                 ),
-                if (caption != null) ...[
-                  const SizedBox(height: 2),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
                   ExcludeSemantics(
-                    child: Text(
-                      caption!,
-                      style: AppText.uiHint.copyWith(
-                        fontSize: 11,
-                        height: 1.2,
-                        color: Palette.textPrimary,
-                      ),
+                    child: Icon(
+                      icon,
+                      size: size,
+                      color: color ?? Palette.textPrimary,
                     ),
                   ),
+                  if (caption != null) ...[
+                    const SizedBox(height: 2),
+                    ExcludeSemantics(
+                      child: Text(
+                        caption!,
+                        style: AppText.uiHint.copyWith(
+                          fontSize: 12,
+                          height: 1.1,
+                          color: color ?? Palette.textPrimary,
+                        ),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ),

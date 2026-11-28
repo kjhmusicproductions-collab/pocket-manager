@@ -147,7 +147,7 @@ void main() {
             find.ancestor(of: footswitch, matching: find.byType(PanelCell)),
           )
           .width,
-      closeTo(152.1, 0.1),
+      closeTo(164.56, 0.1),
     );
   });
 

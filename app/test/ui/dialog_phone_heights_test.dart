@@ -360,12 +360,12 @@ void main() {
 
   // The regular layout is pinned: these plates sit exactly where they did
   // before SonicDialog learned to scroll and lift.
-  group('regular 1280x800 plates are unchanged', () {
+  group('regular 1280x800 plates use the reviewed Barlow layout', () {
     for (final (name, rect) in const [
-      ('unsaved changes', Rect.fromLTRB(400, 305, 880, 495)),
-      ('save preset', Rect.fromLTRB(420, 216.5, 860, 583.5)),
-      ('device picker, scanning', Rect.fromLTRB(420, 160, 860, 640)),
-      ('settings', Rect.fromLTRB(420, 84, 860, 716)),
+      ('unsaved changes', Rect.fromLTRB(400, 308, 880, 492)),
+      ('save preset', Rect.fromLTRB(420, 228.5, 860, 571.5)),
+      ('device picker, scanning', Rect.fromLTRB(420, 163, 860, 637)),
+      ('settings', Rect.fromLTRB(420, 87, 860, 713)),
     ]) {
       testWidgets(name, (tester) async {
         final dialog = _cases.firstWhere((c) => c.name == name);

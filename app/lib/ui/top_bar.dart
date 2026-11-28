@@ -23,16 +23,8 @@ import 'window_controls.dart';
 /// specular top edge and a black lip. The compact preset drawer's header wears
 /// the same plate, so the open drawer reads as part of the bar.
 const topBarDecoration = BoxDecoration(
-  gradient: LinearGradient(
-    begin: Alignment.topCenter,
-    end: Alignment.bottomCenter,
-    colors: [Color(0xFF3E3E3E), Color(0xFF242424), Color(0xFF0A0A0A)],
-    stops: [0.0, 0.4, 1.0],
-  ),
-  border: Border(
-    top: BorderSide(color: Color(0x18FFFFFF)), // specular edge
-    bottom: BorderSide(color: Color(0xFF000000)), // convex plastic lip
-  ),
+  color: Palette.surface,
+  border: Border(bottom: BorderSide(color: Palette.border)),
 );
 
 /// Width of the compact title bar's leading slot. The compact preset drawer
@@ -60,10 +52,10 @@ class SonicLogo extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           Text(
-            'POCKET MANAGER',
+            'Pocket Manager',
             style: AppText.moduleTitle.copyWith(
               fontSize: 18,
-              letterSpacing: 1,
+              letterSpacing: 0.1,
               color: Palette.textPrimary,
             ),
           ),
@@ -182,7 +174,7 @@ class TopBar extends ConsumerWidget {
                             : null,
                       ),
                       SonicIconButton(
-                        icon: Icons.library_music,
+                        icon: Icons.folder_copy_outlined,
                         caption: showCaptions ? 'Presets' : null,
                         label:
                             'Preset Manager: Hardware, Library, Recovery and Setlist',

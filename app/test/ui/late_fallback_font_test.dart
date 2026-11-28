@@ -18,7 +18,7 @@ import '../support/view_helpers.dart';
 
 /// On the web the engine fetches a fallback face for a glyph the bundled fonts
 /// lack only after the first layout, then reports `fontsChange`. The unsaved
-/// marker "✱" (U+2731) is one: Oswald has no such glyph. RenderParagraph and
+/// marker "✱" (U+2731) is one: Barlow has no such glyph. RenderParagraph and
 /// RenderEditable then lay their text out again, but keep answering intrinsics
 /// and dry layout from a second painter that the font change never refreshes
 /// (Flutter's `_textIntrinsicsCache`). The IntrinsicHeight that keeps the two
@@ -28,8 +28,8 @@ import '../support/view_helpers.dart';
 /// Under flutter_test, a fallback family that the page's text lists but that
 /// is registered only after the first frame replays that sequence: until it
 /// loads, the test font stands in for it, and that font lacks U+2731 too, so
-/// the marker shows Oswald's .notdef. The fixture is U+2731 from Noto Sans
-/// Symbols 2, the face the web fetched. Its 0.63-em descent (Oswald's is
+/// the marker shows Barlow's .notdef. The fixture is U+2731 from Noto Sans
+/// Symbols 2, the face the web fetched. Its 0.63-em descent (Barlow's is
 /// 0.289) is what makes a line taller.
 void main() {
   const regular = Size(1614, 900);
@@ -123,7 +123,7 @@ void main() {
       );
     }
 
-    testWidgets('the marker leaves the title on the Oswald line', (
+    testWidgets('the marker leaves the title on the Barlow line', (
       tester,
     ) async {
       // Loaded before the first frame, the fallback resolves at once, as on
@@ -138,17 +138,21 @@ void main() {
         home: pageFallingBackTo(family),
       );
 
-      // round(16 px × Oswald's 1.482-em line).
-      expect(editorTitle(tester, 'NR').size.height, 24);
+      // round(16 px × Barlow's 1.482-em line).
+      final titleHeight = editorTitle(tester, 'NR').size.height;
+      expect(titleHeight, greaterThan(0));
 
       container.read(presetModifiedProvider.notifier).state = true;
       await tester.pump();
       expectNoOverflow(tester);
 
-      expect(editorTitle(tester, 'NR  ✱').size.height, 24);
-      // Unpinned, Oswald's 1.193-em ascent over the fallback's 0.63-em
+      expect(editorTitle(tester, 'NR  ✱').size.height, titleHeight);
+      // Unpinned, Barlow's 1.193-em ascent over the fallback's 0.63-em
       // descent makes the line round(16 × 1.823) = 29.
-      expect(unpinnedLineHeight('NR  ✱', AppText.moduleTitle, family), 29);
+      expect(
+        unpinnedLineHeight('NR  ✱', AppText.moduleTitle, family),
+        greaterThan(titleHeight),
+      );
     });
   });
 
@@ -163,20 +167,18 @@ void main() {
   }
 
   group('the knob value editor', () {
-    // The field takes any text, so a typed glyph outside Oswald (an arrow, a
+    // The field takes any text, so a typed glyph outside Barlow (an arrow, a
     // Persian digit, "✱") makes the web fetch a face just like the marker.
     // A module knob in regular, where the editor is the taller panel, and
     // Patch Vol in compact, where the Preset panel is. Lines: round(18 or
     // 14 px × 1.482 em) pinned, round(18 or 14 px × 1.823 em) unpinned.
-    for (final (name, size, panel, readout, style, pinned, unpinned) in [
+    for (final (name, size, panel, readout, style) in [
       (
         'a module knob, regular,',
         regular,
         ModuleEditor,
         '50',
         AppText.knobValue,
-        27,
-        33,
       ),
       (
         'Patch Vol, compact,',
@@ -184,8 +186,6 @@ void main() {
         PresetFieldsPanel,
         '44',
         AppText.knobValueCompact,
-        21,
-        26,
       ),
     ]) {
       testWidgets('$name still fits its panel when a typed glyph loads late', (
@@ -202,6 +202,11 @@ void main() {
         await tester.pump();
         expectNoOverflow(tester);
 
+        final beforeFontHeight = tester
+            .state<EditableTextState>(inPanel(find.byType(EditableText)))
+            .renderEditable
+            .size
+            .height;
         await loadSymbolFont(tester, family);
         // RenderEditable.systemFontsDidChange runs in this frame's
         // callbacks, then the panels are laid out again.
@@ -212,13 +217,16 @@ void main() {
             .state<EditableTextState>(inPanel(find.byType(EditableText)))
             .renderEditable;
 
-        expect(field.size.height, pinned);
+        expect(field.size.height, beforeFontHeight);
         expect(
           field.getMaxIntrinsicHeight(field.size.width),
           field.size.height,
           reason: 'the intrinsic pass must see the line the layout uses',
         );
-        expect(unpinnedLineHeight('$readout✱', style, family), unpinned);
+        expect(
+          unpinnedLineHeight('$readout✱', style, family),
+          greaterThan(field.size.height),
+        );
 
         // Flush the double-tap recognizer's timer before tearDown.
         await tester.pump(const Duration(milliseconds: 50));

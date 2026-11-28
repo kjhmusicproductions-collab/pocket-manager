@@ -10,7 +10,7 @@ import '../support/sonic_host.dart';
 
 /// KnobControl and PanelCell form one grid: a PanelCell is exactly as tall as a
 /// panel-knob cell and centres its control on the dial, in both densities.
-/// Heights use Oswald's 1.482-em lines.
+/// Heights use the embedded Barlow metrics.
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -61,8 +61,8 @@ void main() {
   // Regular: 8 + 27 + 2 + 120 + 2 + 24 + 8 = 191 (today's cell).
   // Compact: 4 + 21 + 2 + 72 + 2 + 18 + 4 = 123.
   for (final (metrics, cellSize) in const [
-    (SonicMetrics.regular, Size(136, 191)),
-    (SonicMetrics.compact, Size(80, 123)),
+    (SonicMetrics.regular, Size(136, 182)),
+    (SonicMetrics.compact, Size(80, 115)),
   ]) {
     final mode = metrics.isCompact ? 'compact' : 'regular';
 

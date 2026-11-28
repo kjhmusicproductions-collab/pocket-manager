@@ -86,19 +86,19 @@ void main() {
     expect(container.read(connectionStateProvider), isFalse);
   });
 
-  testWidgets('compact: the title-bar icons are 38x46 touch targets', (
+  testWidgets('compact: the title-bar icons are 44x46 touch targets', (
     tester,
   ) async {
     await pumpPage(tester, size: phone);
 
     for (final icon in [
       Icons.settings_outlined,
-      Icons.library_music,
+      Icons.folder_copy_outlined,
       Icons.save,
     ]) {
       expect(
         tester.getSize(find.widgetWithIcon(SonicIconButton, icon)),
-        const Size(38, 46),
+        const Size(44, 46),
       );
     }
   });

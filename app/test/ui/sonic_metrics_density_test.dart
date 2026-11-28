@@ -107,7 +107,7 @@ void main() {
     expect(AppText.knobValueCompact.fontWeight, AppText.knobValue.fontWeight);
     expect(AppText.knobValueCompact.color, AppText.knobValue.color);
     expect(AppText.knobLabelCompact.fontSize, 12);
-    expect(AppText.knobLabelCompact.letterSpacing, 0.6);
+    expect(AppText.knobLabelCompact.letterSpacing, 0.5);
     expect(AppText.knobLabelCompact.fontFamily, AppText.knobLabel.fontFamily);
     expect(AppText.knobLabelCompact.fontWeight, AppText.knobLabel.fontWeight);
     expect(AppText.knobLabelCompact.color, AppText.knobLabel.color);

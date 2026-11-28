@@ -236,7 +236,31 @@ class DeviceService {
     () => awaitFirst<String>(
       inbound,
       () => sendFrame(_stateRequest),
-      (m) => m is DataFrame ? m.hex : null,
+      (m) =>
+          m is DataFrame &&
+              m.hex.length >= 30 &&
+              m.hex.substring(22, 30).toUpperCase() == '01020401'
+          ? m.hex
+          : null,
+      timeout: timeout,
+    ),
+  );
+
+  /// Read current physical slot (12 43). Used only by enabled, connected
+  /// setlist routing; some firmware/transport paths do not push every change.
+  static const _presetIndexRequest = '8080F0000700010000000201020403F7';
+  Future<String?> requestPresetIndex({
+    Duration timeout = const Duration(seconds: 1),
+  }) => _serialized(
+    () => awaitFirst<String>(
+      inbound,
+      () => sendFrame(_presetIndexRequest),
+      (m) =>
+          m is DataFrame &&
+              m.hex.length >= 38 &&
+              m.hex.substring(22, 30).toUpperCase() == '01020403'
+          ? m.hex
+          : null,
       timeout: timeout,
     ),
   );
@@ -250,7 +274,12 @@ class DeviceService {
     () => awaitFirst<String>(
       inbound,
       () => sendFrame(_globalRequest),
-      (m) => m is DataFrame ? m.hex : null,
+      (m) =>
+          m is DataFrame &&
+              m.hex.length >= 30 &&
+              m.hex.substring(22, 30).toUpperCase() == '01020100'
+          ? m.hex
+          : null,
       timeout: timeout,
     ),
   );
@@ -264,7 +293,12 @@ class DeviceService {
     () => awaitFirst<String>(
       inbound,
       () => sendFrame(_presetNamesRequest),
-      (m) => m is DataFrame ? m.hex : null,
+      (m) =>
+          m is DataFrame &&
+              m.hex.length >= 30 &&
+              m.hex.substring(22, 30).toUpperCase() == '01020400'
+          ? m.hex
+          : null,
       timeout: timeout,
     ),
   );

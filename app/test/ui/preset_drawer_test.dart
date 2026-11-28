@@ -165,7 +165,7 @@ void main() {
       expect(find.bySemanticsLabel('Presets'), findsOneWidget);
       expect(tester.getCenter(_burger), const Offset(24, 24));
       // The title bar's icon padding: a 38x46 target in the 48-px bar.
-      expect(tester.getSize(_burger), const Size(38, 46));
+      expect(tester.getSize(_burger), const Size(44, 46));
       expect(container.read(presetDrawerOpenProvider), isFalse);
       expect(tester.getRect(_drawerHeader).right, lessThanOrEqualTo(0));
       semantics.dispose();

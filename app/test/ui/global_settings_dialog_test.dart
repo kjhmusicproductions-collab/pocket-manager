@@ -159,8 +159,8 @@ void main() {
   });
 
   for (final (size, list, close) in const [
-    (Size(1280, 800), 496.0, Rect.fromLTRB(731, 653, 835, 697)),
-    (Size(960, 640), 396.8, Rect.fromLTRB(571, 523.4, 675, 567.4)),
+    (Size(1280, 800), 496.0, Rect.fromLTRB(731, 650, 835, 694)),
+    (Size(960, 640), 396.8, Rect.fromLTRB(571, 520.4, 675, 564.4)),
   ]) {
     final where = '${size.width.toInt()}x${size.height.toInt()}';
 

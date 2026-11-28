@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/preset_rename.dart';
 import '../device/preset_session.dart';
 import '../device/preset_transaction.dart';
 import '../model/preset_json.dart';
@@ -16,6 +17,7 @@ import 'file_download.dart';
 import 'names_providers.dart';
 import 'preset_manager.dart';
 import 'preset_providers.dart';
+import 'preset_storage.dart';
 import 'preset_workflows.dart';
 
 String presetFileName(String name) {
@@ -179,9 +181,13 @@ Future<bool> movePresetSlots(WidgetRef ref, int source, int boundary) async {
       await session.select(preset);
       snapshots[slot] = await session.capture(name);
     }
-    backup = await writePresetTargets(ref, session, {
-      for (final entry in mapping.entries) entry.key: snapshots[entry.value]!,
-    });
+    backup = await writePresetTargets(
+      ref,
+      session,
+      {for (final entry in mapping.entries) entry.key: snapshots[entry.value]!},
+      verifiedNames: names,
+      originalSnapshots: snapshots,
+    );
     ref.read(presetNamesProvider.notifier).state = {
       ...names,
       for (final e in mapping.entries)
@@ -251,9 +257,13 @@ Future<bool> renamePresetSlot(
   );
   ref.read(presetLoadingProvider.notifier).state = true;
   try {
-    await session.select(target);
-    final snapshot = await session.capture(name.trim());
-    await writePresetTargets(ref, session, {target.number: snapshot});
+    final storage = await ref.read(presetStorageProvider.future);
+    await renameStoredPreset(
+      session,
+      target.number,
+      name.trim(),
+      persistBackup: storage.journal,
+    );
     ref.read(presetNamesProvider.notifier).state = {
       ...ref.read(presetNamesProvider),
       target: name.trim(),

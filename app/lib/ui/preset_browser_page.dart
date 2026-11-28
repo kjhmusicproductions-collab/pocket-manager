@@ -132,13 +132,23 @@ class PresetBrowserPage extends HookConsumerWidget {
     }, const []);
 
     useEffect(() {
+      final timer = Timer.periodic(
+        const Duration(milliseconds: 800),
+        (_) => unawaited(pollSetlistSelection(ref)),
+      );
+      return timer.cancel;
+    }, const []);
+
+    useEffect(() {
       bool shortcut(KeyEvent event) {
-        if (event.logicalKey != LogicalKeyboardKey.space || event is KeyUpEvent) {
+        if (event.logicalKey != LogicalKeyboardKey.space ||
+            event is KeyUpEvent) {
           return false;
         }
         final focusContext = FocusManager.instance.primaryFocus?.context;
         if (focusContext?.widget is EditableText ||
-            focusContext?.findAncestorWidgetOfExactType<EditableText>() != null) {
+            focusContext?.findAncestorWidgetOfExactType<EditableText>() !=
+                null) {
           return false;
         }
         if (ModalRoute.of(context)?.isCurrent != true ||
@@ -272,11 +282,7 @@ class PresetBrowserPage extends HookConsumerWidget {
                           child: DecoratedBox(
                             // TEMP swap: work area uses the rail's grey gradient.
                             decoration: const BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.topCenter,
-                                end: Alignment.bottomCenter,
-                                colors: [Color(0xFF3A3A3A), Color(0xFF2A2A2A)],
-                              ),
+                              color: Palette.background,
                             ),
                             child: LayoutBuilder(
                               builder: (context, constraints) {

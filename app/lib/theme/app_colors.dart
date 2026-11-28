@@ -8,11 +8,17 @@ import 'package:flutter/painting.dart';
 /// "plastic" rendering are intentionally left inline where they are used —
 /// naming each one centrally would add noise, not clarity.
 abstract final class Palette {
+  // Flutter semantic mapping of KJH_PRODUCT_DESIGN_SYSTEM / shared tokens.
+  static const Color surface = Color(0xFF211F1D);
+  static const Color surfaceMuted = Color(0xFF2A2825);
+  static const Color border = Color(0xFF3C3935);
+  static const Color info = Color(0xFF7EB9EE);
+
   /// The app's base dark plastic surface (window background).
-  static const Color background = Color(0xFF14100C);
+  static const Color background = Color(0xFF151514);
 
   /// Primary interactive accent (buttons, cursors, scan spinner, active menu).
-  static const Color accent = Color(0xFFEF8A24);
+  static const Color accent = Color(0xFFE7AF63);
 
   /// Warning / out-of-range red.
   static const Color error = Color(0xFFFF5449);
@@ -42,8 +48,8 @@ abstract final class Palette {
   static const Color chainEffect = Color(0xFF888888);
 
   /// Connection status LEDs.
-  static const Color ledConnected = Color(0xFF44FF44);
-  static const Color ledDisconnected = Color(0xFFFF4444);
+  static const Color ledConnected = Color(0xFF7EB9EE);
+  static const Color ledDisconnected = Color(0xFF8F8B84);
 
   /// Modal dim: the barrier behind pop-ups (showSonicDialog) and behind the
   /// compact preset drawer.

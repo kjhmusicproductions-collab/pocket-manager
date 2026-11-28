@@ -12,6 +12,6 @@ void main() {
     expect(manifest['display'], 'fullscreen');
     expect(manifest['orientation'], 'landscape');
     expect(manifest['start_url'], '.');
-    expect(manifest['theme_color'], '#1A1A1A');
+    expect(manifest['theme_color'], '#151514');
   });
 }
