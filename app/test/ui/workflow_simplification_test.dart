@@ -92,6 +92,21 @@ void main() {
       showPresetManager(context);
       await tester.pumpAndSettle();
       expect(find.text('Close').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(
+        find.text('Slot tools · Duplicate / Initialize'),
+      );
+      expect(
+        find.text('Slot tools · Duplicate / Initialize').hitTestable(),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Slot tools · Duplicate / Initialize'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('Initialize P11'));
+      expect(find.text('Initialize P11').hitTestable(), findsOneWidget);
+      expect(find.text('Close').hitTestable(), findsOneWidget);
+      await tester.ensureVisible(find.text('Hide slot tools'));
+      await tester.tap(find.text('Hide slot tools'));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Local preset copies'));
       await tester.tap(find.text('Local preset copies'));
       await tester.pumpAndSettle();

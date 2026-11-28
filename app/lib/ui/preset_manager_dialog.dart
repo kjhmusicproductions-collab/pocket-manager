@@ -38,6 +38,7 @@ class PresetManagerDialog extends HookConsumerWidget {
     final tab = useState(initialTab == 'Recovery' ? 'Recovery' : 'Hardware');
     final localCopies = useState(false);
     final showSlots = useState(false);
+    final slotTools = useState(false);
     final scrollController = useScrollController();
     final busy = useState(false);
     final revision = useState(0);
@@ -150,49 +151,32 @@ class PresetManagerDialog extends HookConsumerWidget {
           ),
         ),
         const SizedBox(height: 14),
-        const Text('Destination User slot', style: AppText.uiLabel),
-        const SizedBox(height: 6),
-        SonicDropdown<int>(
-          value: target.value,
-          width: 220,
-          isEnabled: !busy.value,
-          items: [
-            for (var n = 1; n <= 50; n++)
-              (value: n, label: PresetRef(.user, n).label),
-          ],
-          onChanged: (v) => target.value = v,
+        button(
+          slotTools.value
+              ? 'Hide slot tools'
+              : 'Slot tools · Duplicate / Initialize',
+          () async {
+            slotTools.value = !slotTools.value;
+          },
         ),
-        const SizedBox(height: 8),
-        const Text(
-          'Duplicate copies the loaded sound. Initialize replaces the destination with a bypassed template; it does not remove a physical slot. Both create a local recovery backup before writing.',
-          style: AppText.uiHint,
-        ),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            button(
-              'Duplicate to ${PresetRef(.user, target.value).label}',
-              () async {
-                hardwareAction.value = (slot: target.value, clear: false);
-              },
-              enabled: connected && !dirty && current != null,
-            ),
-            button(
-              'Initialize ${PresetRef(.user, target.value).label}',
-              () async {
-                hardwareAction.value = (slot: target.value, clear: true);
-              },
-              enabled: connected && !dirty,
-            ),
-          ],
-        ),
-        if (hardwareAction.value != null) ...[
+        if (slotTools.value) ...[
           const SizedBox(height: 12),
-          Text(
-            'Replace ${PresetRef(.user, hardwareAction.value!.slot).label} with ${hardwareAction.value!.clear ? 'a bypassed template' : 'the current sound'}? Its existing content will be backed up before writing.',
-            style: AppText.uiBody,
+          const Text('Destination User slot', style: AppText.uiLabel),
+          const SizedBox(height: 6),
+          SonicDropdown<int>(
+            value: target.value,
+            width: 220,
+            isEnabled: !busy.value,
+            items: [
+              for (var n = 1; n <= 50; n++)
+                (value: n, label: PresetRef(.user, n).label),
+            ],
+            onChanged: (v) => target.value = v,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Duplicate copies the loaded sound. Initialize replaces the destination with a bypassed template; it does not remove a physical slot. Both create a local recovery backup before writing.',
+            style: AppText.uiHint,
           ),
           const SizedBox(height: 8),
           Wrap(
@@ -200,24 +184,52 @@ class PresetManagerDialog extends HookConsumerWidget {
             runSpacing: 8,
             children: [
               button(
-                'Back up & replace hardware slot',
+                'Duplicate to ${PresetRef(.user, target.value).label}',
                 () async {
-                  final action = hardwareAction.value!;
-                  await duplicateCurrentTo(
-                    ref,
-                    action.slot,
-                    clear: action.clear,
-                  );
-                  hardwareAction.value = null;
+                  hardwareAction.value = (slot: target.value, clear: false);
+                },
+                enabled: connected && !dirty && current != null,
+              ),
+              button(
+                'Initialize ${PresetRef(.user, target.value).label}',
+                () async {
+                  hardwareAction.value = (slot: target.value, clear: true);
                 },
                 enabled: connected && !dirty,
-                accent: true,
               ),
-              button('Cancel replacement', () async {
-                hardwareAction.value = null;
-              }),
             ],
           ),
+          if (hardwareAction.value != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'Replace ${PresetRef(.user, hardwareAction.value!.slot).label} with ${hardwareAction.value!.clear ? 'a bypassed template' : 'the current sound'}? Its existing content will be backed up before writing.',
+              style: AppText.uiBody,
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                button(
+                  'Back up & replace hardware slot',
+                  () async {
+                    final action = hardwareAction.value!;
+                    await duplicateCurrentTo(
+                      ref,
+                      action.slot,
+                      clear: action.clear,
+                    );
+                    hardwareAction.value = null;
+                  },
+                  enabled: connected && !dirty,
+                  accent: true,
+                ),
+                button('Cancel replacement', () async {
+                  hardwareAction.value = null;
+                }),
+              ],
+            ),
+          ],
         ],
         const SizedBox(height: 14),
         const Text(
