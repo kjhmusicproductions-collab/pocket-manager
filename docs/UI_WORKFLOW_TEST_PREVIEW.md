@@ -137,3 +137,6 @@ Unsaved asterisks are removed from preset and module titles in favor of stronger
 
 
 Build 4 local gate: 946 PASS / 2 existing fixture SKIP, static analysis and production JS/DSP-worker build PASS, diff check PASS. Additional regression verifies normal navigation and blank-editor recovery while Setlist looping is disabled. Solicited dump echoes apply only through the guarded read owner. The ivory/charcoal bank selection was visually reviewed in the macOS snapshot. Pending Linux review and public deployment/source readback; all physical-device fixes remain Requires Physical Device Testing.
+
+
+Build 4 Linux review: Actions 46162948492 passed 945 checks and failed only the intentionally changed connected-page snapshot. Its exact actual render was visually reviewed: the ivory/charcoal Factory/User control, text-only footer, toolbar order, panel alignment and all visible actions match the intended macOS layout. The one Linux fixture is updated, with no tolerance increase or skipped test. Full CI still gates deployment. New sync behavior remains Software Verified / Requires Physical Device Testing.
