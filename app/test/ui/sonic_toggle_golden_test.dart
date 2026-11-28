@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
 
+import '../support/golden_path.dart';
+
 // Renders SonicToggle (off + on) so its look can be eyeballed via the golden
 // PNG without a device. Not an assertion of correctness — regenerate with
 // `flutter test --update-goldens` when the toggle style changes intentionally.
-// ToneDock baseline: Flutter 3.44.2 on macOS; reviewed 2026-11-27.
+// Pocket Manager baseline: Flutter 3.44.2 on macOS; reviewed 2026-11-27.
 // The original upstream baseline remains in Git history (931a68f4).
-// Cross-platform rasterization is not verified by this baseline.
+// Linux uses a separately reviewed exact-pixel fixture; Windows is unverified.
 void main() {
   testWidgets('SonicToggle golden (off + on)', (tester) async {
     await tester.pumpWidget(
@@ -80,7 +82,7 @@ void main() {
     await tester.pumpAndSettle();
     await expectLater(
       find.byType(Padding).first,
-      matchesGoldenFile('goldens/sonic_toggle.png'),
+      matchesGoldenFile(hostGoldenPath('sonic_toggle.png')),
     );
   });
 }

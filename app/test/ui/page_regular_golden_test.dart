@@ -3,13 +3,15 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/ui/preset_browser_page.dart';
 
+import '../support/golden_path.dart';
+
 import '../support/page_harness.dart';
 
-/// ToneDock desktop characterization: right-side preset grips, independent
+/// Pocket Manager desktop characterization: right-side preset grips, independent
 /// branding and manager entry point are intentional changes from SonicMaster.
 /// Baseline reviewed on macOS / Flutter 3.44.2, 2026-11-27. Original upstream
 /// images remain recoverable in Git history (931a68f4). Do not regenerate an
-/// unexplained diff; Linux/Windows rasterization requires its own verification.
+/// unexplained diff; Linux has separately reviewed raster fixtures; Windows remains unverified.
 void main() {
   testWidgets('regular layout, connected', (tester) async {
     await pumpPage(tester, size: const Size(1280, 800));
@@ -17,7 +19,7 @@ void main() {
 
     await expectLater(
       find.byType(PresetBrowserPage),
-      matchesGoldenFile('goldens/page_regular_1280x800.png'),
+      matchesGoldenFile(hostGoldenPath('page_regular_1280x800.png')),
     );
   });
 
@@ -27,7 +29,9 @@ void main() {
 
     await expectLater(
       find.byType(PresetBrowserPage),
-      matchesGoldenFile('goldens/page_regular_disconnected_1280x800.png'),
+      matchesGoldenFile(
+        hostGoldenPath('page_regular_disconnected_1280x800.png'),
+      ),
     );
   });
 }
