@@ -52,6 +52,13 @@ jobs:
           flutter analyze lib test web
           flutter test
           git diff --check
+      - name: Capture failed visual comparisons
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-comparison-failures
+          path: app/test/ui/failures/
+          if-no-files-found: ignore
       - name: Build web + DSP worker
         working-directory: app
         # build_web.sh compiles web/dsp_level_worker.dart -> JS, then runs
