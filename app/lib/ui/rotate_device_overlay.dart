@@ -106,7 +106,7 @@ class _RotatePrompt extends StatelessWidget {
                     ),
                     const SizedBox(height: 8),
                     const Text(
-                      'The SonicMaster editor is laid out for a landscape '
+                      'The Pocket Manager editor is laid out for a landscape '
                       'screen.',
                       textAlign: .center,
                       style: AppText.dialogBody,

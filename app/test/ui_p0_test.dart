@@ -6,6 +6,7 @@ import 'package:sonicmaster/model/preset_ref.dart';
 import 'package:sonicmaster/state/preset_manager.dart';
 import 'package:sonicmaster/ui/preset_manager_dialog.dart';
 import 'package:sonicmaster/ui/preset_rail.dart';
+import 'package:sonicmaster/ui/preset_range_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
 
 import 'support/page_harness.dart';
@@ -82,40 +83,32 @@ void main() {
         isConnected: false,
       );
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.folder_copy_outlined));
-      await tester.pumpAndSettle();
-      await tester.tap(
-        find.byWidgetPredicate(
-          (w) => w is SonicIconButton && w.label == 'Setlist',
-        ),
-      );
+      showPresetRangeDialog(tester.element(find.byType(PresetRail)));
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(EditableText), '1-10');
-      await tester.tap(find.text('Hide unused slots in browser'));
+      final toggles = find.byType(SonicToggle);
+      await tester.tap(toggles.at(1));
+      await tester.pumpAndSettle();
+      // Changes stay local until Apply; Hide never implicitly enables looping.
+      expect(container.read(hideUnusedPresetsProvider), isFalse);
+      expect(container.read(useSetlistProvider), isFalse);
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
       expect(container.read(hideUnusedPresetsProvider), isTrue);
       expect(container.read(useSetlistProvider), isFalse);
-      await tester.tap(find.text('Enable setlist loop'));
+      showPresetRangeDialog(tester.element(find.byType(PresetRail)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byType(SonicToggle).first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Apply'));
       await tester.pumpAndSettle();
       expect(container.read(useSetlistProvider), isTrue);
       expect(
         container.read(activeSetlistProvider),
         List.generate(10, (i) => i + 1),
       );
-      expect(
-        find.text('Loop ready · connect your device to activate'),
-        findsOneWidget,
-      );
-      final close = tester.getRect(find.widgetWithText(SonicButton, 'Close'));
-      expect(close.bottom, lessThanOrEqualTo(640));
-      await tester.ensureVisible(find.text('Disable looping'));
-      await tester.tap(find.text('Disable looping'));
-      await tester.pumpAndSettle();
-      expect(container.read(useSetlistProvider), isFalse);
       expect(container.read(hideUnusedPresetsProvider), isTrue);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.widgetWithText(SonicButton, 'Close'));
-      await tester.pumpAndSettle();
     },
   );
   for (final size in [
@@ -129,22 +122,19 @@ void main() {
       await tester.tap(find.byIcon(Icons.folder_copy_outlined));
       await tester.pumpAndSettle();
       expect(find.byType(PresetManagerDialog), findsOneWidget);
-      for (final tab in [
-        'Hardware',
-        'Library',
-        'Recovery',
-        'Setlist',
-        'Credits',
-      ]) {
+      expect(find.text('Library'), findsNothing);
+      expect(find.text('Setlist'), findsNothing);
+      for (final action in ['Recovery / Restore', 'Back to Hardware']) {
+        final close = find.widgetWithText(SonicButton, 'Close');
+        expect(tester.getRect(close).bottom, lessThanOrEqualTo(size.height));
         await tester.tap(
-          find.byWidgetPredicate((w) => w is SonicIconButton && w.label == tab),
+          find.byWidgetPredicate(
+            (w) => w is SonicIconButton && w.label == action,
+          ),
         );
         await tester.pumpAndSettle();
-        final close = find.widgetWithText(SonicButton, 'Close');
-        final bounds = tester.getRect(close);
-        expect(bounds.top, greaterThanOrEqualTo(0));
-        expect(bounds.bottom, lessThanOrEqualTo(size.height));
-        expect(tester.takeException(), isNull, reason: tab);
+        expect(close.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull, reason: action);
       }
       await tester.tap(find.widgetWithText(SonicButton, 'Close'));
       await tester.pumpAndSettle();

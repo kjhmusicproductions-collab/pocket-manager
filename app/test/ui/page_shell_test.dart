@@ -84,15 +84,21 @@ void main() {
             .first;
 
         // As wide as the rail, inside the plate's 1-px top and bottom edges.
-        expect(tester.getRect(logoZone), const Rect.fromLTRB(0, 0, 244, 59));
+        expect(tester.getRect(logoZone), const Rect.fromLTRB(0, 0, 244, 60));
         expect(tester.getRect(find.byType(PresetRail)).left, 0);
         expect(tester.getRect(find.byType(PresetRail)).width, railWidth);
         expect(_inBar(find.text('P01')), findsOneWidget);
         expect(_inBar(find.text('Clean')), findsOneWidget);
         // kDebugMode is true under flutter test: the console toggle shows.
-        expect(_inBar(find.byIcon(Icons.terminal)), findsOneWidget);
+        expect(
+          _inBar(find.byIcon(Icons.terminal)),
+          size.width >= 1280 ? findsOneWidget : findsNothing,
+        );
         expect(_inBar(find.byType(ConnectionControls)), findsOneWidget);
-        expect(_inBar(find.text('Smart Box')), findsOneWidget);
+        expect(
+          _inBar(find.text('Smart Box')),
+          size.width >= 1200 ? findsOneWidget : findsNothing,
+        );
         expect(_inBar(find.text('Disconnect')), findsOneWidget);
         expect(find.byType(WindowControls), findsNothing);
       });
@@ -120,7 +126,10 @@ void main() {
       await tester.tap(_inBar(find.byIcon(Icons.save)));
       await tester.pumpAndSettle();
 
-      expect(find.byType(GlobalSettingsDialog), findsNothing);
+      expect(find.byType(GlobalSettingsDialog), findsOneWidget);
+      expect(find.text('About Pocket Manager'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
       expect(_inBar(find.text('P01')), findsNothing);
       expect(_inBar(find.text('Disconnected')), findsOneWidget);
       expect(_inBar(find.text('Connect')), findsOneWidget);

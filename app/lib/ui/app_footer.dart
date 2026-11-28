@@ -79,31 +79,98 @@ class AppFooter extends HookWidget {
             ),
           ),
           Container(height: 1, color: Palette.border),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            child: Row(
+          SizedBox(
+            height: 48,
+            width: double.infinity,
+            child: Stack(
+              alignment: Alignment.center,
               children: [
-                Expanded(
+                Positioned(
+                  left: 16,
                   child: Text(
-                    'Pocket Manager · TEST ${info.data?.version ?? '1.0.0'}',
+                    'Pocket Manager · TEST ${info.data?.version ?? '1.0.0'}+${info.data?.buildNumber ?? '2'}',
                     style: AppText.uiHint,
                   ),
                 ),
-                const Text('© KJH Productions', style: AppText.uiHint),
-                const SizedBox(width: 12),
-                SonicButton(
-                  label: 'Feedback',
-                  height: 44,
-                  minWidth: 80,
-                  onPressed: () => showSonicDialog<void>(
-                    context: context,
-                    builder: (_) => const _FeedbackDialog(),
-                  ),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _FeedbackLink(
+                      onPressed: () => showSonicDialog<void>(
+                        context: context,
+                        builder: (_) => const _FeedbackDialog(),
+                      ),
+                    ),
+                    Container(width: 1, height: 12, color: Palette.border),
+                    const SizedBox(width: 12),
+                    const Text('© 2026 KJH Productions', style: AppText.uiHint),
+                  ],
                 ),
               ],
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _FeedbackLink extends HookWidget {
+  const _FeedbackLink({required this.onPressed});
+  final VoidCallback onPressed;
+  @override
+  Widget build(BuildContext context) {
+    final focus = useState(false);
+    final hover = useState(false);
+    return Semantics(
+      button: true,
+      label: 'Feedback',
+      child: FocusableActionDetector(
+        mouseCursor: SystemMouseCursors.click,
+        onShowFocusHighlight: (v) => focus.value = v,
+        onShowHoverHighlight: (v) => hover.value = v,
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPressed();
+              return null;
+            },
+          ),
+        },
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onPressed,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 44),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                color: focus.value ? Palette.accent : const Color(0x00000000),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.chat_bubble_outline,
+                  size: 13,
+                  color: Palette.textMuted,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Feedback',
+                  style: AppText.uiHint.copyWith(
+                    color: hover.value
+                        ? Palette.textPrimary
+                        : Palette.textMuted,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

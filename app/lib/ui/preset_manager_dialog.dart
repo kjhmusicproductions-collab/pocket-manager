@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart' show Tooltip, Scrollbar, Icons;
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -10,7 +9,6 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../model/preset_archive.dart';
 import '../model/preset_bundle.dart';
 import '../model/preset_ref.dart';
-import '../model/preset_setlist.dart';
 import '../state/device_providers.dart';
 import '../state/file_download.dart';
 import '../state/preset_io.dart';
@@ -21,8 +19,8 @@ import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'preset_backup_dialog.dart';
 import 'preset_export_dialog.dart';
+import 'preset_rail.dart';
 import 'sonic_controls.dart';
-import 'sonic_field.dart';
 
 Future<void> showPresetManager(
   BuildContext context, {
@@ -37,7 +35,9 @@ class PresetManagerDialog extends HookConsumerWidget {
   final String initialTab;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tab = useState(initialTab);
+    final tab = useState(initialTab == 'Recovery' ? 'Recovery' : 'Hardware');
+    final localCopies = useState(false);
+    final showSlots = useState(false);
     final scrollController = useScrollController();
     final busy = useState(false);
     final revision = useState(0);
@@ -47,9 +47,6 @@ class PresetManagerDialog extends HookConsumerWidget {
     final failed = useState(false);
     final pending = useState<PresetArchive?>(null);
     final pendingBundle = useState<PresetBundle?>(null);
-    final setlistText = useTextEditingController(
-      text: ref.read(activeSetlistProvider).join(','),
-    );
     final storageAsync = ref.watch(presetStorageProvider);
     final status = ref.watch(presetLoadStatusProvider);
     final connected = ref.watch(connectionStateProvider);
@@ -106,7 +103,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         ),
         const SizedBox(height: 8),
         const Text(
-          'Save / Save As write the current edits to a hardware User slot. Software Library stores a separate local copy.',
+          'Save writes the current User slot. Choose a destination below to duplicate or initialize; originals are backed up and verified.',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),
@@ -147,12 +144,6 @@ class PresetManagerDialog extends HookConsumerWidget {
                   onPressed: !busy.value
                       ? () => run(() => showPresetBackupDialog(context))
                       : null,
-                ),
-                SonicIconButton(
-                  icon: Icons.repeat_outlined,
-                  caption: 'Setlist',
-                  label: 'Setlist loop and range settings',
-                  onPressed: busy.value ? null : () => tab.value = 'Setlist',
                 ),
               ],
             ),
@@ -234,11 +225,37 @@ class PresetManagerDialog extends HookConsumerWidget {
           style: AppText.uiHint,
         ),
       ]);
-    } else if (tab.value == 'Library') {
+      sections.addAll([
+        const SizedBox(height: 16),
+        button(
+          showSlots.value
+              ? 'Hide hardware slots'
+              : 'Hardware presets · 50 User slots',
+          () async {
+            showSlots.value = !showSlots.value;
+          },
+          enabled: connected,
+        ),
+        if (showSlots.value)
+          PresetChipColumn(
+            onPick: (preset) => run(() => pickPreset(context, ref, preset)),
+          ),
+        const SizedBox(height: 12),
+        button(
+          localCopies.value
+              ? 'Hide local preset copies'
+              : 'Local preset copies',
+          () async {
+            localCopies.value = !localCopies.value;
+          },
+        ),
+      ]);
+    }
+    if (tab.value == 'Hardware' && localCopies.value) {
       final library = (stored?['library'] as List?) ?? const [];
       sections.addAll([
         const Text(
-          'Software Library · stored on this computer/browser',
+          'Local copies · stored on this computer/browser',
           style: AppText.uiBody,
         ),
         const SizedBox(height: 8),
@@ -247,13 +264,13 @@ class PresetManagerDialog extends HookConsumerWidget {
           runSpacing: 8,
           children: [
             button(
-              'Save current sound',
+              'Keep current copy',
               () => saveCurrentToLibrary(ref),
               enabled: connected && current != null,
             ),
             button('Batch import JSON', () => importLibraryFiles(ref)),
             button(
-              'Export Library',
+              'Export local copies',
               () => exportLibrary(storageAsync.value!),
               enabled: storageAsync.hasValue && library.isNotEmpty,
             ),
@@ -262,7 +279,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         const SizedBox(height: 12),
         if (library.isEmpty)
           const Text(
-            'Import presets or save the current sound to build your library. This does not write hardware.',
+            'Import presets or keep the current sound as a local copy. This does not write hardware.',
             style: AppText.uiBody,
           ),
         for (final raw in library) ...[
@@ -292,7 +309,8 @@ class PresetManagerDialog extends HookConsumerWidget {
           const SizedBox(height: 14),
         ],
       ]);
-    } else if (tab.value == 'Recovery') {
+    }
+    if (tab.value == 'Recovery') {
       final recovery = (stored?['recovery'] as List?) ?? const [];
       final drafts = (stored?['pendingDrafts'] as Map?) ?? const {};
       sections.addAll([
@@ -329,12 +347,12 @@ class PresetManagerDialog extends HookConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                button('Save draft to Library', () async {
+                button('Keep local draft', () async {
                   await storageAsync.value!.addLibrary(
                     (entry.value as Map).cast<String, dynamic>(),
                   );
                   ref.read(presetLoadStatusProvider.notifier).state =
-                      'Draft copied to Software Library; hardware unchanged';
+                      'Draft kept locally; hardware unchanged';
                 }),
                 button('Export draft', () async {
                   await saveBytesFile(
@@ -417,124 +435,6 @@ class PresetManagerDialog extends HookConsumerWidget {
           ),
         ],
       ]);
-    } else if (tab.value == 'Setlist') {
-      sections.addAll([
-        Text(
-          ref.watch(useSetlistProvider)
-              ? (connected
-                    ? 'Loop enabled · app connected'
-                    : 'Loop ready · connect your device to activate')
-              : 'Loop disabled · save a range below to enable',
-          style: AppText.uiBody,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Enter User slots in performance order (1-10 or 1,3,7). Next / Previous wrap within this list. Pocket Manager checks the physical slot and redirects steps while connected. A brief unwanted slot may sound before redirection. Physical looping requires device testing. Standalone navigation and Pocket Control programming are unchanged.',
-          style: AppText.uiHint,
-        ),
-        const SizedBox(height: 8),
-        SonicField(controller: setlistText, hintText: '1-10'),
-        const SizedBox(height: 8),
-        button(
-          ref.watch(useSetlistProvider)
-              ? 'Update loop range'
-              : 'Enable setlist loop',
-          () async {
-            final slots = parsePresetSetlist(setlistText.text);
-            await (await ref.read(
-              presetStorageProvider.future,
-            )).setSetlist(slots);
-            ref.read(activeSetlistProvider.notifier).state = slots;
-            ref.read(useSetlistProvider.notifier).state = true;
-            ref.read(presetLoadStatusProvider.notifier).state =
-                'Loop enabled. Keep Pocket Manager open and connected. Hiding slots only changes the browser.';
-          },
-          accent: true,
-        ),
-        const SizedBox(height: 10),
-        if (ref.watch(useSetlistProvider)) ...[
-          button('Disable looping', () async {
-            await (await ref.read(
-              presetStorageProvider.future,
-            )).update((s) => s['useSetlist'] = false);
-            ref.read(useSetlistProvider.notifier).state = false;
-            ref.read(presetLoadStatusProvider.notifier).state =
-                'Loop disabled. Hardware navigation unchanged.';
-          }),
-          const SizedBox(height: 10),
-        ],
-        button(
-          ref.watch(hideUnusedPresetsProvider)
-              ? 'Show all User slots'
-              : 'Hide unused slots in browser',
-          () async {
-            ref.read(hideUnusedPresetsProvider.notifier).state = !ref.read(
-              hideUnusedPresetsProvider,
-            );
-          },
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Hide changes the browser list only. Enable setlist loop above to redirect physical steps while this app stays connected.',
-          style: AppText.uiHint,
-        ),
-        const SizedBox(height: 16),
-        const Text(
-          'Pocket Control · configuration protocol not verified',
-          style: AppText.uiLabel,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Officially documented: four programmable switches, PC/CC/Note messages and standalone host operation. Pocket Manager does not yet read/write its configurations. Range-limited standalone Next/Previous, bypass and tap mappings require device-specific protocol captures; no unsupported configuration commands are sent.',
-          style: AppText.uiBody,
-        ),
-      ]);
-    }
-    if (tab.value == 'Credits') {
-      sections.addAll([
-        const Text(
-          'Pocket Manager · KJH Productions · TEST',
-          style: AppText.uiBody,
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Independent work in progress based on SonicMaster. Original copyright © 2026 Andrii Klaptsov (Skyggedans), MIT License. The complete license and copyright notices remain included in the source distribution.',
-          style: AppText.uiBody,
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Barlow and Roboto Mono: SIL Open Font License. Material icons and the folder identity: Apache 2.0. License notices are included with the app assets.',
-          style: AppText.uiHint,
-        ),
-        const SizedBox(height: 12),
-        button('Copy SonicMaster source link', () async {
-          await Clipboard.setData(
-            const ClipboardData(
-              text: 'https://github.com/Skyggedans/SonicMaster',
-            ),
-          );
-          ref.read(presetLoadStatusProvider.notifier).state =
-              'SonicMaster repository link copied';
-        }),
-        const SizedBox(height: 12),
-        const Text(
-          'PocketEdit by suckyble informed the workflow research. Its code and graphic assets are not bundled: no explicit source license was found during this review.',
-          style: AppText.uiBody,
-        ),
-        const SizedBox(height: 8),
-        button('Copy PocketEdit reference link', () async {
-          await Clipboard.setData(
-            const ClipboardData(text: 'https://github.com/suckyble/PocketEdit'),
-          );
-          ref.read(presetLoadStatusProvider.notifier).state =
-              'PocketEdit reference link copied';
-        }),
-        const SizedBox(height: 12),
-        const Text(
-          'Added by KJH Productions: guarded hardware slot transactions, recovery journals, separate Software Library, setlists, insertion drag handles and inline rename. Test build: slot moves and app-connected physical setlist looping have user-reported success on a previous preview. Rename, Master lock and this new build still require Pocket Master 1.3.3 testing. This is not an official SONICAKE application.',
-          style: AppText.uiHint,
-        ),
-      ]);
     }
     return PopScope(
       canPop: !busy.value,
@@ -555,49 +455,10 @@ class PresetManagerDialog extends HookConsumerWidget {
                 ],
               ),
               const SizedBox(height: 12),
-              Row(
-                children: [
-                  for (final item in const [
-                    (name: 'Hardware', icon: Icons.memory_outlined),
-                    (name: 'Library', icon: Icons.folder_outlined),
-                    (name: 'Recovery', icon: Icons.restore_page_outlined),
-                    (name: 'Setlist', icon: Icons.playlist_play_outlined),
-                    (name: 'Credits', icon: Icons.info_outline),
-                  ]) ...[
-                    DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: tab.value == item.name
-                            ? Palette.accent.withValues(alpha: 0.1)
-                            : null,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: tab.value == item.name
-                              ? Palette.accent
-                              : const Color(0x00000000),
-                        ),
-                      ),
-                      child: SonicIconButton(
-                        icon: item.icon,
-                        label: item.name,
-                        color: tab.value == item.name
-                            ? Palette.accent
-                            : Palette.textMuted,
-                        onPressed: busy.value
-                            ? null
-                            : () {
-                                tab.value = item.name;
-                                if (scrollController.hasClients) {
-                                  scrollController.jumpTo(0);
-                                }
-                              },
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                  ],
-                ],
+              Text(
+                tab.value == 'Recovery' ? 'Recovery' : 'Hardware presets',
+                style: AppText.uiLabel,
               ),
-              const SizedBox(height: 16),
-              Text(tab.value, style: AppText.uiLabel.copyWith(fontSize: 16)),
               const SizedBox(height: 12),
               Expanded(
                 child: Scrollbar(
@@ -632,12 +493,32 @@ class PresetManagerDialog extends HookConsumerWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Align(
-                alignment: Alignment.centerRight,
-                child: SonicButton(
-                  label: busy.value ? 'Working…' : 'Close',
-                  onPressed: busy.value ? null : () => Navigator.pop(context),
-                ),
+              Row(
+                children: [
+                  SonicIconButton(
+                    icon: tab.value == 'Recovery'
+                        ? Icons.arrow_back
+                        : Icons.restore_page_outlined,
+                    label: tab.value == 'Recovery'
+                        ? 'Back to Hardware'
+                        : 'Recovery / Restore',
+                    onPressed: busy.value
+                        ? null
+                        : () {
+                            tab.value = tab.value == 'Recovery'
+                                ? 'Hardware'
+                                : 'Recovery';
+                            if (scrollController.hasClients) {
+                              scrollController.jumpTo(0);
+                            }
+                          },
+                  ),
+                  const Spacer(),
+                  SonicButton(
+                    label: busy.value ? 'Working…' : 'Close',
+                    onPressed: busy.value ? null : () => Navigator.pop(context),
+                  ),
+                ],
               ),
             ],
           ),

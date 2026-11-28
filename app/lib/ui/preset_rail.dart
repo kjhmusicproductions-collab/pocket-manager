@@ -17,7 +17,7 @@ import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'knob_control.dart';
-import 'preset_manager_dialog.dart';
+import 'preset_range_dialog.dart';
 import 'slot_exchange_dialog.dart';
 import 'smart_gain_dialog.dart';
 import 'sonic_controls.dart';
@@ -386,8 +386,7 @@ class RailControls extends ConsumerWidget {
               SonicIconButton(
                 icon: Icons.playlist_play_outlined,
                 label: 'Edit setlist range',
-                onPressed: () =>
-                    showPresetManager(context, initialTab: 'Setlist'),
+                onPressed: () => showPresetRangeDialog(context),
               ),
             ],
           ),

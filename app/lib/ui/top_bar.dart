@@ -1,7 +1,11 @@
+import 'dart:math' as math;
+
 import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter/material.dart'; // Icons glyph font only
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../model/preset_ref.dart';
 import '../model/preset_setlist.dart';
@@ -79,7 +83,7 @@ class SonicLogo extends StatelessWidget {
 ///
 /// The actions run on this widget's own ref and context, so an import or a
 /// connect in flight survives anything that rebuilds the page around the bar.
-class TopBar extends ConsumerWidget {
+class TopBar extends HookConsumerWidget {
   const TopBar({
     super.key,
     required this.isConsoleOpen,
@@ -96,7 +100,6 @@ class TopBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final metrics = SonicMetrics.of(context);
     final isCompact = metrics.isCompact;
-    final showCaptions = !isCompact;
     final isConnected = ref.watch(connectionStateProvider);
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
@@ -123,137 +126,164 @@ class TopBar extends ConsumerWidget {
           )
         : null;
 
+    final toolbarKey = useMemoized(GlobalKey.new);
+    final connectionKey = useMemoized(GlobalKey.new);
+    final chromeKey = useMemoized(GlobalKey.new);
+    final settings = SonicIconButton(
+      icon: Icons.settings_outlined,
+      label: 'Settings and open source credits',
+      padding: metrics.topBarIconPadding,
+      onPressed: isLoading
+          ? null
+          : () {
+              if (isConnected) refreshGlobalSettings(ref);
+              showSonicDialog<void>(
+                context: context,
+                builder: (_) => const GlobalSettingsDialog(),
+              );
+            },
+    );
+    final save = SonicIconButton(
+      icon: Icons.save,
+      label: 'Save current preset · Option-click for Save As',
+      padding: metrics.topBarIconPadding,
+      onPressed: !isConnected || isLoading || current == null
+          ? null
+          : () async {
+              final name =
+                  ref.read(presetDraftNameProvider) ?? names[current] ?? '';
+              if (current.bank != .user ||
+                  !isModified ||
+                  name.isEmpty ||
+                  HardwareKeyboard.instance.isAltPressed) {
+                await showSavePresetDialog(context);
+              } else {
+                await savePreset(ref, current.number, name);
+              }
+            },
+    );
+    final manager = SonicIconButton(
+      icon: Icons.folder_copy_outlined,
+      label: 'Preset Manager',
+      padding: metrics.topBarIconPadding,
+      onPressed: isLoading ? null : () => showPresetManager(context),
+    );
     return TopBarDragArea(
       child: SizedBox(
         height: metrics.topBarHeight,
-        child: Container(
+        child: DecoratedBox(
           decoration: topBarDecoration,
-          child: Row(
-            children: [
-              // Regular: the logo zone over the rail. Compact: an empty slot
-              // the preset drawer floats its burger into (the burger has to
-              // sit above the drawer's panel, so it can't live in this bar).
-              if (isCompact)
-                const SizedBox(width: drawerButtonSlotWidth)
-              else
-                const _LogoZone(),
-              // work-area zone — preset name aligned to the rail/work-area
-              // divider, inset by the same padding as the bar's right edge;
-              // connection cluster + action icons pinned right
-              Expanded(
-                child: Padding(
-                  padding: isCompact
-                      ? const EdgeInsets.only(right: 8)
-                      : const EdgeInsets.symmetric(horizontal: 16),
-                  // ONE flat row in both layouts whose trailing items (the
-                  // actions, the gap, the connection well, the window
-                  // controls) match from the end: a layout flip updates them
-                  // in place, so the connection well keeps its element and
-                  // its ref through a connect in flight. Never group them.
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final width = constraints.maxWidth;
+              final showStatus = !isCompact && width >= 1200;
+              final showConsole = kDebugMode && !isCompact && width >= 1280;
+              final reserve =
+                  math.max(
+                    railWidth,
+                    (showStatus ? 408.0 : 198.0) +
+                        (isDesktopWindow ? 140 : 0) +
+                        (showConsole ? 44 : 0),
+                  ) +
+                  8;
+              final toolbarWidth = isCompact
+                  ? math.max(
+                      200.0,
+                      width - 48 - 232 - (isDesktopWindow ? 140 : 0),
+                    )
+                  : math.min(520.0, math.max(292.0, width - 2 * reserve));
+              final toolbar = KeyedSubtree(
+                key: toolbarKey,
+                child: SizedBox(
+                  key: const ValueKey('preset-toolbar'),
+                  width: toolbarWidth,
                   child: Row(
                     children: [
-                      if (isCompact) ...[
-                        // The well gives way to the actions: its name
-                        // ellipsizes first.
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: well,
-                          ),
-                        ),
-                        const FullscreenButton(),
-                      ] else ...[
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: well,
-                          ),
-                        ),
-                      ],
-                      SonicIconButton(
-                        icon: Icons.save,
-                        label: 'Save / Save As to a hardware User slot',
-                        caption: showCaptions ? 'Save' : null,
-                        padding: metrics.topBarIconPadding,
-                        onPressed:
-                            (isConnected && !isLoading && current != null)
-                            ? () => showSavePresetDialog(context)
-                            : null,
-                      ),
-                      SonicIconButton(
-                        icon: Icons.folder_copy_outlined,
-                        caption: showCaptions ? 'Presets' : null,
-                        label:
-                            'Preset Manager: Hardware, Library, Recovery and Setlist',
-                        padding: metrics.topBarIconPadding,
-                        onPressed: isLoading
-                            ? null
-                            : () => showPresetManager(context),
-                      ),
-                      // Developer/protocol-RE console — debug builds only. It
-                      // streams raw MIDI and writes a capture log to disk, so it
-                      // must never ship in a release build. The compact page
-                      // has no room to dock it.
-                      if (kDebugMode && !isCompact)
-                        SonicIconButton(
-                          icon: Icons.terminal,
-                          padding: metrics.topBarIconPadding,
-                          color: isConsoleOpen ? Palette.accent : null,
-                          onPressed: onConsoleToggle,
-                        ),
-                      SizedBox(width: isCompact ? 8 : 12),
-                      // Connection status, pinned to the right edge.
-                      // Compact: the whole well, stretched to the bar's
-                      // height, connects while disconnected (the 26-px button
-                      // alone is small for a finger). It never disconnects:
-                      // Disconnect stays on its button. Wrapped in every
-                      // layout and state (inert in regular), so
-                      // ConnectionControls keeps its element and its ref
-                      // through connects, disconnects and mode flips.
-                      SonicHitArea(
-                        onTap: metrics.isCompact
-                            ? connectAction(context, ref)
-                            : null,
-                        child: SizedBox(
-                          height: double.infinity,
-                          child: Center(
-                            widthFactor: 1,
-                            child: SonicRecess(
-                              radius: 8,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 6,
-                              ),
-                              child: ConnectionControls(
-                                hasStatusLabel: !metrics.isCompact,
+                      Expanded(
+                        child:
+                            well ??
+                            const Center(
+                              child: Text(
+                                'No preset selected',
+                                style: AppText.uiHint,
                               ),
                             ),
-                          ),
-                        ),
                       ),
-                      SonicIconButton(
-                        icon: Icons.settings_outlined,
-                        label:
-                            'Device settings: backlight, MIDI and model selection',
-                        caption: showCaptions ? 'Settings' : null,
-                        padding: metrics.topBarIconPadding,
-                        onPressed: (isConnected && !isLoading)
-                            ? () {
-                                refreshGlobalSettings(ref);
-                                showSonicDialog<void>(
-                                  context: context,
-                                  builder: (_) => const GlobalSettingsDialog(),
-                                );
-                              }
-                            : null,
-                      ),
-                      if (isDesktopWindow) const SizedBox(width: 8),
-                      if (isDesktopWindow) const WindowControls(),
+                      const SizedBox(width: 4),
+                      save,
+                      const SizedBox(width: 4),
+                      manager,
                     ],
                   ),
                 ),
-              ),
-            ],
+              );
+              final connection = SonicHitArea(
+                onTap: isCompact ? connectAction(context, ref) : null,
+                child: SizedBox(
+                  height: double.infinity,
+                  child: Center(
+                    widthFactor: 1,
+                    child: SonicRecess(
+                      radius: 8,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 6,
+                      ),
+                      child: ConnectionControls(
+                        key: connectionKey,
+                        hasStatusLabel: showStatus,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+              final trailing = Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (showConsole)
+                    SonicIconButton(
+                      icon: Icons.terminal,
+                      label: 'Developer console',
+                      color: isConsoleOpen ? Palette.accent : null,
+                      onPressed: onConsoleToggle,
+                    ),
+                  if (isCompact) const FullscreenButton(),
+                  settings,
+                  const SizedBox(width: 8),
+                  connection,
+                  if (isDesktopWindow) ...[
+                    const SizedBox(width: 8),
+                    WindowControls(key: chromeKey),
+                  ],
+                ],
+              );
+              if (isCompact) {
+                return Row(
+                  children: [
+                    const SizedBox(width: drawerButtonSlotWidth),
+                    Expanded(child: toolbar),
+                    trailing,
+                    const SizedBox(width: 8),
+                  ],
+                );
+              }
+              return Stack(
+                children: [
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: _LogoZone(),
+                  ),
+                  Center(child: toolbar),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: trailing,
+                    ),
+                  ),
+                ],
+              );
+            },
           ),
         ),
       ),
@@ -304,17 +334,26 @@ class _PresetWell extends StatelessWidget {
   Widget build(BuildContext context) {
     final nameBox = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 220),
-      child: Text(
-        name,
-        maxLines: 1,
-        overflow: .ellipsis,
-        style: AppText.presetTitle.copyWith(color: Palette.textPrimary),
+      child: SonicTip(
+        message: '$slot · $name',
+        child: Text(
+          name,
+          maxLines: 1,
+          overflow: .ellipsis,
+          style: AppText.presetTitle.copyWith(
+            color: Palette.textPrimary,
+            fontSize: isCompact ? 16 : null,
+          ),
+        ),
       ),
     );
 
     return SonicRecess(
       radius: 8,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      padding: EdgeInsets.symmetric(
+        horizontal: isCompact ? 4 : 10,
+        vertical: 6,
+      ),
       child: Row(
         mainAxisSize: .min,
         children: [
@@ -358,7 +397,10 @@ class _PresetWell extends StatelessWidget {
                 AppText.presetTitle,
                 forceStrutHeight: true,
               ),
-              style: AppText.presetTitle.copyWith(color: Palette.textPrimary),
+              style: AppText.presetTitle.copyWith(
+                color: Palette.textPrimary,
+                fontSize: isCompact ? 16 : null,
+              ),
             ),
           ],
         ],

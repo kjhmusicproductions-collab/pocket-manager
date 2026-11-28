@@ -163,7 +163,10 @@ void main() {
       await tester.testTextInput.receiveAction(.done);
       await tester.pumpAndSettle();
 
-      expect(find.text('Save preset'), findsOneWidget); // Failure remains visible.
+      expect(
+        find.text('Save preset'),
+        findsOneWidget,
+      ); // Failure remains visible.
     });
 
     testWidgets('regular: Done saves, keyboard or not (unchanged)', (
@@ -173,7 +176,10 @@ void main() {
       await tester.testTextInput.receiveAction(.done);
       await tester.pumpAndSettle();
 
-      expect(find.text('Save preset'), findsOneWidget); // Failure remains visible.
+      expect(
+        find.text('Save preset'),
+        findsOneWidget,
+      ); // Failure remains visible.
     });
   });
 }

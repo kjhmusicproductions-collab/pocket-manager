@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'sonic_controls.dart' show SonicTip;
 
 /// A metal stomp switch with a real bypass-state LED. No decorative animation.
-class LedButton extends StatelessWidget {
+class LedButton extends HookWidget {
   const LedButton({
     super.key,
     required this.isOn,
@@ -19,6 +20,8 @@ class LedButton extends StatelessWidget {
   final double height;
   @override
   Widget build(BuildContext context) {
+    final pressed = useState(false);
+    final hover = useState(false);
     return SonicTip(
       message: isOn
           ? 'Effect enabled · click to bypass'
@@ -30,6 +33,7 @@ class LedButton extends StatelessWidget {
         label: label.isEmpty ? 'Effect bypass' : label,
         child: FocusableActionDetector(
           enabled: onTap != null,
+          onShowHoverHighlight: (v) => hover.value = v,
           mouseCursor: onTap == null
               ? SystemMouseCursors.basic
               : SystemMouseCursors.click,
@@ -44,6 +48,9 @@ class LedButton extends StatelessWidget {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onTap,
+            onTapDown: onTap == null ? null : (_) => pressed.value = true,
+            onTapUp: onTap == null ? null : (_) => pressed.value = false,
+            onTapCancel: () => pressed.value = false,
             child: Opacity(
               opacity: onTap == null ? 0.5 : 1,
               child: SizedBox(
@@ -53,28 +60,40 @@ class LedButton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Container(
-                      width: 5,
-                      height: 5,
+                      width: 8,
+                      height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         color: isOn ? Palette.accent : const Color(0xFF5D5B57),
                         boxShadow: isOn
                             ? [
                                 BoxShadow(
-                                  color: Palette.accent.withValues(alpha: 0.3),
-                                  blurRadius: 6,
+                                  color: Palette.accent.withValues(alpha: 0.45),
+                                  blurRadius: 8,
                                 ),
                               ]
                             : null,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Container(
-                      width: height * 0.56,
-                      height: height * 0.56,
+                    const SizedBox(height: 2),
+                    AnimatedContainer(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 120),
+                      transform: Matrix4.translationValues(
+                        0,
+                        pressed.value ? 1 : 0,
+                        0,
+                      ),
+                      width: height * 0.50,
+                      height: height * 0.50,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFF777B7C)),
+                        border: Border.all(
+                          color: hover.value
+                              ? Palette.textPrimary
+                              : const Color(0xFF777B7C),
+                        ),
                         gradient: const LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,

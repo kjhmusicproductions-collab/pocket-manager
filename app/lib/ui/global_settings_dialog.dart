@@ -11,6 +11,7 @@ import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'knob_control.dart';
+import 'product_credits.dart';
 import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 
@@ -57,10 +58,12 @@ class GlobalSettingsDialog extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final g = ref.watch(globalSettingsProvider);
-    final isLoading = ref.watch(presetLoadingProvider);
+    final isLoading =
+        ref.watch(presetLoadingProvider) || !ref.watch(connectionStateProvider);
 
     return SonicDialog(
       maxWidth: 440,
+      isScrollable: false,
       child: Column(
         mainAxisSize: .min,
         crossAxisAlignment: .stretch,
@@ -68,10 +71,23 @@ class GlobalSettingsDialog extends ConsumerWidget {
           const Text('Settings', style: AppText.dialogTitle),
           const SizedBox(height: 8),
           if (g == null)
-            const SizedBox(
-              height: 120,
-              child: Center(
-                child: Text('Reading settings…', style: AppText.dialogBody),
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Text(
+                        ref.watch(connectionStateProvider)
+                            ? 'Reading settings…'
+                            : 'Connect a device to edit hardware settings.',
+                        style: AppText.dialogBody,
+                      ),
+                    ),
+                    const ProductCredits(),
+                  ],
+                ),
               ),
             )
           else
@@ -80,163 +96,165 @@ class GlobalSettingsDialog extends ConsumerWidget {
             // so this scroll view is a passthrough and SonicDialog's own
             // scroll carries title, settings and Close as one list at any
             // height. Only the cap differs, so a flip never remounts it.
-            ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: SonicMetrics.of(context).isCompact
-                    ? double.infinity
-                    : MediaQuery.sizeOf(context).height * 0.62,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: .min,
-                  crossAxisAlignment: .stretch,
-                  children: [
-                    const _SectionHeader('Levels'),
-                    Row(
-                      mainAxisAlignment: .spaceBetween,
-                      children: [
-                        _LevelKnob(
-                          label: 'Input',
-                          name: 'inputLevel',
-                          value: g.inputLevel,
-                          isLoading: isLoading,
-                        ),
-                        _LevelKnob(
-                          label: 'FX Rec',
-                          name: 'fxRecLevel',
-                          value: g.fxRecLevel,
-                          isLoading: isLoading,
-                        ),
-                        _LevelKnob(
-                          label: 'BT Rec',
-                          name: 'btRecLevel',
-                          value: g.btRecLevel,
-                          isLoading: isLoading,
-                        ),
-                        _LevelKnob(
-                          label: 'Monitor',
-                          name: 'monitorLevel',
-                          value: g.monitorLevel,
-                          isLoading: isLoading,
-                        ),
-                      ],
-                    ),
-                    const _SectionHeader('USB'),
-                    _SettingRow(
-                      label: 'Mode',
-                      child: SonicSegmented<int>(
-                        value: g.mode,
-                        segments: const [
-                          (value: 0, label: 'Dry'),
-                          (value: 1, label: 'Wet'),
-                        ],
-                        onChanged: (v) => setGlobalSetting(ref, 'mode', v),
-                      ),
-                    ),
-                    _SwitchRow(
-                      label: 'Re-amp',
-                      name: 'reamp',
-                      value: g.reamp,
-                      isLoading: isLoading,
-                    ),
-                    const _SectionHeader('EXP/FS'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Column(
-                        crossAxisAlignment: .stretch,
-                        mainAxisSize: .min,
+            Flexible(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.62,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: .min,
+                    crossAxisAlignment: .stretch,
+                    children: [
+                      const _SectionHeader('Levels'),
+                      Row(
+                        mainAxisAlignment: .spaceBetween,
                         children: [
-                          const Text('Type', style: AppText.dialogBody),
-                          const SizedBox(height: 6),
-                          SonicSegmented<int>(
-                            value: g.expFsType,
-                            isExpanded: true,
-                            segments: const [
-                              (value: 0, label: 'EXP'),
-                              (value: 1, label: 'SingleFS'),
-                              (value: 2, label: 'DualFS'),
-                            ],
-                            onChanged: (v) =>
-                                setGlobalSetting(ref, 'expFsType', v),
+                          _LevelKnob(
+                            label: 'Input',
+                            name: 'inputLevel',
+                            value: g.inputLevel,
+                            isLoading: isLoading,
+                          ),
+                          _LevelKnob(
+                            label: 'FX Rec',
+                            name: 'fxRecLevel',
+                            value: g.fxRecLevel,
+                            isLoading: isLoading,
+                          ),
+                          _LevelKnob(
+                            label: 'BT Rec',
+                            name: 'btRecLevel',
+                            value: g.btRecLevel,
+                            isLoading: isLoading,
+                          ),
+                          _LevelKnob(
+                            label: 'Monitor',
+                            name: 'monitorLevel',
+                            value: g.monitorLevel,
+                            isLoading: isLoading,
                           ),
                         ],
                       ),
-                    ),
-                    if (g.expFsType == 0)
-                      _TargetRow(
-                        label: 'Target',
-                        labels: _expTargetLabels,
-                        value: g.expFsTarget,
-                        isLoading: isLoading,
-                      )
-                    else if (g.expFsType == 1)
-                      _TargetRow(
-                        label: 'Target',
-                        labels: _fsTargetLabels,
-                        value: g.expFsTarget,
-                        isLoading: isLoading,
-                      )
-                    else ...[
-                      _TargetRow(
-                        label: 'Func 1',
-                        labels: _fsTargetLabels,
-                        value: g.expFsTarget,
-                        isLoading: isLoading,
-                      ),
-                      _TargetRow(
-                        label: 'Func 2',
-                        labels: _fsTargetLabels,
-                        value: g.expFsTarget2,
-                        isLoading: isLoading,
-                        isFunc2: true,
-                      ),
-                    ],
-                    const _SectionHeader('Display'),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 6),
-                      child: Align(
-                        alignment: .centerLeft,
-                        child: KnobControl(
-                          value: g.backlight,
-                          min: 0,
-                          max: 10,
-                          step: 1,
-                          label: 'Backlight',
-                          isEnabled: !isLoading,
-                          isHoldToTurnOnTouch: true,
-                          size: 60,
-                          onChanged: (v) =>
-                              setGlobalSetting(ref, 'backlight', v.round()),
+                      const _SectionHeader('USB'),
+                      _SettingRow(
+                        label: 'Mode',
+                        child: SonicSegmented<int>(
+                          value: g.mode,
+                          segments: const [
+                            (value: 0, label: 'Dry'),
+                            (value: 1, label: 'Wet'),
+                          ],
+                          onChanged: (v) => setGlobalSetting(ref, 'mode', v),
                         ),
                       ),
-                    ),
-                    _SwitchRow(
-                      label: 'ECO',
-                      name: 'eco',
-                      value: g.eco,
-                      isLoading: isLoading,
-                    ),
-                    const _SectionHeader('Power'),
-                    _SwitchRow(
-                      label: 'Confirm',
-                      name: 'powerConfirm',
-                      value: g.powerConfirm,
-                      isLoading: isLoading,
-                    ),
-                    _SwitchRow(
-                      label: 'Batt Only',
-                      name: 'battOnly',
-                      value: g.battOnly,
-                      isLoading: isLoading,
-                    ),
-                    const _SectionHeader('Reset'),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 6),
-                      child: _ResetButton(),
-                    ),
-                    const SizedBox(height: 16),
-                    const _DeviceModelSelector(),
-                  ],
+                      _SwitchRow(
+                        label: 'Re-amp',
+                        name: 'reamp',
+                        value: g.reamp,
+                        isLoading: isLoading,
+                      ),
+                      const _SectionHeader('EXP/FS'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Column(
+                          crossAxisAlignment: .stretch,
+                          mainAxisSize: .min,
+                          children: [
+                            const Text('Type', style: AppText.dialogBody),
+                            const SizedBox(height: 6),
+                            SonicSegmented<int>(
+                              value: g.expFsType,
+                              isExpanded: true,
+                              segments: const [
+                                (value: 0, label: 'EXP'),
+                                (value: 1, label: 'SingleFS'),
+                                (value: 2, label: 'DualFS'),
+                              ],
+                              onChanged: (v) =>
+                                  setGlobalSetting(ref, 'expFsType', v),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (g.expFsType == 0)
+                        _TargetRow(
+                          label: 'Target',
+                          labels: _expTargetLabels,
+                          value: g.expFsTarget,
+                          isLoading: isLoading,
+                        )
+                      else if (g.expFsType == 1)
+                        _TargetRow(
+                          label: 'Target',
+                          labels: _fsTargetLabels,
+                          value: g.expFsTarget,
+                          isLoading: isLoading,
+                        )
+                      else ...[
+                        _TargetRow(
+                          label: 'Func 1',
+                          labels: _fsTargetLabels,
+                          value: g.expFsTarget,
+                          isLoading: isLoading,
+                        ),
+                        _TargetRow(
+                          label: 'Func 2',
+                          labels: _fsTargetLabels,
+                          value: g.expFsTarget2,
+                          isLoading: isLoading,
+                          isFunc2: true,
+                        ),
+                      ],
+                      const _SectionHeader('Display'),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 6),
+                        child: Align(
+                          alignment: .centerLeft,
+                          child: KnobControl(
+                            value: g.backlight,
+                            min: 0,
+                            max: 10,
+                            step: 1,
+                            label: 'Backlight',
+                            isEnabled: !isLoading,
+                            isHoldToTurnOnTouch: true,
+                            size: 60,
+                            onChanged: (v) =>
+                                setGlobalSetting(ref, 'backlight', v.round()),
+                          ),
+                        ),
+                      ),
+                      _SwitchRow(
+                        label: 'ECO',
+                        name: 'eco',
+                        value: g.eco,
+                        isLoading: isLoading,
+                      ),
+                      const _SectionHeader('Power'),
+                      _SwitchRow(
+                        label: 'Confirm',
+                        name: 'powerConfirm',
+                        value: g.powerConfirm,
+                        isLoading: isLoading,
+                      ),
+                      _SwitchRow(
+                        label: 'Batt Only',
+                        name: 'battOnly',
+                        value: g.battOnly,
+                        isLoading: isLoading,
+                      ),
+                      const _SectionHeader('Reset'),
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 6),
+                        child: _ResetButton(),
+                      ),
+                      const SizedBox(height: 16),
+                      const _DeviceModelSelector(),
+                      const SizedBox(height: 20),
+                      const ProductCredits(),
+                    ],
+                  ),
                 ),
               ),
             ),

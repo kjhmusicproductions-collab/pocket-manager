@@ -73,9 +73,11 @@ jobs:
           REVISION: ${{ github.sha }}
         run: |
           python3 - <<'BUILDINFO'
-          import json, os
+          import json, os, re
           from pathlib import Path
-          Path('app/build/web/build-info.json').write_text(json.dumps({'product':'Pocket Manager','version':'1.0.0','by':'KJH Productions','status':'test-preview','source':os.environ['REVISION'],'hardwareVerified':False,'smartGainEnabled':False,'pocketControlConfigurationEnabled':False}))
+          version = re.search(r'^version:\s*([^\s]+)', Path('app/pubspec.yaml').read_text(), re.M).group(1)
+          release, _, build = version.partition('+')
+          Path('app/build/web/build-info.json').write_text(json.dumps({'product':'Pocket Manager','version':release,'buildNumber':build,'by':'KJH Productions','status':'test-preview','source':os.environ['REVISION'],'hardwareVerified':False,'smartGainEnabled':False,'pocketControlConfigurationEnabled':False}))
           BUILDINFO
       # Artifacts are scoped to the workflow RUN, not the attempt: on a re-run
       # the previous attempt's artifact survives, so with the default fixed name

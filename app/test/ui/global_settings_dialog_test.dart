@@ -30,6 +30,7 @@ void main() {
       tester,
       size: size,
       overrides: [
+        connectionStateProvider.overrideWith((_) => true),
         dataAssetsProvider.overrideWith((_) => assets),
         deviceServiceProvider.overrideWith((ref) {
           final service = DeviceService(transport)..startListening();
@@ -80,16 +81,14 @@ void main() {
   ]) {
     final where = '${size.width.toInt()}x${size.height.toInt()}';
 
-    testWidgets('$where: title, settings and Close scroll as one list', (
-      tester,
-    ) async {
+    testWidgets('$where: settings scroll with Close pinned', (tester) async {
       await openSettings(tester, size: size);
 
-      final [dialog, list, ...] = scrolls(tester);
+      final [list, ...] = scrolls(tester);
 
       expect(tester.takeException(), isNull);
-      expect(dialog.maxScrollExtent, greaterThan(0));
-      expect(list.maxScrollExtent, 0); // uncapped: a passthrough
+      expect(list.maxScrollExtent, greaterThan(0));
+      expect(find.text('Close').hitTestable(), findsOneWidget);
 
       await tester.ensureVisible(find.text('Close'));
       await tester.pumpAndSettle();
@@ -169,11 +168,10 @@ void main() {
     ) async {
       await openSettings(tester, size: size);
 
-      final [dialog, settings, ...] = scrolls(tester);
+      final [settings, ...] = scrolls(tester);
 
       expect(settings.viewportDimension, closeTo(list, 0.01));
       expect(settings.maxScrollExtent, greaterThan(0));
-      expect(dialog.maxScrollExtent, 0); // SonicDialog's scroll stays inert
       expect(
         tester.getRect(find.widgetWithText(SonicButton, 'Close')),
         rectMoreOrLessEquals(close),

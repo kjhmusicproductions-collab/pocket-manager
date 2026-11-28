@@ -316,7 +316,7 @@ void main() {
     );
     expect(
       tester.getCenter(find.byIcon(Icons.settings_outlined)).dx,
-      greaterThan(tester.getCenter(find.text('Disconnect')).dx),
+      lessThan(tester.getCenter(find.text('Disconnect')).dx),
     );
     await tester.tap(find.byIcon(Icons.folder_copy_outlined));
     await tester.pumpAndSettle();
