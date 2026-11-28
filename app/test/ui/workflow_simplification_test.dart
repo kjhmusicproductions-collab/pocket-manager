@@ -24,8 +24,8 @@ void main() {
       );
       final controls = [
         Icons.chevron_left,
-        Icons.edit_outlined,
         Icons.chevron_right,
+        Icons.edit_outlined,
         Icons.save,
         Icons.folder_copy_outlined,
       ];

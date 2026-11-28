@@ -108,3 +108,10 @@ Rollback checkpoint: d1478bd9489580447df2e059d9b9cd76d7f480ca, main, Actions 461
 
 
 Build 2 final visual review: CI 46140114959 passed 941 functional/other checks and stopped at the two intentionally changed desktop snapshots. Both Linux actual images were individually reviewed against the macOS layout: toolbar order/center, visible controls, correct dial indication, separate footer text, and connected/disconnected states match the intended design. Only those two exact Linux baselines were updated, without tolerance changes. Slot tools are now collapsed on first opening; browser inspection at 1280×720, 960×640, 768×1024 and 852×393 confirmed clearer manager spacing and pinned Close. Offline Settings was inspected at 568×320, including scroll to the end with Close still visible. Resizing briefly exposes stale raster content until the next frame; the settled views were checked. These are in-app browser viewport checks, not real mobile or physical-device certification.
+
+
+## Build 3 · Rename placement correction
+
+The user's latest instruction supersedes build 2's icon order: Previous → preset number/name → Next → Rename pencil → Save → Manager. This only moves the existing Rename control; it retains its action, hit target, keyboard semantics, unsaved guard and MIDI behavior. The focused ordering regression checks the winning order at 960, 1280 and 1440 px; existing compact controls remain unchanged.
+
+Build 2 was successfully deployed before this correction: fe668e9ef93d59c610fa88d36ea320ddaec82347, Actions 46140521974, Pages deployment 8128762768. Public build-info, GitHub main and source matched; the public browser showed TEST 1.0.0+2 and the simplified manager. All 943 tests and build gates passed. A supplementary browser file-chooser check timed out, so no new import round-trip success is claimed from that attempt. Earlier real synthetic bundle byte verification and current software file tests remain valid. Build 2 is a rollback preview, not an approved stable release.

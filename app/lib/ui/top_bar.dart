@@ -370,13 +370,6 @@ class _PresetWell extends StatelessWidget {
             const SizedBox(width: 8),
             Flexible(child: nameBox),
           ],
-          SonicIconButton(
-            icon: Icons.edit_outlined,
-            label: 'Rename current preset',
-            size: 16,
-            padding: const EdgeInsets.all(4),
-            onPressed: onRename,
-          ),
           if (!isCompact)
             SonicIconButton(
               icon: Icons.chevron_right,
@@ -385,6 +378,13 @@ class _PresetWell extends StatelessWidget {
               padding: const EdgeInsets.all(2),
               onPressed: onNext,
             ),
+          SonicIconButton(
+            icon: Icons.edit_outlined,
+            label: 'Rename current preset',
+            size: 16,
+            padding: const EdgeInsets.all(4),
+            onPressed: onRename,
+          ),
           // Unsaved-edits marker, kept outside the ellipsizing name box so a
           // long name can't truncate it. "✱" is not in Oswald: the forced
           // Oswald strut keeps its fallback face's taller line from growing
