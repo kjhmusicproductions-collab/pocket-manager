@@ -8,7 +8,6 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../model/command_library.dart';
 import '../model/preset_ref.dart';
-import '../model/preset_setlist.dart';
 import '../model/slot_move.dart';
 import '../state/device_providers.dart';
 import '../state/layout_providers.dart';
@@ -18,6 +17,7 @@ import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'knob_control.dart';
+import 'preset_manager_dialog.dart';
 import 'slot_exchange_dialog.dart';
 import 'smart_gain_dialog.dart';
 import 'sonic_controls.dart';
@@ -311,7 +311,6 @@ class PresetRail extends ConsumerWidget {
             ),
           ] else
             const Spacer(),
-          const RailFooter(),
         ],
       ),
     );
@@ -366,47 +365,34 @@ class RailControls extends ConsumerWidget {
                 : null,
           ),
         ),
-        if (ref.watch(useSetlistProvider))
-          Padding(
-            padding: const EdgeInsets.all(8),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final previous in [true, false])
-                  SonicButton(
-                    label: previous ? 'Previous' : 'Next',
-                    onPressed:
-                        onPick == null || ref.watch(presetLoadingProvider)
-                        ? null
-                        : () {
-                            final current = ref.read(currentPresetProvider);
-                            onPick!(
-                              PresetRef(
-                                .user,
-                                nextSetlistSlot(
-                                  ref.read(activeSetlistProvider),
-                                  current?.bank == .user
-                                      ? current?.number
-                                      : null,
-                                  previous: previous,
-                                ),
-                              ),
-                            );
-                          },
-                  ),
-              ],
-            ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
+          child: Row(
+            children: [
+              Expanded(
+                child: SonicButton(
+                  label: ref.watch(useSetlistProvider)
+                      ? 'Loop · On'
+                      : 'Setlist loop · Off',
+                  isAccent: ref.watch(useSetlistProvider),
+                  onPressed: ref.watch(presetLoadingProvider)
+                      ? null
+                      : () => setSetlistEnabled(
+                          ref,
+                          !ref.read(useSetlistProvider),
+                        ),
+                ),
+              ),
+              SonicIconButton(
+                icon: Icons.playlist_play_outlined,
+                label: 'Edit setlist range',
+                onPressed: () =>
+                    showPresetManager(context, initialTab: 'Setlist'),
+              ),
+            ],
           ),
+        ),
         const _BankTabs(),
-        if (ref.watch(presetTabProvider) == PresetBank.user)
-          const Padding(
-            padding: EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: Text(
-              'Drag the right grip · Double-click to rename',
-              style: AppText.inputHint,
-            ),
-          ),
         // search — a grey recessed well (rail-toned), borderless. Extra top
         // padding gives a harmonious gap below the selector.
         Padding(
@@ -432,19 +418,39 @@ class _MasterVolume extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final globalVol = ref.watch(globalVolumeProvider);
     final isLoading = ref.watch(presetLoadingProvider);
+    final locked = ref.watch(masterVolumeLockProvider);
 
     return Padding(
-      padding: const EdgeInsets.all(14),
-      child: KnobControl(
-        value: globalVol,
-        min: 0,
-        max: 100,
-        step: 1,
-        label: 'Master Vol',
-        size: SonicMetrics.of(context).panelKnobSize,
-        isEnabled: !isLoading,
-        isHoldToTurnOnTouch: isHoldToTurnOnTouch,
-        onChanged: (v) => onMasterVolume(v.round()),
+      padding: const EdgeInsets.all(10),
+      child: Stack(
+        alignment: Alignment.topCenter,
+        children: [
+          KnobControl(
+            value: globalVol,
+            min: 0,
+            max: 100,
+            step: 1,
+            label: 'Master Vol',
+            size: SonicMetrics.of(context).panelKnobSize,
+            isEnabled: !isLoading && locked == null,
+            isHoldToTurnOnTouch: isHoldToTurnOnTouch,
+            onChanged: (v) => onMasterVolume(v.round()),
+          ),
+          Positioned(
+            top: 0,
+            right: 0,
+            child: SonicIconButton(
+              icon: locked == null
+                  ? Icons.lock_open_outlined
+                  : Icons.lock_outline,
+              color: locked == null ? null : Palette.accent,
+              label: locked == null
+                  ? 'Lock Master Volume in the app and restore hardware changes while connected'
+                  : 'Unlock Master Volume · locked at ${locked.volume}',
+              onPressed: isLoading ? null : () => toggleMasterVolumeLock(ref),
+            ),
+          ),
+        ],
       ),
     );
   }

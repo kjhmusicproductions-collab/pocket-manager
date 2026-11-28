@@ -8,6 +8,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../model/preset_archive.dart';
+import '../model/preset_bundle.dart';
 import '../model/preset_ref.dart';
 import '../model/preset_setlist.dart';
 import '../state/device_providers.dart';
@@ -18,19 +19,25 @@ import '../state/preset_providers.dart';
 import '../state/preset_storage.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'preset_backup_dialog.dart';
+import 'preset_export_dialog.dart';
 import 'sonic_controls.dart';
 import 'sonic_field.dart';
 
-Future<void> showPresetManager(BuildContext context) => showSonicDialog<void>(
+Future<void> showPresetManager(
+  BuildContext context, {
+  String initialTab = 'Hardware',
+}) => showSonicDialog<void>(
   context: context,
-  builder: (_) => const PresetManagerDialog(),
+  builder: (_) => PresetManagerDialog(initialTab: initialTab),
 );
 
 class PresetManagerDialog extends HookConsumerWidget {
-  const PresetManagerDialog({super.key});
+  const PresetManagerDialog({super.key, this.initialTab = 'Hardware'});
+  final String initialTab;
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final tab = useState('Hardware');
+    final tab = useState(initialTab);
     final scrollController = useScrollController();
     final busy = useState(false);
     final revision = useState(0);
@@ -39,6 +46,7 @@ class PresetManagerDialog extends HookConsumerWidget {
     final hardwareAction = useState<({int slot, bool clear})?>(null);
     final failed = useState(false);
     final pending = useState<PresetArchive?>(null);
+    final pendingBundle = useState<PresetBundle?>(null);
     final setlistText = useTextEditingController(
       text: ref.read(activeSetlistProvider).join(','),
     );
@@ -127,36 +135,24 @@ class PresetManagerDialog extends HookConsumerWidget {
                 SonicIconButton(
                   icon: Icons.file_download_outlined,
                   caption: 'Export',
-                  label: 'Export current edits as a preset JSON file',
-                  onPressed: !busy.value && connected && current != null
-                      ? () => run(() => exportPreset(ref))
+                  label: 'Export the current preset or the active setlist',
+                  onPressed: !busy.value
+                      ? () => run(() => showPresetExportDialog(context))
                       : null,
                 ),
                 SonicIconButton(
                   icon: Icons.inventory_2_outlined,
                   caption: 'Backup',
-                  label: 'Back up all 50 User slots to a recovery file',
-                  onPressed: !busy.value && connected && !dirty
-                      ? () => run(
-                          () => exportUserSlots(
-                            ref,
-                            List.generate(50, (i) => i + 1),
-                          ),
-                        )
+                  label: 'Backup all User presets and original IR/NAM files',
+                  onPressed: !busy.value
+                      ? () => run(() => showPresetBackupDialog(context))
                       : null,
                 ),
                 SonicIconButton(
-                  icon: Icons.playlist_add_check_outlined,
+                  icon: Icons.repeat_outlined,
                   caption: 'Setlist',
-                  label: 'Export active setlist with its preset data',
-                  onPressed: !busy.value && connected && !dirty
-                      ? () => run(
-                          () => exportUserSlots(
-                            ref,
-                            ref.read(activeSetlistProvider),
-                          ),
-                        )
-                      : null,
+                  label: 'Setlist loop and range settings',
+                  onPressed: busy.value ? null : () => tab.value = 'Setlist',
                 ),
               ],
             ),
@@ -234,7 +230,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         ],
         const SizedBox(height: 14),
         const Text(
-          'User preset backups contain parameters, chain order, names and footswitch assignments. Custom IR/NAM audio binaries and firmware are not embedded. Keep those original files separately.',
+          'Export contains preset settings, names, chain order and footswitch assignments. Backup includes all 50 User slots plus the original IR/NAM files you attach. Hardware audio cannot currently be read back; firmware is not included.',
           style: AppText.uiHint,
         ),
       ]);
@@ -311,7 +307,11 @@ class PresetManagerDialog extends HookConsumerWidget {
         ),
         const SizedBox(height: 8),
         button('Open backup JSON', () async {
-          pending.value = await chooseArchiveFile();
+          final backup = await chooseBackupFile();
+          if (backup != null) {
+            pending.value = backup.presets;
+            pendingBundle.value = backup.bundle;
+          }
         }),
         if (drafts.isNotEmpty) ...[
           const SizedBox(height: 12),
@@ -377,6 +377,28 @@ class PresetManagerDialog extends HookConsumerWidget {
             ],
           ),
           const SizedBox(height: 14),
+        ],
+        if (pendingBundle.value != null) ...[
+          Text(
+            'Original files · ${pendingBundle.value!.assets.length} attached; ${pendingBundle.value!.missingReferencedAssets.length} referenced slots missing originals',
+            style: AppText.uiLabel,
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'Save these originals and load them into their mapped IR/NAM slots before restoring presets. Restoring preset data alone never installs audio files. Device audio was not read by this backup. CLO files can be archived and extracted; direct CLO restoration is not enabled here.',
+            style: AppText.uiHint,
+          ),
+          for (final (index, file) in pendingBundle.value!.assets.indexed) ...[
+            const SizedBox(height: 8),
+            Text(file.name, style: AppText.uiBody),
+            button('Save original ${index + 1}', () async {
+              await saveBytesFile(
+                fileName: file.name,
+                bytes: file.bytes,
+                extensions: [file.name.split('.').last.toLowerCase()],
+              );
+            }),
+          ],
         ],
         if (pending.value != null) ...[
           Text(
@@ -480,6 +502,11 @@ class PresetManagerDialog extends HookConsumerWidget {
           style: AppText.uiBody,
         ),
         const SizedBox(height: 12),
+        const Text(
+          'Barlow and Roboto Mono: SIL Open Font License. Material icons and the folder identity: Apache 2.0. License notices are included with the app assets.',
+          style: AppText.uiHint,
+        ),
+        const SizedBox(height: 12),
         button('Copy SonicMaster source link', () async {
           await Clipboard.setData(
             const ClipboardData(
@@ -504,7 +531,7 @@ class PresetManagerDialog extends HookConsumerWidget {
         }),
         const SizedBox(height: 12),
         const Text(
-          'Added by KJH Productions: guarded hardware slot transactions, recovery journals, separate Software Library, setlists, insertion drag handles and inline rename. Test build: slot moves have user-reported success. Rename and physical setlist looping still require Pocket Master 1.3.3 testing. This is not an official SONICAKE application.',
+          'Added by KJH Productions: guarded hardware slot transactions, recovery journals, separate Software Library, setlists, insertion drag handles and inline rename. Test build: slot moves and app-connected physical setlist looping have user-reported success on a previous preview. Rename, Master lock and this new build still require Pocket Master 1.3.3 testing. This is not an official SONICAKE application.',
           style: AppText.uiHint,
         ),
       ]);

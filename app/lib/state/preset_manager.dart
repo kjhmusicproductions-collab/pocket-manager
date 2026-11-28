@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/preset_session.dart';
 import '../model/preset_archive.dart';
+import '../model/preset_bundle.dart';
 import '../model/preset_json.dart';
 import '../model/preset_ref.dart';
 import 'data_providers.dart';
@@ -271,18 +272,47 @@ Future<void> loadLibraryDocument(
   }
 }
 
-Future<PresetArchive?> chooseArchiveFile() async {
+Future<({PresetArchive presets, PresetBundle? bundle})?>
+chooseBackupFile() async {
   final result = await FilePicker.platform.pickFiles(
     type: FileType.custom,
     allowedExtensions: const ['json'],
     withData: true,
   );
   final bytes = result?.files.single.bytes;
-  return bytes == null
-      ? null
-      : PresetArchive.fromJson(
-          jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>,
-        );
+  if (bytes == null) return null;
+  if (bytes.length > 100 * 1024 * 1024) {
+    throw const FormatException('Backup exceeds 100 MB');
+  }
+  final doc = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+  if (doc['format'] == 'pocket-manager-bundle') {
+    final bundle = PresetBundle.fromJson(doc);
+    return (presets: bundle.presets, bundle: bundle);
+  }
+  return (presets: PresetArchive.fromJson(doc), bundle: null);
+}
+
+Future<PresetArchive?> chooseArchiveFile() async =>
+    (await chooseBackupFile())?.presets;
+
+Future<void> setSetlistEnabled(WidgetRef ref, bool enabled) async {
+  final slots = List<int>.of(ref.read(activeSetlistProvider));
+  try {
+    await (await ref.read(presetStorageProvider.future)).update((s) {
+      s['setlist'] = slots;
+      s['useSetlist'] = enabled;
+    });
+    if (!ref.context.mounted) return;
+    ref.read(useSetlistProvider.notifier).state = enabled;
+    ref.read(presetLoadStatusProvider.notifier).state = enabled
+        ? 'Setlist loop enabled · keep the app connected'
+        : 'Setlist loop disabled';
+  } catch (e) {
+    if (ref.context.mounted) {
+      ref.read(presetLoadStatusProvider.notifier).state =
+          'Could not save setlist: $e';
+    }
+  }
 }
 
 Future<void> importLibraryFiles(WidgetRef ref) async {

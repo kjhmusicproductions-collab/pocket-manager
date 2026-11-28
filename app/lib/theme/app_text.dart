@@ -45,7 +45,7 @@ abstract final class AppText {
     color: Palette.textPrimary,
   );
   static const hoverTip = TextStyle(
-    fontFamily: 'monospace',
+    fontFamily: 'RobotoMono',
     fontSize: 12,
     height: 1.4,
     color: Palette.textPrimary,

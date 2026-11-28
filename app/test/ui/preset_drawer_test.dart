@@ -8,6 +8,7 @@ import 'package:sonicmaster/state/layout_providers.dart';
 import 'package:sonicmaster/state/names_providers.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/theme/app_colors.dart';
+import 'package:sonicmaster/ui/app_footer.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/global_settings_dialog.dart';
 import 'package:sonicmaster/ui/preset_drawer.dart';
@@ -684,7 +685,10 @@ void main() {
         tester.getRect(find.byType(TopBar)),
         const Rect.fromLTWH(0, 0, 1280, 60),
       );
-      expect(tester.getRect(find.byType(PresetRail)).bottom, 800);
+      expect(
+        tester.getRect(find.byType(PresetRail)).bottom,
+        tester.getTopLeft(find.byType(AppFooter)).dy,
+      );
       // The rail's search box shows the filter its list uses.
       expect(
         tester

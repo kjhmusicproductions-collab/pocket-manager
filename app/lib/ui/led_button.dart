@@ -1,120 +1,117 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 
+import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'sonic_controls.dart' show SonicTip;
 
-/// A recessed physical push-button, styled after the pedal's lit buttons: a dark
-/// housing whose perimeter reads as the side walls receding into depth, with an
-/// inset front face that glows amber (an orange source behind it) when [isOn], or
-/// sits dark when off. Carries an optional short [label]; [onTap] toggles (a null
-/// [onTap] disables + dims it).
+/// A metal stomp switch with a real bypass-state LED. No decorative animation.
 class LedButton extends StatelessWidget {
   const LedButton({
     super.key,
     required this.isOn,
     required this.label,
     this.onTap,
-    this.height = 26,
+    this.height = 40,
   });
-
   final bool isOn;
   final String label;
   final VoidCallback? onTap;
   final double height;
-
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(height * 0.3);
-    final faceRadius = BorderRadius.circular(height * 0.22);
-    final wall = height * 0.17; // side-wall thickness (the recess)
-
-    // The housing: dark, with a warm rim when lit (light spilling onto the
-    // near edges of the walls) or a faint grey rim when off (so the button
-    // shape stays visible in the dark).
-    final housing = isOn
-        ? BoxDecoration(
-            borderRadius: radius,
-            color: const Color(0xFFB06E38), // warm, brightly-lit side walls
-            border: Border.all(color: const Color(0xFFD08A4E)),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0x55E0600F),
-                blurRadius: height,
-                spreadRadius: 0.5,
-              ),
-            ],
-          )
-        : BoxDecoration(
-            borderRadius: radius,
-            // A faint top-lit gradient gives the unlit button volume (the raised
-            // rim catches light from above, the bottom sits in shadow) so it
-            // reads as a recessed button rather than empty space.
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF3E362E), Color(0xFF161109)],
+    return SonicTip(
+      message: isOn
+          ? 'Effect enabled · click to bypass'
+          : 'Effect bypassed · click to enable',
+      child: Semantics(
+        button: true,
+        toggled: isOn,
+        enabled: onTap != null,
+        label: label.isEmpty ? 'Effect bypass' : label,
+        child: FocusableActionDetector(
+          enabled: onTap != null,
+          mouseCursor: onTap == null
+              ? SystemMouseCursors.basic
+              : SystemMouseCursors.click,
+          actions: {
+            ActivateIntent: CallbackAction<ActivateIntent>(
+              onInvoke: (_) {
+                onTap?.call();
+                return null;
+              },
             ),
-            border: Border.all(color: const Color(0xFF443A30)),
-          );
-
-    // The front face: the orange source glows through it, hottest at the centre
-    // and deepening toward the walls; dark and slightly graded when off.
-    final face = isOn
-        ? BoxDecoration(
-            borderRadius: faceRadius,
-            // An even amber glow filling the whole face — soft warm centre (not
-            // a white-hot spot) fading gently to a bright orange edge, so the
-            // light spreads uniformly right up to the walls.
-            gradient: const RadialGradient(
-              center: Alignment(0, 0.05),
-              radius: 1.4,
-              colors: [
-                Color(0xFFFFD46E), // soft warm centre
-                Color(0xFFFCA22C),
-                Color(0xFFF5881A), // bright orange edge
-              ],
-              stops: [0.0, 0.6, 1.0],
-            ),
-          )
-        : BoxDecoration(
-            borderRadius: faceRadius,
-            // Recessed face: darkest at the top (in the rim's shadow), a touch
-            // lighter at the bottom where light reaches — reinforces the depth.
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFF0C0906), Color(0xFF1E160D)],
-            ),
-          );
-
-    return MouseRegion(
-      cursor: onTap == null
-          ? SystemMouseCursors.basic
-          : SystemMouseCursors.click,
-      child: Opacity(
-        opacity: onTap == null ? 0.5 : 1,
-        child: GestureDetector(
-          onTap: onTap,
-          child: Container(
-            height: height,
-            constraints: BoxConstraints(minWidth: height * 1.6),
-            padding: EdgeInsets.all(wall),
-            decoration: housing,
-            child: Container(
-              alignment: Alignment.center,
-              padding: label.isEmpty
-                  ? EdgeInsets.zero
-                  : const EdgeInsets.symmetric(horizontal: 8),
-              decoration: face,
-              child: label.isEmpty
-                  ? null
-                  : Text(
-                      label,
-                      style: AppText.ledLabel.copyWith(
-                        color: isOn
-                            ? const Color(0xFF3A1A04)
-                            : Color(0x8AFFFFFF),
+          },
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onTap,
+            child: Opacity(
+              opacity: onTap == null ? 0.5 : 1,
+              child: SizedBox(
+                height: height + (label.isEmpty ? 0 : 20),
+                width: 44,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 5,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: isOn ? Palette.accent : const Color(0xFF5D5B57),
+                        boxShadow: isOn
+                            ? [
+                                BoxShadow(
+                                  color: Palette.accent.withValues(alpha: 0.3),
+                                  blurRadius: 6,
+                                ),
+                              ]
+                            : null,
                       ),
                     ),
+                    const SizedBox(height: 4),
+                    Container(
+                      width: height * 0.56,
+                      height: height * 0.56,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFF777B7C)),
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFFD3D5D2),
+                            Color(0xFF8A9091),
+                            Color(0xFFE0E0D8),
+                          ],
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x77000000),
+                            offset: Offset(0, 2),
+                            blurRadius: 3,
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: Container(
+                          width: height * 0.36,
+                          height: height * 0.36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            border: Border.all(color: const Color(0xFFEBECE8)),
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xFFCFD2CE), Color(0xFF969C9B)],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    if (label.isNotEmpty) Text(label, style: AppText.uiHint),
+                  ],
+                ),
+              ),
             ),
           ),
         ),

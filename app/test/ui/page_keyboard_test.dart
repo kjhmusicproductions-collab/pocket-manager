@@ -2,6 +2,7 @@ import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
+import 'package:sonicmaster/ui/app_footer.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/knob_control.dart';
 import 'package:sonicmaster/ui/preset_drawer.dart';
@@ -215,6 +216,6 @@ void main() {
 
     expect(tester.getRect(find.byType(TopBar)), bar);
     expect(tester.getRect(_workArea), workArea);
-    expect(workArea.bottom, 800);
+    expect(workArea.bottom, tester.getTopLeft(find.byType(AppFooter)).dy);
   });
 }

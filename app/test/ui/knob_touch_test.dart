@@ -269,22 +269,24 @@ void main() {
       expect(changed.length, lessThan(6));
     });
 
-    testWidgets('a wheel tick over a knob nudges it once, the page stays', (
-      tester,
-    ) async {
-      final (changed, controller) = await pumpInScroll(tester);
+    testWidgets(
+      'a wheel tick after clicking a knob nudges it once, the page stays',
+      (tester) async {
+        final (changed, controller) = await pumpInScroll(tester);
+        await tester.tapAt(knobCenter(tester), kind: PointerDeviceKind.mouse);
+        await tester.pump();
+        await tester.sendEventToBinding(
+          PointerScrollEvent(
+            position: knobCenter(tester),
+            scrollDelta: const Offset(0, 20),
+          ),
+        );
+        await tester.pump();
 
-      await tester.sendEventToBinding(
-        PointerScrollEvent(
-          position: knobCenter(tester),
-          scrollDelta: const Offset(0, 20),
-        ),
-      );
-      await tester.pump();
-
-      expect(changed, [49]);
-      expect(controller.offset, 0);
-    });
+        expect(changed, [49]);
+        expect(controller.offset, 0);
+      },
+    );
   });
 
   group('knobs inside scrolling lists hold to turn', () {

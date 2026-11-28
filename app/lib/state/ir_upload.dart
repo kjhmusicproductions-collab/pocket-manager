@@ -4,10 +4,12 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_service.dart';
+import '../model/preset_bundle.dart';
 import '../protocol/ir_upload_frame.dart';
 import '../protocol/wav_ir.dart';
 import 'device_providers.dart';
 import 'import_exception.dart';
+import 'original_assets.dart';
 import 'preset_providers.dart';
 
 /// Picks a WAV to load into User-IR [slot] (0-based, 0..4 = User IR 1..5), reads
@@ -45,6 +47,11 @@ Future<void> uploadIr(
   ref.read(importProgressProvider.notifier).state = null;
 
   final name = _slotName(fileName);
+  final source = ref.read(deviceServiceProvider);
+  final epoch = source.connectionEpoch;
+  ref.read(originalAssetsProvider.notifier).state = Map.of(
+    ref.read(originalAssetsProvider),
+  )..remove(416 + slot);
 
   try {
     final List<String> chunks;
@@ -81,6 +88,25 @@ Future<void> uploadIr(
         'IR sent but not saved — power-cycle the pedal, then retry',
     };
 
+    // Cache failures must never turn a committed hardware upload into failure.
+    if (result == .committed &&
+        ref.context.mounted &&
+        identical(source, ref.read(deviceServiceProvider)) &&
+        source.connectionEpoch == epoch &&
+        ref.read(connectionStateProvider)) {
+      try {
+        ref.read(originalAssetsProvider.notifier).state = {
+          ...ref.read(originalAssetsProvider),
+          416 + slot: BundleAsset(
+            name: fileName,
+            bytes: bytes,
+            effectId: 416 + slot,
+          ),
+        };
+      } catch (_) {
+        /* Optional session cache only. */
+      }
+    }
     if (result != .committed) {
       throw ImportException(status.state ?? 'IR upload failed');
     }
@@ -126,6 +152,8 @@ Future<void> _runIrCommand(
   required String done,
 }) async {
   if (ref.read(presetLoadingProvider)) return;
+
+  ref.invalidate(originalAssetsProvider);
 
   final status = ref.read(presetLoadStatusProvider.notifier);
 

@@ -19,7 +19,6 @@ import '../protocol/parameter_values_decoder.dart';
 import '../protocol/preset_field_frame.dart';
 import '../protocol/preset_name_codec.dart';
 import '../protocol/preset_state_decoder.dart';
-
 import '../protocol/selected_effects_decoder.dart';
 import 'data_providers.dart';
 import 'device_providers.dart';
@@ -701,6 +700,7 @@ Future<void> setModuleFootswitch(
 /// [globalVolumeProvider]. Not a preset edit — does not mark the preset
 /// modified. No-op mid-load.
 Future<void> setGlobalVolume(WidgetRef ref, int value) async {
+  if (ref.read(masterVolumeLockProvider) != null) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   ref.read(_globalEditAtProvider.notifier).state = DateTime.now();
@@ -733,6 +733,108 @@ Future<void> setGlobalVolume(WidgetRef ref, int value) async {
 
 /// The pedal's device-global settings, once read. Null until first fetched.
 final globalSettingsProvider = StateProvider<GlobalSettings?>((ref) => null);
+
+/// Session-only protection. A reconnect or transport change clears it; this
+/// does not claim a firmware lock or survive without the app connection.
+final masterVolumeLockProvider =
+    StateProvider<({int volume, int epoch, Object source})?>((ref) {
+      ref.watch(connectionStateProvider);
+      ref.watch(deviceServiceProvider);
+      return null;
+    });
+
+Future<void> toggleMasterVolumeLock(WidgetRef ref) async {
+  if (ref.read(masterVolumeLockProvider) != null) {
+    ref.read(masterVolumeLockProvider.notifier).state = null;
+    return;
+  }
+  if (!ref.read(connectionStateProvider) || ref.read(presetLoadingProvider)) {
+    return;
+  }
+  final service = ref.read(deviceServiceProvider);
+  final epoch = service.connectionEpoch;
+  ref.read(presetLoadingProvider.notifier).state = true;
+  try {
+    final dump = await service.requestGlobalSettings();
+    final settings = dump == null
+        ? null
+        : const GlobalSettingsDecoder().decode(dump);
+    if (!ref.context.mounted ||
+        service.connectionEpoch != epoch ||
+        !identical(service, ref.read(deviceServiceProvider)) ||
+        !ref.read(connectionStateProvider)) {
+      return;
+    }
+    if (settings == null ||
+        settings.globalVolume < 0 ||
+        settings.globalVolume > 100) {
+      throw StateError('Could not read the real Master Volume');
+    }
+    ref.read(globalVolumeProvider.notifier).state = settings.globalVolume;
+    ref.read(masterVolumeLockProvider.notifier).state = (
+      volume: settings.globalVolume,
+      epoch: epoch,
+      source: service,
+    );
+    ref.read(presetLoadStatusProvider.notifier).state =
+        'Master locked at ${settings.globalVolume}. Hardware changes are restored while this app stays connected.';
+  } catch (e) {
+    if (ref.context.mounted) {
+      ref.read(presetLoadStatusProvider.notifier).state =
+          'Master lock unavailable: $e';
+    }
+  } finally {
+    if (ref.context.mounted) {
+      ref.read(presetLoadingProvider.notifier).state = false;
+    }
+  }
+}
+
+Future<GlobalSettings> _enforceMasterLock(
+  WidgetRef ref,
+  GlobalSettings actual,
+) async {
+  final locked = ref.read(masterVolumeLockProvider);
+  if (locked == null || locked.volume == actual.globalVolume) return actual;
+  final service = ref.read(deviceServiceProvider);
+  if (!ref.read(connectionStateProvider) ||
+      service.connectionEpoch != locked.epoch ||
+      !identical(service, locked.source)) {
+    ref.read(masterVolumeLockProvider.notifier).state = null;
+    return actual;
+  }
+  try {
+    final frame = ref
+        .read(dataAssetsProvider)
+        .valueOrNull
+        ?.commands
+        .globalCommand('globalVolume', locked.volume);
+    if (frame == null) throw StateError('Master Volume command unavailable');
+    await service.sendFrame(frame);
+    final reply = await service.requestGlobalSettings();
+    final verified = reply == null
+        ? null
+        : const GlobalSettingsDecoder().decode(reply);
+    if (!ref.context.mounted) return actual;
+    if (ref.read(masterVolumeLockProvider) != locked) {
+      return ref.read(globalSettingsProvider) ?? actual;
+    }
+    if (service.connectionEpoch != locked.epoch ||
+        verified?.globalVolume != locked.volume) {
+      throw StateError('Restored volume could not be verified');
+    }
+    ref.read(presetLoadStatusProvider.notifier).state =
+        'Master lock restored ${locked.volume} after a hardware change';
+    return verified!;
+  } catch (e) {
+    if (ref.context.mounted && ref.read(masterVolumeLockProvider) == locked) {
+      ref.read(masterVolumeLockProvider.notifier).state = null;
+      ref.read(presetLoadStatusProvider.notifier).state =
+          'Master lock released: $e';
+    }
+    return actual;
+  }
+}
 
 /// When the user last edited a global control (Master / levels). The background
 /// poll skips for a moment after so it can't clobber an in-progress knob drag.
@@ -774,7 +876,8 @@ Future<void> refreshGlobalSettings(WidgetRef ref) async {
 
     if (g == null) return;
 
-    final merged = _withUnreadable(g, ref.read(globalSettingsProvider));
+    final checked = await _enforceMasterLock(ref, g);
+    final merged = _withUnreadable(checked, ref.read(globalSettingsProvider));
 
     ref.read(globalSettingsProvider.notifier).state = merged;
     ref.read(globalVolumeProvider.notifier).state = merged.globalVolume;
@@ -827,7 +930,8 @@ Future<void> pollGlobalSettings(WidgetRef ref) async {
     // Re-check after the async gap — a drag or load may have started meanwhile.
     if (ref.read(presetLoadingProvider) || isEditingRecently()) return;
 
-    final merged = _withUnreadable(g, ref.read(globalSettingsProvider));
+    final checked = await _enforceMasterLock(ref, g);
+    final merged = _withUnreadable(checked, ref.read(globalSettingsProvider));
 
     ref.read(globalSettingsProvider.notifier).state = merged;
     ref.read(globalVolumeProvider.notifier).state = merged.globalVolume;

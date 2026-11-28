@@ -51,7 +51,7 @@ void main() {
     expect(metrics.chainIconGap, 4);
     expect(metrics.chainLedGap, 8);
     // chain_view.dart:146-150
-    expect(metrics.chainLedSize, const Size(48, 16));
+    expect(metrics.chainLedSize, const Size(44, 40));
     // chain_view.dart:169
     expect(metrics.chainBadgeTop, 20);
     // chain_view.dart:209-210
@@ -89,7 +89,7 @@ void main() {
     expect(metrics.chainIconSize, 28);
     expect(metrics.chainIconGap, 2);
     expect(metrics.chainLedGap, 4);
-    expect(metrics.chainLedSize, const Size(36, 12));
+    expect(metrics.chainLedSize, const Size(44, 32));
     expect(metrics.chainBadgeTop, -6);
     expect(metrics.chainConnectorIconSize, 16);
     expect(metrics.chainConnectorPadding, 0);

@@ -3,8 +3,11 @@ import 'package:flutter/material.dart'; // Icons glyph font only
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../model/preset_ref.dart';
+import '../model/preset_setlist.dart';
 import '../state/device_providers.dart';
 import '../state/names_providers.dart';
+import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -106,6 +109,10 @@ class TopBar extends ConsumerWidget {
             name: ref.watch(presetDraftNameProvider) ?? names[current] ?? '',
             isModified: isModified,
             isCompact: isCompact,
+            onPrevious: isLoading
+                ? null
+                : () => _stepPreset(context, ref, previous: true),
+            onNext: isLoading ? null : () => _stepPreset(context, ref),
             onRename: isLoading
                 ? null
                 : () => showPresetRenameDialog(
@@ -279,9 +286,11 @@ class _PresetWell extends StatelessWidget {
     required this.isModified,
     required this.isCompact,
     this.onRename,
+    this.onPrevious,
+    this.onNext,
   });
 
-  final VoidCallback? onRename;
+  final VoidCallback? onRename, onPrevious, onNext;
   final String slot;
   final String name;
   final bool isModified;
@@ -309,6 +318,14 @@ class _PresetWell extends StatelessWidget {
       child: Row(
         mainAxisSize: .min,
         children: [
+          if (!isCompact)
+            SonicIconButton(
+              icon: Icons.chevron_left,
+              size: 18,
+              label: 'Previous preset',
+              padding: const EdgeInsets.all(2),
+              onPressed: onPrevious,
+            ),
           PresetSlotChip(slot),
           if (name.isNotEmpty) ...[
             const SizedBox(width: 8),
@@ -321,6 +338,14 @@ class _PresetWell extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             onPressed: onRename,
           ),
+          if (!isCompact)
+            SonicIconButton(
+              icon: Icons.chevron_right,
+              size: 18,
+              label: 'Next preset',
+              padding: const EdgeInsets.all(2),
+              onPressed: onNext,
+            ),
           // Unsaved-edits marker, kept outside the ellipsizing name box so a
           // long name can't truncate it. "✱" is not in Oswald: the forced
           // Oswald strut keeps its fallback face's taller line from growing
@@ -340,4 +365,28 @@ class _PresetWell extends StatelessWidget {
       ),
     );
   }
+}
+
+Future<void> _stepPreset(
+  BuildContext context,
+  WidgetRef ref, {
+  bool previous = false,
+}) async {
+  final current = ref.read(currentPresetProvider);
+  if (current == null || !ref.read(connectionStateProvider)) return;
+  final PresetRef next;
+  if (ref.read(useSetlistProvider)) {
+    next = PresetRef(
+      .user,
+      nextSetlistSlot(
+        ref.read(activeSetlistProvider),
+        current.bank == .user ? current.number : null,
+        previous: previous,
+      ),
+    );
+  } else {
+    final all = PresetRef.all();
+    next = all[(all.indexOf(current) + (previous ? -1 : 1)) % all.length];
+  }
+  await pickPreset(context, ref, next);
 }

@@ -1,0 +1,132 @@
+{
+  "format": "pocket-manager-bundle",
+  "version": 1,
+  "presets": {
+    "format": "tonedock-slot-backup",
+    "version": 1,
+    "sourceDevice": "pocketMaster",
+    "scope": "user-presets-only",
+    "customAssetAudioIncluded": false,
+    "slots": {
+      "1": {
+        "version": "1.0",
+        "presetName": "QA Clean",
+        "ampMode": "Normal",
+        "presetVolume": 60,
+        "presetBpm": 120,
+        "modules": {
+          "NR": {
+            "enabled": true,
+            "effect": "Gate",
+            "parameters": {
+              "THRE": 20
+            }
+          },
+          "FX1": {
+            "enabled": false,
+            "effect": "COMP 1",
+            "parameters": {
+              "Sustain": 20,
+              "Vol": 50
+            }
+          },
+          "DRV": {
+            "enabled": true,
+            "effect": "Scream",
+            "parameters": {
+              "Gain": 0,
+              "Tone": 75,
+              "Vol": 50
+            }
+          },
+          "AMP": {
+            "enabled": true,
+            "effect": "Calif IIC+",
+            "parameters": {
+              "Gain": 33,
+              "Pres": 70,
+              "Vol": 50,
+              "Bass": 50,
+              "Middle": 40,
+              "Treble": 66
+            }
+          },
+          "IR": {
+            "enabled": true,
+            "effect": "BritGN 4x12",
+            "parameters": {
+              "Vol": 60
+            }
+          },
+          "EQ": {
+            "enabled": true,
+            "effect": "GT EQ 1",
+            "parameters": {
+              "125Hz": -3,
+              "400Hz": -12,
+              "800Hz": -8,
+              "1.6kHz": 0,
+              "4kHz": 8,
+              "Vol": 50
+            }
+          },
+          "FX2": {
+            "enabled": false,
+            "effect": "COMP 1",
+            "parameters": {
+              "Sustain": 20,
+              "Vol": 50
+            }
+          },
+          "DLY": {
+            "enabled": true,
+            "effect": "Tube",
+            "parameters": {
+              "Mix": 12,
+              "Time": 400,
+              "F.Back": 30,
+              "Sync": 0,
+              "Trail": 0
+            }
+          },
+          "RVB": {
+            "enabled": true,
+            "effect": "Plate 2",
+            "parameters": {
+              "Mix": 25,
+              "Decay": 50,
+              "Damp": 50
+            }
+          }
+        },
+        "signalChain": [
+          "NR",
+          "FX1",
+          "DRV",
+          "AMP",
+          "IR",
+          "EQ",
+          "FX2",
+          "DLY",
+          "RVB"
+        ],
+        "footswitches": {
+          "fs1Mask": 4,
+          "fs2Mask": 384
+        }
+      }
+    },
+    "checksum": "856c91851578f4511038a4672262026663d69269941f164f0740f49f48ef3c03"
+  },
+  "originalFiles": [
+    {
+      "name": "QA_Silence.wav",
+      "effectId": 416,
+      "data": "UklGRiYAAABXQVZFZm10IBAAAAABAAEAgLsAAAB3AQACABAAZGF0YQIAAAAAAA==",
+      "sha256": "c00744703f8b1cc40f0178e56ba45d9f6e6f64d5491303b7a2ffd8e58c346401"
+    }
+  ],
+  "hardwareAssetAudioRead": false,
+  "missingOriginalSlots": [],
+  "checksum": "8e0bbb95a46bb3a7b2d17610a73a52e633e4dd46bf7bd42b01168bc22f555d2d"
+}

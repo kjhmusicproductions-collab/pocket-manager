@@ -23,3 +23,9 @@
 - The Hardware tab has four icon actions: Import, Export, Backup and Setlist export. Local-only sound saving is in Library. Settings stays at the far right of the toolbar.
 - Visual/input checks: new file-concept logo, Barlow, blue connected status, hover tips, pencil Rename, click caret placement, mouse range selection, numeric editing, hover Space bypass, and Option-click restore to the loaded preset value.
 - Local verification: 921 tests passed, 2 local-only NAM fixtures skipped; analyze and production JS/DSP-worker build passed. Synthetic Library import → actual browser download → exact field comparison → reimport and reload persistence passed in the local IAB. Hardware and real Chrome/PWA acceptance remain open.
+
+### Glass/footer and workflow test preview
+
+See [UI/workflow evidence](UI_WORKFLOW_TEST_PREVIEW.md#latest-refinement--glass-panels-footer-and-workflow). The final software gate is 933 passing tests / 2 existing fixture skips, clean analysis and JS/DSP-worker production build. This remains TEST 1.0.0.
+
+For the next user device test: verify name-only Rename and reconnect persistence; enable left-side Loop and use the name arrows; lock **Master Volume only**, try App/physical changes, unlock, and reconnect (lock should clear). Physical restoration requires the app connection and may lag. Export now asks Current preset vs Active setlist. Backup gathers all 50 User presets plus the originals you attach into one bundle; it cannot read hardware audio. Inspect missing-original slots and retain the source WAV/NAM/CLO files. No automatic hardware audio restore is claimed. P01–P10 should remain reference tones until the user chooses a backed-up test destination.

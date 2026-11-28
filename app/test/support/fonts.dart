@@ -7,6 +7,9 @@ Future<void> loadOswald() async {
   await (FontLoader(
     'MaterialIcons',
   )..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'))).load();
+  await (FontLoader(
+    'RobotoMono',
+  )..addFont(rootBundle.load('assets/fonts/RobotoMono.ttf'))).load();
   final ui = FontLoader('Barlow')
     ..addFont(rootBundle.load('assets/fonts/Barlow-Regular.ttf'))
     ..addFont(rootBundle.load('assets/fonts/Barlow-Medium.ttf'))

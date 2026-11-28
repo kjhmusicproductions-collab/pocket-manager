@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,9 +51,22 @@ void main() {
     await tester.pump();
   }
 
-  testWidgets('scroll up nudges by step', (tester) async {
+  testWidgets('hover scrolling cannot accidentally change a knob', (
+    tester,
+  ) async {
+    final changed = await pump(tester);
+    await scroll(tester, -100);
+    expect(changed, isEmpty);
+  });
+
+  testWidgets('scroll up after clicking nudges by step', (tester) async {
     final changed = await pump(tester, value: 50);
 
+    await tester.tap(
+      find.byKey(const Key('knob')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
     await scroll(tester, -100);
     expect(changed.last, 51);
   });
@@ -60,6 +74,11 @@ void main() {
   testWidgets('scroll down at min clamps', (tester) async {
     final changed = await pump(tester, value: 0);
 
+    await tester.tap(
+      find.byKey(const Key('knob')),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
     await scroll(tester, 100);
     expect(changed.last, 0);
   });

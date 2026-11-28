@@ -126,13 +126,20 @@ class ModuleCard extends StatelessWidget {
         children: [
           SizedBox(
             height: metrics.chainIconSize,
-            child: SvgPicture.asset(
-              moduleIconAsset[iconId] ?? moduleIconAsset[0]!,
-              theme: SvgTheme(
-                currentColor: moduleIconColor[iconId] ?? Palette.chainIcon,
-              ),
-              fit: .contain,
-            ),
+            child: iconId == 8
+                ? Icon(
+                    Icons.waves_outlined,
+                    size: metrics.chainIconSize,
+                    color: moduleIconColor[8],
+                  )
+                : SvgPicture.asset(
+                    moduleIconAsset[iconId] ?? moduleIconAsset[0]!,
+                    theme: SvgTheme(
+                      currentColor:
+                          moduleIconColor[iconId] ?? Palette.chainIcon,
+                    ),
+                    fit: .contain,
+                  ),
           ),
           SizedBox(height: metrics.chainIconGap),
           Text(
@@ -165,20 +172,20 @@ class ModuleCard extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF221D19), Color(0xFF14100D)],
+              colors: [Palette.surfaceMuted, Palette.surface],
             ),
             border: Border.all(
               width: isSelected ? 2 : 1,
-              color: isSelected ? Palette.accent : const Color(0x99000000),
+              color: isSelected ? Palette.accent : Palette.border,
             ),
             boxShadow: [
               const BoxShadow(
-                color: Color(0x8C000000),
+                color: Color(0x44000000),
                 offset: Offset(0, 4),
                 blurRadius: 12,
               ),
               if (isSelected)
-                const BoxShadow(color: Color(0x4DFF6B35), blurRadius: 10),
+                const BoxShadow(color: Color(0x22E7AF63), blurRadius: 10),
             ],
           ),
           child: Column(

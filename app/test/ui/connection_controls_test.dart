@@ -87,7 +87,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Connected'), findsOneWidget);
+    expect(find.text('USB connected'), findsOneWidget);
     expect(find.text('Disconnect'), findsOneWidget);
     expect(find.text('Connect'), findsNothing);
   });
@@ -117,7 +117,7 @@ void main() {
     await tester.pump();
 
     expect(find.text('My Pedal BLE'), findsOneWidget);
-    expect(find.text('Connected'), findsNothing);
+    expect(find.text('Bluetooth connected'), findsNothing);
   });
 
   // The compact title bar drops the label: the glyph or dot already says

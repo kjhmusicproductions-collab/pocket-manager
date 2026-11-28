@@ -21,6 +21,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
   pages: write
   id-token: write
 
@@ -44,12 +45,12 @@ jobs:
         with:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           channel: stable
-      - name: P0 static and regression checks
+      - name: Static and full regression checks
         working-directory: app
         run: |
           flutter pub get
           flutter analyze lib test web
-          flutter test test/device/read_response_filter_test.dart test/ui/sonic_field_test.dart test/device/preset_session_test.dart test/device/preset_transaction_test.dart test/model/preset_archive_test.dart test/state/preset_storage_test.dart test/ui_p0_test.dart test/ui/manager_interactions_test.dart test/model/device_capabilities_test.dart
+          flutter test
           git diff --check
       - name: Build web + DSP worker
         working-directory: app
@@ -80,6 +81,21 @@ jobs:
         with:
           name: github-pages-${{ github.run_attempt }}
           path: app/build/web
+      - name: Wait for artifact indexing
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          ARTIFACT_NAME: github-pages-${{ github.run_attempt }}
+        run: |
+          for attempt in 1 2 3 4 5 6; do
+            artifact_id=$(gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts" --jq ".artifacts[] | select(.name == \"$ARTIFACT_NAME\") | .id")
+            if [ -n "$artifact_id" ]; then exit 0; fi
+            echo "Waiting for Pages artifact index ($attempt/6)"
+            sleep 5
+          done
+          echo "Pages artifact was not indexed; no deployment was attempted."
+          exit 1
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@v4

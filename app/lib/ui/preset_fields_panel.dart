@@ -76,6 +76,8 @@ class PresetFieldsPanel extends StatelessWidget {
     return SizedBox(
       width: metrics.presetPanelWidth,
       child: SonicSurface(
+        frosted: true,
+        radius: 16,
         padding: const EdgeInsets.symmetric(horizontal: 12),
         child: Column(
           mainAxisSize: .min,

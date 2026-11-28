@@ -78,6 +78,8 @@ class KnobControl extends HookWidget {
     final holdDy = useRef<double?>(null);
     final controller = useTextEditingController();
     final editorFocus = useFocusNode();
+    final dialFocus = useFocusNode();
+    final wheelArmed = useState(false);
     final metrics = SonicMetrics.of(context);
 
     // One step of vertical travel, shared by every pointer kind: up increases
@@ -120,7 +122,11 @@ class KnobControl extends HookWidget {
     }
 
     void onSignal(PointerSignalEvent e) {
-      if (!isEnabled || e is! PointerScrollEvent || e.scrollDelta.dy == 0) {
+      if (!isEnabled ||
+          !wheelArmed.value ||
+          !dialFocus.hasFocus ||
+          e is! PointerScrollEvent ||
+          e.scrollDelta.dy == 0) {
         return;
       }
 
@@ -256,28 +262,43 @@ class KnobControl extends HookWidget {
       }
     }
 
-    final knob = MouseRegion(
-      cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: SizedBox(
-        key: const Key('knob'),
-        width: size,
-        height: size,
-        child: Listener(
-          onPointerSignal: onSignal,
-          // Mouse and trackpad keep today's pan: a precise pointer turns the
-          // knob after 2 px, and a native trackpad two-finger swipe (pan-zoom,
-          // 36-px pan slop) still loses to the scroll view's 18 px, so it
-          // scrolls the page. The web sends that swipe as scroll signals,
-          // which onSignal handles.
-          child: GestureDetector(
-            supportedDevices: const {.mouse, .trackpad},
-            onTapUp: isEnabled ? dialTap : null,
-            onPanStart: isEnabled ? dragStart : null,
-            onPanUpdate: isEnabled ? dragUpdate : null,
-            child: RawGestureDetector(
-              gestures: touchGestures,
-              child: CustomPaint(
-                painter: _KnobPainter(valueToRot(value, min, max)),
+    final knob = Focus(
+      focusNode: dialFocus,
+      onFocusChange: (focused) {
+        if (!focused) wheelArmed.value = false;
+      },
+      child: MouseRegion(
+        onExit: (_) => wheelArmed.value = false,
+        cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: SizedBox(
+          key: const Key('knob'),
+          width: size,
+          height: size,
+          child: Listener(
+            onPointerDown: (event) {
+              if (isEnabled &&
+                  (event.kind == PointerDeviceKind.mouse ||
+                      event.kind == PointerDeviceKind.trackpad)) {
+                wheelArmed.value = true;
+                dialFocus.requestFocus();
+              }
+            },
+            onPointerSignal: onSignal,
+            // Mouse and trackpad keep today's pan: a precise pointer turns the
+            // knob after 2 px, and a native trackpad two-finger swipe (pan-zoom,
+            // 36-px pan slop) still loses to the scroll view's 18 px, so it
+            // scrolls the page. The web sends that swipe as scroll signals,
+            // which onSignal handles.
+            child: GestureDetector(
+              supportedDevices: {.mouse, if (wheelArmed.value) .trackpad},
+              onTapUp: isEnabled ? dialTap : null,
+              onPanStart: isEnabled ? dragStart : null,
+              onPanUpdate: isEnabled ? dragUpdate : null,
+              child: RawGestureDetector(
+                gestures: touchGestures,
+                child: CustomPaint(
+                  painter: _KnobPainter(valueToRot(value, min, max)),
+                ),
               ),
             ),
           ),
@@ -342,7 +363,7 @@ class KnobControl extends HookWidget {
     // side in a Wrap like the knobs on a hardware unit.
     return SonicTip(
       message:
-          'Click the number or double-click the dial to type. Shift-drag for fine adjustment.${resetValue == null ? '' : ' Option-click restores the loaded preset value.'}',
+          'Click the number or double-click the dial to type. Click the dial before scrolling; leaving it disarms scrolling. Shift-drag for fine adjustment.${resetValue == null ? '' : ' Option-click restores the loaded preset value.'}',
       child: Listener(
         onPointerDown: (_) =>
             optionAtPointerDown.value = HardwareKeyboard.instance.isAltPressed,

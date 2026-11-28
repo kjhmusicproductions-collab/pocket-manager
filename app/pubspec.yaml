@@ -81,10 +81,14 @@ flutter:
   assets:
     - assets/data/
     - assets/images/
+    - assets/fonts/ROBOTO_MONO_OFL.txt
     - assets/fonts/BARLOW_OFL.txt
     - assets/fonts/INTER_OFL.txt
     - assets/fonts/OFL.txt # Oswald SIL OFL-1.1 — ships with the embedded font
   fonts:
+    - family: RobotoMono
+      fonts:
+        - asset: assets/fonts/RobotoMono.ttf
     - family: Barlow
       fonts:
         - asset: assets/fonts/Barlow-Regular.ttf

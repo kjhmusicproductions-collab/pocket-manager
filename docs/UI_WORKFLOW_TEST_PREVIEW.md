@@ -39,3 +39,40 @@ Recoverable test candidates: `258c5b79b5eef73a30d5c2857e12ec21da914eae`, `a55963
 ## Final software checks
 
 PASS: full Flutter suite 921 passed / 2 skipped (missing upstream local-only NAM audio fixture); includes the Hide/Enable Loop state-and-fit regression. PASS: static analysis of lib/test/tool/web, production JavaScript plus DSP worker, and diff whitespace check. Existing per-platform pixel assumptions were reviewed for Barlow; general layout/caret/parameter/keyboard assertions remain. Goldens now load the actual Material icon font instead of square placeholders. The compiled distribution includes the original MIT license copied from the repository's canonical LICENSE.
+
+## Latest refinement · glass panels, footer and workflow
+
+This section supersedes the earlier preview's interaction and validation status above. It remains TEST 1.0.0; the user has not approved stable V1.0.0.
+
+### Requested outcome and protected behavior
+
+- Preset Volume and module parameter panels have translucent, softly graded glass surfaces and a 16 px backdrop blur. High-contrast mode uses an opaque surface. Theme rendering does not write parameter or MIDI data.
+- Desktop has two fixed footer rows: operation result on the left and delayed monospace help on the right; version, Feedback and copyright below. Help clears on pointer exit and after 12 seconds. A full-operation-details sheet exposes long errors without covering knobs. Dialog help retains a bounded floating fallback. Compact phone layouts preserve their drawer footer and editing space.
+- The left rail exposes Loop on/off and a direct range-settings shortcut under Smart Gain. Previous/Next sit beside the current preset name on desktop and honor setlist order and unsaved-edit cancellation. Hide remains a browser filter. User-reported app-connected physical looping works on an earlier preview; brief P11 sound/display on the pedal can still precede redirection. No standalone firmware loop is claimed.
+- Hardware actions are Import, Export, Backup and Setlist settings. Export opens Current preset / Active setlist choices. Backup is for all 50 User slots plus attached originals. Library remains local computer/browser copies, separate from physical hardware slots.
+- Master Volume alone can be locked. Locking reads the real value without a write; App controls then stop changing it. During an active app connection, a detected physical knob change sends the captured Master Volume command and verifies readback. Failed verification releases the lock with an error; reconnect/transport changes clear it. Restoration is polling-based and can be delayed while busy. This is not a firmware or standalone lock, and physical Pocket Master 1.3.3 testing is required.
+- Unarmed hover/wheel/trackpad movement no longer edits a knob. Click the dial first to arm wheel adjustment; leaving the dial or losing focus disarms it. Mouse drag, numeric input, loaded-value Option restore and touch scrolling remain covered.
+- Reverb uses a wave icon; stomp switches use a metal cap and the actual module bypass-state LED. BLE header says Bluetooth connected instead of asserting an unverified product identity; the advertised name is available in help. Actual model detection is still name based and must be checked in Settings. Pocket Control configuration remains unsupported until verified.
+
+### Combined backup boundaries
+
+`pocket-manager-bundle` stores a checksummed legacy preset archive, supplied original WAV/NAM/CLO files, their slot associations, per-file SHA-256 values and missing-original slot IDs in one JSON file. Recovery accepts both this bundle and legacy preset-only archives. A corrupt payload, unsafe filename, mismatched file type/slot, duplicate mapping or excessive size is rejected. Limits: 32 files, 16 MB each, 64 MB originals and 100 MB imported bundle.
+
+The verified protocol does not read original hardware IR/NAM audio. Originals come from user attachment or a successful upload retained only in the current device connection. Replacing, clearing or renaming an asset invalidates the relevant optional cache; caches never persist large audio in localStorage or cross devices. Recovery extracts originals, then uses existing guarded preset restoration. It never silently overwrites hardware audio; direct CLO restoration is not enabled. Missing source files prevent a claim of a complete audio-inclusive backup. Firmware is excluded.
+
+### Verification evidence
+
+- PASS — full Flutter suite: **933 passed, 2 skipped**. The skips are the existing absent local-only NAM fixture. Tests include Master-lock positive/negative readback and disconnect, archive/audio corruption, real QA bundle parsing, hover expiry, click-before-wheel, header setlist wrap and unsaved cancellation, long filenames/errors, fixed dialog actions, resize identity, numeric caret/selection, recovery/transactions and all existing applicable regressions.
+- PASS — `flutter analyze --no-pub lib test tool web`, production JavaScript plus the separately compiled DSP worker, and `git diff --check`. Wasm remains unsupported by the pre-existing bridge; the published renderer is JavaScript/CanvasKit.
+- PASS — local production-build IAB first launch and first opening of Hardware/Library/Recovery/Setlist/Credits, Export scope and Backup sheets, smaller/restored viewports, scrolling to the end, fixed Close controls and actual attachment add/map/remove. The earlier first tranche also proved synthetic Library export/reimport and reload persistence. Logical 960×640 and 1280×720/800 layouts, compact keyboard and live resize are covered by widget checks; IAB browser scaling is not evidence of real Windows/macOS Chrome/PWA installation.
+- PASS — actual IAB import of `docs/qa/QA_Bundle.synthetic.json`, download of its original `QA_Silence.wav`, and byte-for-byte / SHA-256 equality against the source bundle. No device was connected or written. The fixture is synthetic and contains no user data.
+- NOT RUN / Requires Physical Device Testing — new rename persistence, Master lock with the actual physical knob, power-cycle/reconnect retention, complete 50-slot backup against a pedal, new-build physical loop latency, actual Bluetooth identity, USB audio, macOS/Windows Chrome and PWA installation. These do not become Hardware Verified from mocks or browser screenshots.
+- NOT APPLICABLE — authentication, cloud isolation, Light mode and extra languages; these are not product capabilities.
+
+New/changed implementation areas: `lib/model/preset_bundle.dart`; `lib/state/{preset_providers,preset_manager,original_assets,ir_upload,clone_upload}.dart`; `lib/ui/{app_footer,hover_tips,preset_backup_dialog,preset_export_dialog,preset_manager_dialog,preset_browser_page,preset_rail,top_bar,sonic_controls,knob_control,led_button,chain_view,connection_controls,preset_fields_panel,sonic_metrics}.dart`; typography/font assets and pubspec; focused tests and reviewed desktop goldens. The authoritative full file list is the Git commit. No public presets, private device captures or user feedback content is committed.
+
+Roboto Mono comes from Google's official `google/fonts/ofl/robotomono`, SIL OFL. Font and license ship locally (`assets/fonts/RobotoMono.ttf`, `ROBOTO_MONO_OFL.txt`); no remote runtime font fetch is introduced. Existing source and asset notices remain intact.
+
+Deployment gate: host remains GitHub Pages, source branch main. CI now runs the full suite and waits a bounded period for the uploaded artifact to be indexed before calling deploy-pages. This adds only read access to the current repository's Actions metadata, no secret, external service or permission-bypass hook. Reverting the workflow change restores the previous deployment path. The failed 305bbee attempt is historical, not a successful release; the next deployed SHA must be checked against GitHub and public build-info.json before claiming it is live.
+
+Next validation: the user tests the new TEST build with Pocket Master 1.3.3, prioritizing Rename, Master lock/unlock and loop behavior. Smart Gain and further amp-specific visuals remain coming soon; no meter or hardware compatibility claim is fabricated.

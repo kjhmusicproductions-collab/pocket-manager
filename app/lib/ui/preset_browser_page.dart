@@ -17,8 +17,10 @@ import '../state/preset_providers.dart';
 import '../state/reconnect.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'app_footer.dart';
 import 'chain_view.dart';
 import 'dev_console_page.dart';
+import 'hover_tips.dart';
 import 'module_editor.dart';
 import 'preset_drawer.dart';
 import 'preset_fields_panel.dart';
@@ -177,6 +179,8 @@ class PresetBrowserPage extends HookConsumerWidget {
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
     final operationStatus = ref.watch(presetLoadStatusProvider);
+    final tips = useMemoized(HoverTipController.new);
+    useEffect(() => tips.dispose, [tips]);
     final state = ref.watch(currentPresetStateProvider);
     final selectedModule = ref.watch(selectedModuleProvider);
 
@@ -259,251 +263,256 @@ class PresetBrowserPage extends HookConsumerWidget {
             // phone); a narrower viewport scrolls it sideways instead.
             final width = math.max(constraints.maxWidth, metrics.minAppWidth);
 
-            final app = SizedBox(
-              width: width,
-              child: Column(
-                children: [
-                  TopBar(
-                    isConsoleOpen: isConsoleOpen.value,
-                    onConsoleToggle: () =>
-                        isConsoleOpen.value = !isConsoleOpen.value,
-                  ),
-                  Expanded(
-                    child: Row(
-                      // Stretch so the work area fills its full height (its grey plate
-                      // covers everything and the content top-aligns).
-                      crossAxisAlignment: .stretch,
-                      children: [
-                        if (!metrics.isCompact) rail,
-                        Expanded(
-                          // Recessed work area: a grey plate, darker than the rail but
-                          // filling the whole panel, with the top bar's shadow cast along
-                          // its top edge only (the rail, on the bar's own plane, gets none).
-                          child: DecoratedBox(
-                            // TEMP swap: work area uses the rail's grey gradient.
-                            decoration: const BoxDecoration(
-                              color: Palette.background,
-                            ),
-                            child: LayoutBuilder(
-                              builder: (context, constraints) {
-                                const dividerHeight = 16.0;
-                                const minConsoleHeight = 220.0;
-                                const minEditorHeight = 180.0;
+            final app = HoverTipHost(
+              controller: tips,
+              enabled: !metrics.isCompact,
+              child: SizedBox(
+                width: width,
+                child: Column(
+                  children: [
+                    TopBar(
+                      isConsoleOpen: isConsoleOpen.value,
+                      onConsoleToggle: () =>
+                          isConsoleOpen.value = !isConsoleOpen.value,
+                    ),
+                    Expanded(
+                      child: Row(
+                        // Stretch so the work area fills its full height (its grey plate
+                        // covers everything and the content top-aligns).
+                        crossAxisAlignment: .stretch,
+                        children: [
+                          if (!metrics.isCompact) rail,
+                          Expanded(
+                            // Recessed work area: a grey plate, darker than the rail but
+                            // filling the whole panel, with the top bar's shadow cast along
+                            // its top edge only (the rail, on the bar's own plane, gets none).
+                            child: DecoratedBox(
+                              // TEMP swap: work area uses the rail's grey gradient.
+                              decoration: const BoxDecoration(
+                                color: Palette.background,
+                              ),
+                              child: LayoutBuilder(
+                                builder: (context, constraints) {
+                                  const dividerHeight = 16.0;
+                                  const minConsoleHeight = 220.0;
+                                  const minEditorHeight = 180.0;
 
-                                final rawMax =
-                                    constraints.maxHeight -
-                                    dividerHeight -
-                                    minEditorHeight;
-                                final maxHeight = rawMax < minConsoleHeight
-                                    ? minConsoleHeight
-                                    : rawMax;
-                                final effectiveHeight = consoleHeight.value
-                                    .clamp(minConsoleHeight, maxHeight);
+                                  final rawMax =
+                                      constraints.maxHeight -
+                                      dividerHeight -
+                                      minEditorHeight;
+                                  final maxHeight = rawMax < minConsoleHeight
+                                      ? minConsoleHeight
+                                      : rawMax;
+                                  final effectiveHeight = consoleHeight.value
+                                      .clamp(minConsoleHeight, maxHeight);
 
-                                return Column(
-                                  crossAxisAlignment: .stretch,
-                                  children: [
-                                    Expanded(
-                                      child: Stack(
-                                        children: [
-                                          LayoutBuilder(
-                                            builder: (context, constraints) => SingleChildScrollView(
-                                              padding: EdgeInsets.all(
-                                                metrics.workPadding,
-                                              ),
-                                              // Center the work-area content vertically (grows past
-                                              // the viewport → scrolls). Clone Mode moved into the
-                                              // AMP editor, matching the web app.
-                                              child: ConstrainedBox(
-                                                constraints: BoxConstraints(
-                                                  // Never negative: the soft
-                                                  // keyboard can leave the work
-                                                  // area shorter than its
-                                                  // padding.
-                                                  minHeight: math.max(
-                                                    0,
-                                                    constraints.maxHeight -
-                                                        2 * metrics.workPadding,
-                                                  ),
+                                  return Column(
+                                    crossAxisAlignment: .stretch,
+                                    children: [
+                                      Expanded(
+                                        child: Stack(
+                                          children: [
+                                            LayoutBuilder(
+                                              builder: (context, constraints) => SingleChildScrollView(
+                                                padding: EdgeInsets.all(
+                                                  metrics.workPadding,
                                                 ),
-                                                child: Column(
-                                                  mainAxisAlignment: .center,
-                                                  crossAxisAlignment: .stretch,
-                                                  children: [
-                                                    if (emptyMessage != null)
-                                                      Text(
-                                                        emptyMessage,
-                                                        textAlign: .center,
-                                                        style: AppText
-                                                            .dialogTitle
-                                                            .copyWith(
-                                                              color: Palette
-                                                                  .textDim,
-                                                            ),
-                                                      )
-                                                    else if (state != null) ...[
-                                                      const ChainView(),
-                                                      SizedBox(
-                                                        height: metrics
-                                                            .chainPanelsGap,
-                                                      ),
-                                                      // Compact Patch Vol knob (left, top-aligned) + effect
-                                                      // editor (fills the rest; placeholder when nothing is
-                                                      // selected). Both always shown once a preset is loaded,
-                                                      // at a fixed equal height (the editor scrolls if a
-                                                      // param-heavy effect is taller).
-                                                      // Patch Vol knob vertically aligned with the
-                                                      // effect's knob row; both panels the same height
-                                                      // (measured from the editor — see the post-frame
-                                                      // alignment above).
-                                                      // Both panels the SAME height via IntrinsicHeight
-                                                      // + stretch (synchronous — no post-frame height
-                                                      // measurement to lag behind content changes).
-                                                      IntrinsicHeight(
-                                                        child: Row(
-                                                          crossAxisAlignment:
-                                                              .stretch,
-                                                          children: [
-                                                            PresetFieldsPanel(
-                                                              originalVolume: ref
-                                                                  .watch(
-                                                                    presetOriginalValuesProvider,
-                                                                  )
-                                                                  ?.volume,
-                                                              originalBpm: ref
-                                                                  .watch(
-                                                                    presetOriginalValuesProvider,
-                                                                  )
-                                                                  ?.bpm,
-                                                              presetVolume: state
-                                                                  .presetVolume,
-                                                              presetBpm: state
-                                                                  .presetBpm,
-                                                              isLoading:
-                                                                  isLoading,
-                                                              topSpacer:
-                                                                  knobRowTop
-                                                                      .value ??
-                                                                  12,
-                                                              stacked:
-                                                                  moduleKnobsWrapped
-                                                                      .value,
-                                                              patchKnobKey:
-                                                                  patchKnobKey,
-                                                              onVolume: (v) =>
-                                                                  setPresetVolume(
-                                                                    ref,
-                                                                    v,
-                                                                  ),
-                                                              onBpm: (v) =>
-                                                                  setPresetBpm(
-                                                                    ref,
-                                                                    v,
-                                                                  ),
-                                                            ),
-                                                            const SizedBox(
-                                                              width: 8,
-                                                            ),
-                                                            Expanded(
-                                                              child: ConstrainedBox(
-                                                                constraints:
-                                                                    BoxConstraints(
-                                                                      minHeight:
-                                                                          metrics
-                                                                              .minPanelHeight,
+                                                // Center the work-area content vertically (grows past
+                                                // the viewport → scrolls). Clone Mode moved into the
+                                                // AMP editor, matching the web app.
+                                                child: ConstrainedBox(
+                                                  constraints: BoxConstraints(
+                                                    // Never negative: the soft
+                                                    // keyboard can leave the work
+                                                    // area shorter than its
+                                                    // padding.
+                                                    minHeight: math.max(
+                                                      0,
+                                                      constraints.maxHeight -
+                                                          2 *
+                                                              metrics
+                                                                  .workPadding,
+                                                    ),
+                                                  ),
+                                                  child: Column(
+                                                    mainAxisAlignment: .center,
+                                                    crossAxisAlignment:
+                                                        .stretch,
+                                                    children: [
+                                                      if (emptyMessage != null)
+                                                        Text(
+                                                          emptyMessage,
+                                                          textAlign: .center,
+                                                          style: AppText
+                                                              .dialogTitle
+                                                              .copyWith(
+                                                                color: Palette
+                                                                    .textDim,
+                                                              ),
+                                                        )
+                                                      else if (state !=
+                                                          null) ...[
+                                                        const ChainView(),
+                                                        SizedBox(
+                                                          height: metrics
+                                                              .chainPanelsGap,
+                                                        ),
+                                                        // Compact Patch Vol knob (left, top-aligned) + effect
+                                                        // editor (fills the rest; placeholder when nothing is
+                                                        // selected). Both always shown once a preset is loaded,
+                                                        // at a fixed equal height (the editor scrolls if a
+                                                        // param-heavy effect is taller).
+                                                        // Patch Vol knob vertically aligned with the
+                                                        // effect's knob row; both panels the same height
+                                                        // (measured from the editor — see the post-frame
+                                                        // alignment above).
+                                                        // Both panels the SAME height via IntrinsicHeight
+                                                        // + stretch (synchronous — no post-frame height
+                                                        // measurement to lag behind content changes).
+                                                        IntrinsicHeight(
+                                                          child: Row(
+                                                            crossAxisAlignment:
+                                                                .stretch,
+                                                            children: [
+                                                              PresetFieldsPanel(
+                                                                originalVolume: ref
+                                                                    .watch(
+                                                                      presetOriginalValuesProvider,
+                                                                    )
+                                                                    ?.volume,
+                                                                originalBpm: ref
+                                                                    .watch(
+                                                                      presetOriginalValuesProvider,
+                                                                    )
+                                                                    ?.bpm,
+                                                                presetVolume: state
+                                                                    .presetVolume,
+                                                                presetBpm: state
+                                                                    .presetBpm,
+                                                                isLoading:
+                                                                    isLoading,
+                                                                topSpacer:
+                                                                    knobRowTop
+                                                                        .value ??
+                                                                    12,
+                                                                stacked:
+                                                                    moduleKnobsWrapped
+                                                                        .value,
+                                                                patchKnobKey:
+                                                                    patchKnobKey,
+                                                                onVolume: (v) =>
+                                                                    setPresetVolume(
+                                                                      ref,
+                                                                      v,
                                                                     ),
-                                                                child: SonicSurface(
-                                                                  key:
-                                                                      editorKey,
-                                                                  padding:
-                                                                      EdgeInsets
-                                                                          .zero,
-                                                                  // Always a selection (default NR).
-                                                                  child: ModuleEditor(
-                                                                    selectedModule ??
-                                                                        0,
-                                                                    knobRowKey:
-                                                                        knobRowKey,
+                                                                onBpm: (v) =>
+                                                                    setPresetBpm(
+                                                                      ref,
+                                                                      v,
+                                                                    ),
+                                                              ),
+                                                              const SizedBox(
+                                                                width: 8,
+                                                              ),
+                                                              Expanded(
+                                                                child: ConstrainedBox(
+                                                                  constraints:
+                                                                      BoxConstraints(
+                                                                        minHeight:
+                                                                            metrics.minPanelHeight,
+                                                                      ),
+                                                                  child: SonicSurface(
+                                                                    frosted:
+                                                                        true,
+                                                                    radius: 16,
+                                                                    key:
+                                                                        editorKey,
+                                                                    padding:
+                                                                        EdgeInsets
+                                                                            .zero,
+                                                                    // Always a selection (default NR).
+                                                                    child: ModuleEditor(
+                                                                      selectedModule ??
+                                                                          0,
+                                                                      knobRowKey:
+                                                                          knobRowKey,
+                                                                    ),
                                                                   ),
                                                                 ),
                                                               ),
-                                                            ),
-                                                          ],
+                                                            ],
+                                                          ),
                                                         ),
-                                                      ),
-                                                    ],
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                          const Positioned(
-                                            top: 0,
-                                            left: 0,
-                                            right: 0,
-                                            height: 16,
-                                            child: IgnorePointer(
-                                              child: DecoratedBox(
-                                                decoration: BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    begin: Alignment.topCenter,
-                                                    end: Alignment.bottomCenter,
-                                                    colors: [
-                                                      Color(0x66000000),
-                                                      Color(0x00000000),
+                                                      ],
                                                     ],
                                                   ),
                                                 ),
                                               ),
                                             ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    if (operationStatus != null)
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 16,
-                                          vertical: 8,
-                                        ),
-                                        child: Semantics(
-                                          liveRegion: true,
-                                          child: Text(
-                                            operationStatus,
-                                            maxLines: 3,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: AppText.inputHint,
-                                          ),
-                                        ),
-                                      ),
-                                    if (kDebugMode &&
-                                        isConsoleOpen.value &&
-                                        !metrics.isCompact) ...[
-                                      _ConsoleResizeHandle(
-                                        onDrag: (dy) => consoleHeight.value =
-                                            (consoleHeight.value - dy).clamp(
-                                              minConsoleHeight,
-                                              maxHeight,
+                                            const Positioned(
+                                              top: 0,
+                                              left: 0,
+                                              right: 0,
+                                              height: 16,
+                                              child: IgnorePointer(
+                                                child: DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      begin:
+                                                          Alignment.topCenter,
+                                                      end: Alignment
+                                                          .bottomCenter,
+                                                      colors: [
+                                                        Color(0x66000000),
+                                                        Color(0x00000000),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
                                             ),
-                                      ),
-                                      SizedBox(
-                                        height: effectiveHeight,
-                                        child: DevConsolePanel(
-                                          onClose: () =>
-                                              isConsoleOpen.value = false,
+                                          ],
                                         ),
                                       ),
+                                      if (kDebugMode &&
+                                          isConsoleOpen.value &&
+                                          !metrics.isCompact) ...[
+                                        _ConsoleResizeHandle(
+                                          onDrag: (dy) => consoleHeight.value =
+                                              (consoleHeight.value - dy).clamp(
+                                                minConsoleHeight,
+                                                maxHeight,
+                                              ),
+                                        ),
+                                        SizedBox(
+                                          height: effectiveHeight,
+                                          child: DevConsolePanel(
+                                            onClose: () =>
+                                                isConsoleOpen.value = false,
+                                          ),
+                                        ),
+                                      ],
                                     ],
-                                  ],
-                                );
-                              },
+                                  );
+                                },
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                    if (!metrics.isCompact)
+                      AppFooter(
+                        status:
+                            operationStatus ??
+                            (isConnected
+                                ? 'Ready${current == null ? '' : ' · ${current.label}'}'
+                                : null),
+                        tips: tips,
+                      ),
+                  ],
+                ),
               ),
             );
 

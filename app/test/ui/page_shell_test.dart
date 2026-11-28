@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
@@ -427,7 +428,9 @@ void main() {
 
       final mouse = TestPointer(1, .mouse);
 
-      // One wheel tick up: 75 -> 76, sent and still in flight.
+      // Click to arm, then one wheel tick: 75 -> 76, still in flight.
+      await tester.tap(knob, kind: PointerDeviceKind.mouse);
+      await tester.pump();
       await tester.sendEventToBinding(mouse.hover(tester.getCenter(knob)));
       await tester.sendEventToBinding(mouse.scroll(const Offset(0, -20)));
       await tester.pump();

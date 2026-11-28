@@ -1,14 +1,17 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_service.dart';
+import '../model/preset_bundle.dart';
 import '../protocol/clo_generator.dart';
 import '../protocol/clo_upload_frame.dart';
 import '../protocol/nam_format.dart';
 import 'device_providers.dart';
 import 'import_exception.dart';
+import 'original_assets.dart';
 import 'preset_providers.dart';
 
 /// Prompts for a `.nam` to load into User-Profile [slot] (0-based), reads its
@@ -54,6 +57,11 @@ Future<void> convertAndUploadClone(
   ref.read(importProgressProvider.notifier).state = null;
 
   final name = _slotName(fileName);
+  final source = ref.read(deviceServiceProvider);
+  final epoch = source.connectionEpoch;
+  ref.read(originalAssetsProvider.notifier).state = Map.of(
+    ref.read(originalAssetsProvider),
+  )..remove(901 + slot);
 
   try {
     status.state = 'Converting NAM…';
@@ -81,6 +89,25 @@ Future<void> convertAndUploadClone(
         'Clone sent but not saved — power-cycle the pedal, then retry',
     };
 
+    // Cache failures must never turn a committed hardware upload into failure.
+    if (result == .committed &&
+        ref.context.mounted &&
+        identical(source, ref.read(deviceServiceProvider)) &&
+        source.connectionEpoch == epoch &&
+        ref.read(connectionStateProvider)) {
+      try {
+        ref.read(originalAssetsProvider.notifier).state = {
+          ...ref.read(originalAssetsProvider),
+          901 + slot: BundleAsset(
+            name: fileName,
+            bytes: Uint8List.fromList(utf8.encode(namJson)),
+            effectId: 901 + slot,
+          ),
+        };
+      } catch (_) {
+        /* Optional session cache only. */
+      }
+    }
     if (result != .committed) {
       throw ImportException(status.state ?? 'Clone upload failed');
     }
@@ -128,6 +155,8 @@ Future<void> _runCloneCommand(
   required String done,
 }) async {
   if (ref.read(presetLoadingProvider)) return;
+
+  ref.invalidate(originalAssetsProvider);
 
   final status = ref.read(presetLoadStatusProvider.notifier);
 

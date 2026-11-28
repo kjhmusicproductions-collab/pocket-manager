@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart'; // Icons glyph font only
@@ -6,6 +8,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'hover_tips.dart';
 import 'sonic_metrics.dart';
 
 /// Official UI-kit controls, faithful to `UI Kit (standalone).html`:
@@ -1050,21 +1053,39 @@ class SonicSurface extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(6),
     this.radius = 13,
+    this.frosted = false,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
+  final bool frosted;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final glass =
+        frosted && !(MediaQuery.maybeOf(context)?.highContrast ?? false);
+    final surface = Container(
       padding: padding,
       clipBehavior: .antiAlias,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(radius),
-        color: Palette.surface,
-        border: Border.all(color: Palette.border),
+        color: glass ? null : Palette.surface,
+        gradient: glass
+            ? LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [
+                  Palette.surfaceMuted.withValues(alpha: 0.88),
+                  Palette.surface.withValues(alpha: 0.68),
+                ],
+              )
+            : null,
+        border: Border.all(
+          color: glass
+              ? Palette.textPrimary.withValues(alpha: 0.14)
+              : Palette.border,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x55000000),
@@ -1075,6 +1096,15 @@ class SonicSurface extends StatelessWidget {
       ),
       child: child,
     );
+    return glass
+        ? ClipRRect(
+            borderRadius: BorderRadius.circular(radius),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 16, sigmaY: 16),
+              child: surface,
+            ),
+          )
+        : surface;
   }
 }
 
@@ -1150,23 +1180,52 @@ class _SpinnerPainter extends CustomPainter {
 /// A Material-free icon button: a tappable [Icon] with no ripple. Dims when
 /// [onPressed] is null.
 /// A tooltip that also works when a control is embedded without a Navigator.
-class SonicTip extends StatelessWidget {
+class SonicTip extends HookWidget {
   const SonicTip({super.key, required this.message, required this.child});
   final String message;
   final Widget child;
   @override
   Widget build(BuildContext context) {
-    if (Overlay.maybeOf(context) == null) {
-      return Semantics(tooltip: message, child: child);
+    final footer = HoverTipHost.maybeOf(context);
+    final delay = useRef<Timer?>(null);
+    final expiry = useRef<Timer?>(null);
+    void clear() {
+      delay.value?.cancel();
+      expiry.value?.cancel();
+      if (footer?.value == message) footer?.value = null;
     }
-    return Tooltip(
-      message: message,
-      triggerMode: TooltipTriggerMode.manual,
-      excludeFromSemantics: true,
-      textStyle: AppText.hoverTip,
-      waitDuration: const Duration(milliseconds: 600),
-      showDuration: const Duration(seconds: 4),
-      child: child,
+
+    useEffect(() => clear, [footer, message]);
+    final childKey = useMemoized(GlobalKey.new);
+    Widget target = Semantics(
+      tooltip: message,
+      child: KeyedSubtree(key: childKey, child: child),
+    );
+    if (Overlay.maybeOf(context) != null) {
+      target = TooltipVisibility(
+        visible: footer == null,
+        child: Tooltip(
+          message: message,
+          triggerMode: TooltipTriggerMode.manual,
+          excludeFromSemantics: true,
+          textStyle: AppText.hoverTip,
+          waitDuration: const Duration(milliseconds: 600),
+          child: target,
+        ),
+      );
+    }
+    return MouseRegion(
+      onEnter: (_) {
+        delay.value = Timer(const Duration(milliseconds: 600), () {
+          if (footer != null) footer.value = message;
+        });
+        expiry.value = Timer(const Duration(seconds: 12), () {
+          if (footer?.value == message) footer?.value = null;
+          if (footer == null) Tooltip.dismissAllToolTips();
+        });
+      },
+      onExit: (_) => clear(),
+      child: target,
     );
   }
 }

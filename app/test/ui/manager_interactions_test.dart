@@ -188,6 +188,39 @@ void main() {
       });
     }
   }
+  testWidgets(
+    'Top-bar Next wraps the active setlist and preserves the unsaved guard',
+    (tester) async {
+      final service = _Service();
+      final container = await pumpPage(
+        tester,
+        size: const Size(1280, 800),
+        current: const PresetRef(.user, 10),
+        overrides: [
+          deviceServiceProvider.overrideWith((_) => service),
+          useSetlistProvider.overrideWith((_) => true),
+        ],
+      );
+      final next = find.byWidgetPredicate(
+        (w) => w is SonicIconButton && w.label == 'Next preset',
+      );
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(container.read(currentPresetProvider), const PresetRef(.user, 1));
+      final data = await container.read(dataAssetsProvider.future);
+      expect(service.frames, [data.commands.presetSelect(.user, 1)]);
+      service.frames.clear();
+      container.read(presetModifiedProvider.notifier).state = true;
+      await tester.pump();
+      await tester.tap(next);
+      await tester.pumpAndSettle();
+      expect(find.text('Discard unsaved changes?'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(service.frames, isEmpty);
+      expect(container.read(currentPresetProvider), const PresetRef(.user, 1));
+    },
+  );
   testWidgets('Hover + Space 只切換模組一次，輸入文字時不誤觸', (tester) async {
     final service = _Service();
     final container = await pumpPage(

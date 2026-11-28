@@ -41,7 +41,9 @@ class ConnectionControls extends ConsumerWidget {
     final transport = ref.watch(transportKindProvider);
 
     final statusLabel = isConnected
-        ? (deviceName ?? 'Connected')
+        ? (transport == .ble
+              ? 'Bluetooth connected'
+              : (deviceName ?? 'USB connected'))
         : 'Disconnected';
 
     return Row(
@@ -50,12 +52,17 @@ class ConnectionControls extends ConsumerWidget {
         if (hasStatusLabel) ...[
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 220),
-            child: Text(
-              statusLabel,
-              maxLines: 1,
-              overflow: .ellipsis,
-              style: AppText.connectionLabel.copyWith(
-                color: isConnected ? Palette.info : Palette.textMuted,
+            child: SonicTip(
+              message: isConnected
+                  ? 'Advertised device: ${deviceName ?? 'unnamed'}. Model detection is name based; confirm the model in Settings.'
+                  : 'Choose USB MIDI or Bluetooth to connect',
+              child: Text(
+                statusLabel,
+                maxLines: 1,
+                overflow: .ellipsis,
+                style: AppText.connectionLabel.copyWith(
+                  color: isConnected ? Palette.info : Palette.textMuted,
+                ),
               ),
             ),
           ),
