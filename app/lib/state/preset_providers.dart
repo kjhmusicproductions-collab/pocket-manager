@@ -144,14 +144,31 @@ Future<void> loadPreset(WidgetRef ref, PresetRef preset) async {
 
 /// Re-reads the current preset state from the device and refreshes the decoded
 /// providers (state / selected effects / params). Best-effort; clears on failure.
+final decodedRefreshesProvider = StateProvider<int>((_) => 0);
+final _decodedRefreshRevisionProvider = StateProvider<int>((_) => 0);
+
 Future<void> refreshDecodedState(WidgetRef ref) async {
+  final revision = ++ref.read(_decodedRefreshRevisionProvider.notifier).state;
+  final preset = ref.read(currentPresetProvider);
+  final session = ref.read(deviceServiceProvider);
+  final epoch = session.connectionEpoch;
+  bool current() =>
+      ref.context.mounted &&
+      ref.read(_decodedRefreshRevisionProvider) == revision &&
+      ref.read(currentPresetProvider) == preset &&
+      identical(ref.read(deviceServiceProvider), session) &&
+      session.connectionEpoch == epoch;
   final data = ref.read(dataAssetsProvider).valueOrNull;
 
   if (data == null) return;
 
   final service = ref.read(deviceServiceProvider);
+  ref.read(decodedRefreshesProvider.notifier).state++;
 
   void clear() {
+    if (!current()) return;
+    ref.read(presetLoadStatusProvider.notifier).state =
+        'Preset read unavailable · retrying while connected';
     ref.read(currentPresetStateProvider.notifier).state = null;
     ref.read(currentSelectedEffectsProvider.notifier).state = const {};
     ref.read(currentParametersProvider.notifier).state = const {};
@@ -165,9 +182,11 @@ Future<void> refreshDecodedState(WidgetRef ref) async {
     String? dumpHex;
 
     for (var attempt = 0; attempt < 3 && dumpHex == null; attempt++) {
+      if (!current()) return;
       dumpHex = await service.requestStateDump(
         timeout: const Duration(seconds: 3),
       );
+      if (!current()) return;
     }
 
     if (dumpHex == null) {
@@ -179,6 +198,10 @@ Future<void> refreshDecodedState(WidgetRef ref) async {
     applyDecodedDump(ref, data, dumpHex);
   } catch (_) {
     clear();
+  } finally {
+    if (ref.context.mounted) {
+      ref.read(decodedRefreshesProvider.notifier).state--;
+    }
   }
 }
 
@@ -187,10 +210,16 @@ Future<void> refreshDecodedState(WidgetRef ref) async {
 /// handler (unsolicited device broadcast).
 void applyDecodedDump(WidgetRef ref, DataAssets data, String dumpHex) {
   final selected = SelectedEffectsDecoder(data.signatures).decode(dumpHex);
-
-  ref.read(currentPresetStateProvider.notifier).state = PresetStateDecoder(
-    data.modules,
-  ).decode(dumpHex);
+  final decoded = PresetStateDecoder(data.modules).decode(dumpHex);
+  final editor = ref.read(selectedModuleProvider);
+  if (decoded != null) {
+    if (editor == 9 && !decoded.isCloneMode) {
+      ref.read(selectedModuleProvider.notifier).state = 3;
+    } else if (editor == 3 && decoded.isCloneMode) {
+      ref.read(selectedModuleProvider.notifier).state = 9;
+    }
+  }
+  ref.read(currentPresetStateProvider.notifier).state = decoded;
   ref.read(currentSelectedEffectsProvider.notifier).state = selected;
   ref.read(currentParametersProvider.notifier).state = ParameterValuesDecoder(
     data.parameters,

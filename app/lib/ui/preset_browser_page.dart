@@ -13,6 +13,7 @@ import '../state/device_providers.dart';
 import '../state/edit_providers.dart';
 import '../state/hardware_sync.dart';
 import '../state/layout_providers.dart';
+import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../state/reconnect.dart';
 import '../theme/app_colors.dart';
@@ -125,10 +126,12 @@ class PresetBrowserPage extends HookConsumerWidget {
     // [uploadIr]), and the poll self-suspends for the whole upload+commit window
     // via [presetLoadingProvider].
     useEffect(() {
-      final timer = Timer.periodic(
-        const Duration(seconds: 2),
-        (_) => unawaited(deviceHeartbeat(ref)),
-      );
+      final timer = Timer.periodic(const Duration(seconds: 2), (_) {
+        unawaited(deviceHeartbeat(ref));
+        if (!ref.read(useSetlistProvider)) {
+          unawaited(pollSetlistSelection(ref, allowWithoutSetlist: true));
+        }
+      });
 
       return timer.cancel;
     }, const []);

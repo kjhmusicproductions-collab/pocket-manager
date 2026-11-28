@@ -125,3 +125,15 @@ A Smart Box transport label is now explicitly ambiguous: Pocket Master can adver
 
 
 Final build 3 Linux gate: Actions 46142584984 passed 941 checks and stopped at the two desktop snapshots changed by the requested bank-button size, Rename order and text-only Feedback. Both actual Linux PNGs were individually reviewed against the intended macOS render; controls, spacing and footer are correct. These exact two fixtures are updated with no tolerance increase or skipped check. Current full local regressions remain 943 PASS / 2 existing fixture SKIP, analysis and production build PASS. The next full CI and public source readback remain required before a new live claim.
+
+
+## Build 4 · hardware selection follow-up
+
+Build 3 successfully deployed dfbff9556770956a26f728f8affbbfc45cf990cc (Actions 46142940284, Pages 8129080011); public build-info confirms TEST 1.0.0+3. It remains a recoverable preview pending hardware/user approval.
+
+New user feedback reports stale or missing editors after physical preset changes. Older async state-read results are now rejected after a newer request, slot change, service replacement, disconnect epoch or unmount. Switching between clone and regular amp presets also repairs the selected editor id. An idle read-only selection fallback runs without Setlist mode on the existing 2-second heartbeat; transaction guards remain unchanged and no preset write is added. Controlled-completion regression checks prove an older failed read cannot clear the latest successful editor, and a clone-to-regular preset returns to AMP editing. Physical rapid-switch behavior still requires device verification.
+
+Unsaved asterisks are removed from preset and module titles in favor of stronger text weight; modified state and overwrite guards remain. Factory/User adopts an ivory/charcoal flat selection style using the shared semantic palette, instead of the inherited brown hardware gradient. Other DSP/parameter controls remain unchanged. No stable version is promoted.
+
+
+Build 4 local gate: 946 PASS / 2 existing fixture SKIP, static analysis and production JS/DSP-worker build PASS, diff check PASS. Additional regression verifies normal navigation and blank-editor recovery while Setlist looping is disabled. Solicited dump echoes apply only through the guarded read owner. The ivory/charcoal bank selection was visually reviewed in the macOS snapshot. Pending Linux review and public deployment/source readback; all physical-device fixes remain Requires Physical Device Testing.

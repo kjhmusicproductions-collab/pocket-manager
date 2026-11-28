@@ -87,17 +87,17 @@ class ModuleEditor extends ConsumerWidget {
           padding: metrics.editorHeaderPadding,
           child: Row(
             children: [
-              // abbreviation — pinned left. The forced Oswald strut holds the
-              // line when "✱" (not in Oswald) shows: its fallback face, which
-              // the web fetches only after the first layout, would make the
-              // line taller than the IntrinsicHeight pass measured.
+              // Keep the changed-title weight inside the same measured line.
               Text(
-                '$moduleName${modified ? '  ✱' : ''}',
+                moduleName,
                 strutStyle: StrutStyle.fromTextStyle(
                   AppText.moduleTitle,
                   forceStrutHeight: true,
                 ),
-                style: AppText.moduleTitle.copyWith(color: Palette.textPrimary),
+                style: AppText.moduleTitle.copyWith(
+                  color: Palette.textPrimary,
+                  fontWeight: modified ? FontWeight.w800 : FontWeight.w600,
+                ),
               ),
               // effect type — dropdown (if selectable) or static name, centered
               // between the title and the toggle. Expanded + Center puts it

@@ -343,6 +343,7 @@ class _PresetWell extends StatelessWidget {
           style: AppText.presetTitle.copyWith(
             color: Palette.textPrimary,
             fontSize: isCompact ? 16 : null,
+            fontWeight: isModified ? FontWeight.w800 : FontWeight.w600,
           ),
         ),
       ),
@@ -385,24 +386,6 @@ class _PresetWell extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             onPressed: onRename,
           ),
-          // Unsaved-edits marker, kept outside the ellipsizing name box so a
-          // long name can't truncate it. "✱" is not in Oswald: the forced
-          // Oswald strut keeps its fallback face's taller line from growing
-          // the well.
-          if (isModified) ...[
-            const SizedBox(width: 6),
-            Text(
-              '✱',
-              strutStyle: StrutStyle.fromTextStyle(
-                AppText.presetTitle,
-                forceStrutHeight: true,
-              ),
-              style: AppText.presetTitle.copyWith(
-                color: Palette.textPrimary,
-                fontSize: isCompact ? 16 : null,
-              ),
-            ),
-          ],
         ],
       ),
     );

@@ -499,6 +499,7 @@ class SonicSegmented<T> extends StatelessWidget {
     this.isExpanded = false,
     this.disabledValues = const {},
     this.segmentPadding = 16,
+    this.isFlat = false,
   });
 
   final T value;
@@ -516,6 +517,7 @@ class SonicSegmented<T> extends StatelessWidget {
 
   /// Horizontal padding inside each segment, around its label.
   final double segmentPadding;
+  final bool isFlat;
 
   @override
   Widget build(BuildContext context) {
@@ -525,6 +527,7 @@ class SonicSegmented<T> extends StatelessWidget {
       for (final (i, seg) in segments.indexed)
         _Segment(
           label: seg.label,
+          isFlat: isFlat,
           isActive: seg.value == value,
           hasDivider: i > 0,
           isEnabled: isEnabled && !disabledValues.contains(seg.value),
@@ -541,7 +544,7 @@ class SonicSegmented<T> extends StatelessWidget {
         : segmentWidgets;
 
     Widget bar = ClipRRect(
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(isFlat ? 8 : 11),
       child: Row(mainAxisSize: isFilled ? .max : .min, children: children),
     );
 
@@ -552,14 +555,16 @@ class SonicSegmented<T> extends StatelessWidget {
       child: Container(
         height: height,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(11),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x80000000),
-              offset: Offset(0, 3),
-              blurRadius: 6,
-            ),
-          ],
+          borderRadius: BorderRadius.circular(isFlat ? 8 : 11),
+          boxShadow: isFlat
+              ? null
+              : const [
+                  BoxShadow(
+                    color: Color(0x80000000),
+                    offset: Offset(0, 3),
+                    blurRadius: 6,
+                  ),
+                ],
         ),
         child: bar,
       ),
@@ -572,6 +577,7 @@ class SonicSegmented<T> extends StatelessWidget {
 class _Segment extends StatelessWidget {
   const _Segment({
     required this.label,
+    required this.isFlat,
     required this.isActive,
     required this.hasDivider,
     required this.isEnabled,
@@ -581,6 +587,7 @@ class _Segment extends StatelessWidget {
   });
 
   final String label;
+  final bool isFlat;
   final bool isActive;
   final bool hasDivider;
   final bool isEnabled;
@@ -600,13 +607,18 @@ class _Segment extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: padding),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: isActive
-                  ? const [Color(0xFF14100C), Color(0xFF201B17)]
-                  : const [Color(0xFF2A2521), Color(0xFF17130F)],
-            ),
+            color: isFlat
+                ? (isActive ? Palette.textPrimary : Palette.surface)
+                : null,
+            gradient: isFlat
+                ? null
+                : LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: isActive
+                        ? const [Color(0xFF14100C), Color(0xFF201B17)]
+                        : const [Color(0xFF2A2521), Color(0xFF17130F)],
+                  ),
             border: hasDivider
                 ? const Border(
                     left: BorderSide(color: Color(0x8C000000), width: 1),
@@ -622,7 +634,9 @@ class _Segment extends StatelessWidget {
               label.toUpperCase(),
               maxLines: 1,
               style: AppText.segmentLabel.copyWith(
-                color: isDimmed
+                color: isFlat
+                    ? (isActive ? Palette.background : Palette.textMuted)
+                    : isDimmed
                     ? Palette.textDim
                     : isActive
                     ? Palette.accent

@@ -469,6 +469,7 @@ class _BankTabs extends ConsumerWidget {
         child: SizedBox(
           width: 200,
           child: SonicSegmented<PresetBank>(
+            isFlat: true,
             value: tab,
             isExpanded: true,
             height: SonicMetrics.of(context).isCompact ? 40 : 34,

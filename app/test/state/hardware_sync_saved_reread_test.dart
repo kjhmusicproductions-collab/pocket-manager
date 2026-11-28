@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
@@ -7,10 +8,13 @@ import 'package:sonicmaster/device/device_service.dart';
 import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/data_assets.dart';
 import 'package:sonicmaster/model/decoded_preset_state.dart';
+import 'package:sonicmaster/model/preset_ref.dart';
 import 'package:sonicmaster/protocol/inbound_message.dart';
 import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
+import 'package:sonicmaster/state/edit_providers.dart';
 import 'package:sonicmaster/state/hardware_sync.dart';
+import 'package:sonicmaster/state/preset_manager.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 
 import '../fixtures/preset_state_dumps.dart';
@@ -67,7 +71,105 @@ Future<WidgetRef> _pumpRef(
   return captured;
 }
 
+class _DelayedDumpService extends DeviceService {
+  _DelayedDumpService() : super(_NoopTransport());
+  final requests = <Completer<String?>>[];
+  @override
+  Future<String?> requestPresetIndex({
+    Duration timeout = const Duration(seconds: 1),
+  }) async => '8080F00107000100000006010204030001000000000000F7';
+  @override
+  Future<String?> requestStateDump({
+    Duration timeout = const Duration(seconds: 1),
+  }) {
+    final request = Completer<String?>();
+    requests.add(request);
+    return request.future;
+  }
+}
+
 void main() {
+  testWidgets(
+    'normal navigation polls selection and repairs an empty editor with looping disabled',
+    (tester) async {
+      final data = await tester.runAsync(DataAssets.load);
+      final service = _DelayedDumpService();
+      final container = ProviderContainer(
+        overrides: [
+          deviceServiceProvider.overrideWith((_) => service),
+          dataAssetsProvider.overrideWith((_) => data!),
+          connectionStateProvider.overrideWith((_) => true),
+          useSetlistProvider.overrideWith((_) => false),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(dataAssetsProvider.future);
+      final ref = await _pumpRef(tester, container);
+      container.read(currentPresetProvider.notifier).state = const PresetRef(
+        .user,
+        1,
+      );
+      await pollSetlistSelection(ref, allowWithoutSetlist: true);
+      expect(container.read(currentPresetProvider), const PresetRef(.user, 2));
+      service.requests[0].complete(u01StateDump);
+      await tester.pump();
+      expect(container.read(currentPresetStateProvider), isNotNull);
+      container.read(currentPresetStateProvider.notifier).state = null;
+      await pollSetlistSelection(ref, allowWithoutSetlist: true);
+      service.requests[1].complete(u02StateDump);
+      await tester.pump();
+      expect(container.read(currentPresetStateProvider), isNotNull);
+    },
+  );
+
+  testWidgets(
+    'an older preset read cannot clear the latest editor after a rapid switch',
+    (tester) async {
+      final data = await tester.runAsync(DataAssets.load);
+      final service = _DelayedDumpService();
+      final container = ProviderContainer(
+        overrides: [
+          deviceServiceProvider.overrideWith((_) => service),
+          dataAssetsProvider.overrideWith((_) => data!),
+        ],
+      );
+      addTearDown(container.dispose);
+      await container.read(dataAssetsProvider.future);
+      final ref = await _pumpRef(tester, container);
+      container.read(currentPresetProvider.notifier).state = const PresetRef(
+        .user,
+        1,
+      );
+      final old = refreshDecodedState(ref);
+      container.read(currentPresetProvider.notifier).state = const PresetRef(
+        .user,
+        2,
+      );
+      final latest = refreshDecodedState(ref);
+      service.requests[1].complete(u01StateDump);
+      await latest;
+      final state = container.read(currentPresetStateProvider);
+      expect(state, isNotNull);
+      handleHardwareSync(ref, DataFrame(u02StateDump));
+      expect(container.read(currentPresetStateProvider), same(state));
+      service.requests[0].complete(null);
+      await old;
+      expect(container.read(currentPresetStateProvider), same(state));
+      expect(service.requests, hasLength(2));
+    },
+  );
+  testWidgets('leaving a clone preset selects the regular amp editor', (
+    tester,
+  ) async {
+    final data = await tester.runAsync(DataAssets.load);
+    final container = ProviderContainer();
+    addTearDown(container.dispose);
+    final ref = await _pumpRef(tester, container);
+    container.read(selectedModuleProvider.notifier).state = 9;
+    applyDecodedDump(ref, data!, u01StateDump);
+    expect(container.read(selectedModuleProvider), 3);
+  });
+
   // Regression: an on-pedal edit that returns the preset to its saved value
   // clears the pedal's dirty flag, so the pedal broadcasts "saved" (…050000)
   // rather than "modified" (…050001). handleHardwareSync used to ignore it, so

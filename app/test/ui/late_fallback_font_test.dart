@@ -100,7 +100,7 @@ void main() {
           );
           expectNoOverflow(tester);
 
-          final title = editorTitle(tester, 'NR  ✱');
+          final title = editorTitle(tester, 'NR');
           final width = title.size.width;
 
           await loadSymbolFont(tester, family);
@@ -109,11 +109,9 @@ void main() {
           await tester.pump();
           expectNoOverflow(tester);
 
-          // The late face did reach the title: Noto's "✱" is wider than the
-          // .notdef that stood in for it. Without this, a fixture that lost
-          // its glyph or a load that never reports fontsChange would leave
-          // every other check here passing.
-          expect(title.size.width, greaterThan(width));
+          // Modified titles now use weight instead of a symbol. Loading a
+          // fallback font must not change their width or line height.
+          expect(title.size.width, closeTo(width, 0.01));
           expect(
             title.getMaxIntrinsicHeight(title.size.width),
             title.size.height,
@@ -146,7 +144,7 @@ void main() {
       await tester.pump();
       expectNoOverflow(tester);
 
-      expect(editorTitle(tester, 'NR  ✱').size.height, titleHeight);
+      expect(editorTitle(tester, 'NR').size.height, titleHeight);
       // Unpinned, Barlow's 1.193-em ascent over the fallback's 0.63-em
       // descent makes the line round(16 × 1.823) = 29.
       expect(

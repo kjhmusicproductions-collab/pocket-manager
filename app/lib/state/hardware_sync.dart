@@ -165,7 +165,13 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
       return;
     case PresetSelected(:final preset):
       // Poll replies and notify echoes for the current slot are not a change.
-      if (preset == ref.read(currentPresetProvider)) return;
+      if (preset == ref.read(currentPresetProvider)) {
+        if (ref.read(currentPresetStateProvider) == null &&
+            ref.read(decodedRefreshesProvider) == 0) {
+          unawaited(refreshDecodedState(ref));
+        }
+        return;
+      }
       final target =
           ref.read(useSetlistProvider) && ref.read(connectionStateProvider)
           ? redirectedHardwareSetlistStep(
@@ -206,6 +212,8 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
         unawaited(refreshDecodedState(ref));
       }
     case StateDump(:final frameHex):
+      // Solicited reads apply through their slot/session/revision guard.
+      if (ref.read(decodedRefreshesProvider) > 0) return;
       final data = ref.read(dataAssetsProvider).valueOrNull;
 
       if (data != null) applyDecodedDump(ref, data, frameHex);
@@ -262,8 +270,11 @@ final _setlistPollInFlightProvider = StateProvider<bool>((_) => false);
 
 /// A small read-only fallback, rather than relying solely on unsolicited
 /// notifications. Never runs during a transaction and never writes presets.
-Future<void> pollSetlistSelection(WidgetRef ref) async {
-  if (!ref.read(useSetlistProvider) ||
+Future<void> pollSetlistSelection(
+  WidgetRef ref, {
+  bool allowWithoutSetlist = false,
+}) async {
+  if ((!allowWithoutSetlist && !ref.read(useSetlistProvider)) ||
       !ref.read(connectionStateProvider) ||
       ref.read(presetLoadingProvider) ||
       ref.read(_setlistPollInFlightProvider)) {
@@ -277,7 +288,7 @@ Future<void> pollSetlistSelection(WidgetRef ref) async {
     if (!ref.context.mounted) return;
     if (service.connectionEpoch != epoch ||
         !ref.read(connectionStateProvider) ||
-        !ref.read(useSetlistProvider) ||
+        (!allowWithoutSetlist && !ref.read(useSetlistProvider)) ||
         ref.read(presetLoadingProvider)) {
       return;
     }
