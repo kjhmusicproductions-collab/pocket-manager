@@ -204,8 +204,10 @@ class TopBar extends HookConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      manager,
-                      const SizedBox(width: 4),
+                      if (!isCompact || width >= 640) ...[
+                        manager,
+                        const SizedBox(width: 4),
+                      ],
                       Expanded(
                         child:
                             well ??
@@ -250,7 +252,7 @@ class TopBar extends HookConsumerWidget {
                       color: isConsoleOpen ? Palette.accent : null,
                       onPressed: onConsoleToggle,
                     ),
-                  if (isCompact) const FullscreenButton(),
+                  if (isCompact && width >= 640) const FullscreenButton(),
                   settings,
                   const SizedBox(width: 8),
                   connection,

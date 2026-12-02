@@ -126,16 +126,22 @@ void main() {
 
       final bar = tester.getRect(find.byType(TopBar));
       final name = inBar(find.text('WWWWWWWWWW'));
-      final toggle = tester.getRect(inBar(find.byType(FullscreenButton)));
+      final toggle = size.width >= 640
+          ? tester.getRect(inBar(find.byType(FullscreenButton)))
+          : null;
 
-      expect(bar.width, 640); // the compact minimum: narrower phones scroll
-      expectWithin(toggle, bar, 'FullscreenButton');
+      expect(bar.width, size.width); // actions fit while the editor scrolls
+      if (toggle != null) expectWithin(toggle, bar, 'FullscreenButton');
       expectWithin(
         tester.getRect(inBar(find.text('Disconnect'))),
         bar,
         'Disconnect',
       );
-      expect(tester.getRect(name).right, lessThanOrEqualTo(toggle.left));
+      expect(
+        tester.getRect(name).right,
+        lessThanOrEqualTo(toggle?.left ??
+            tester.getRect(inBar(find.byIcon(Icons.settings_outlined))).left),
+      );
       // Ten characters is the longest name the pedal stores; it still fits.
       expect(
         tester.renderObject<RenderParagraph>(name).didExceedMaxLines,

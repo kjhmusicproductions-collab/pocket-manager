@@ -273,10 +273,18 @@ class PresetBrowserPage extends HookConsumerWidget {
                 width: width,
                 child: Column(
                   children: [
-                    TopBar(
-                      isConsoleOpen: isConsoleOpen.value,
-                      onConsoleToggle: () =>
-                          isConsoleOpen.value = !isConsoleOpen.value,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: SizedBox(
+                        width: metrics.isCompact && constraints.maxWidth >= 568
+                            ? constraints.maxWidth
+                            : width,
+                        child: TopBar(
+                          isConsoleOpen: isConsoleOpen.value,
+                          onConsoleToggle: () =>
+                              isConsoleOpen.value = !isConsoleOpen.value,
+                        ),
+                      ),
                     ),
                     Expanded(
                       child: Row(

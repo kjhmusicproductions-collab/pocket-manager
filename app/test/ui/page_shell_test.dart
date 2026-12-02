@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' show Icons;
@@ -178,7 +177,6 @@ void main() {
 
         expect(tester.takeException(), isNull);
 
-        final appWidth = math.max(size.width, 640.0);
         final presetWell = find
             .ancestor(
               of: _inBar(find.text('P01')),
@@ -186,14 +184,19 @@ void main() {
             )
             .first;
 
-        expect(tester.getSize(find.byType(TopBar)), Size(appWidth, 48));
+        expect(
+          tester.getSize(find.byType(TopBar)),
+          Size(size.width < 568 ? 640 : size.width, 48),
+        );
         expect(_inBar(find.byType(SonicLogo)), findsNothing);
         expect(find.byType(PresetRail), findsNothing);
         expect(_inBar(find.byIcon(Icons.terminal)), findsNothing);
         // The leading slot stays empty: the drawer floats its burger there.
         expect(
           tester.getRect(presetWell).left,
-          greaterThan(drawerButtonSlotWidth),
+          size.width < 640
+              ? drawerButtonSlotWidth
+              : greaterThan(drawerButtonSlotWidth),
         );
         expect(_inBar(find.text('Clean')), findsOneWidget);
         // The connection well drops the device name, keeps glyph + button.
@@ -201,35 +204,40 @@ void main() {
         expect(_inBar(find.byIcon(Icons.usb)), findsOneWidget);
         expect(
           tester.getRect(_inBar(find.text('Disconnect'))).right,
-          lessThanOrEqualTo(appWidth - 8),
+          lessThanOrEqualTo(size.width - 8),
         );
       });
     }
 
-    testWidgets('568x320 lays the app out 640 wide and scrolls it sideways', (
-      tester,
-    ) async {
-      await pumpPage(
-        tester,
-        size: const Size(568, 320),
-        names: {const PresetRef(.user, 1): 'WWWWWWWWWW'},
-        selectedEffects: const {},
-      );
+    testWidgets(
+      '568x320 keeps actions visible while the editor scrolls sideways',
+      (tester) async {
+        await pumpPage(
+          tester,
+          size: const Size(568, 320),
+          names: {const PresetRef(.user, 1): 'WWWWWWWWWW'},
+          selectedEffects: const {},
+        );
 
-      expect(tester.takeException(), isNull);
-      expect(tester.getSize(find.byType(TopBar)), const Size(640, 48));
-      expect(
-        tester.state<ScrollableState>(_appScroll).position.maxScrollExtent,
-        72,
-      );
-      // The longest preset name (10 characters) fits beside the actions.
-      expect(
-        tester.getRect(_inBar(find.text('WWWWWWWWWW'))).right,
-        lessThanOrEqualTo(
-          tester.getRect(_inBar(find.byIcon(Icons.settings_outlined))).left,
-        ),
-      );
-    });
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(TopBar)), const Size(568, 48));
+        expect(
+          tester.state<ScrollableState>(_appScroll).position.maxScrollExtent,
+          72,
+        );
+        expect(
+          tester.getRect(_inBar(find.text('Disconnect'))).right,
+          lessThanOrEqualTo(568),
+        );
+        // The longest preset name (10 characters) fits beside the actions.
+        expect(
+          tester.getRect(_inBar(find.text('WWWWWWWWWW'))).right,
+          lessThanOrEqualTo(
+            tester.getRect(_inBar(find.byIcon(Icons.settings_outlined))).left,
+          ),
+        );
+      },
+    );
 
     testWidgets('a viewport the app fits never scrolls sideways', (
       tester,

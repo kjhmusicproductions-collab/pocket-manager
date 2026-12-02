@@ -9,7 +9,9 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../model/preset_ref.dart';
 import '../state/device_providers.dart';
 import '../state/layout_providers.dart';
+import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
+import 'preset_manager_dialog.dart';
 import 'preset_rail.dart';
 import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
@@ -301,6 +303,20 @@ class _DrawerBody extends ConsumerWidget {
             mainAxisAlignment: .spaceBetween,
             crossAxisAlignment: .stretch,
             children: [
+              if (MediaQuery.sizeOf(context).width < 640)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                  child: SonicButton(
+                    label: 'Preset Manager',
+                    onPressed: ref.watch(presetLoadingProvider)
+                        ? null
+                        : () {
+                            ref.read(presetDrawerOpenProvider.notifier).state =
+                                false;
+                            showPresetManager(context);
+                          },
+                  ),
+                ),
               if (isConnected)
                 Column(
                   mainAxisSize: .min,
