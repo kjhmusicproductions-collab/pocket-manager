@@ -2,6 +2,8 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../device/firmware_profile.dart';
+
 import '../state/device_providers.dart';
 import '../state/preset_io.dart';
 import '../state/preset_manager.dart';
@@ -24,6 +26,7 @@ class PresetExportDialog extends HookConsumerWidget {
     final connected = ref.watch(connectionStateProvider);
     final current = ref.watch(currentPresetProvider);
     final slots = ref.watch(activeSetlistProvider);
+    final firmware = ref.watch(firmwareProfileProvider);
     Future<void> run(Future<void> Function() action) async {
       busy.value = true;
       error.value = null;
@@ -46,6 +49,13 @@ class PresetExportDialog extends HookConsumerWidget {
             const Text('Export', style: AppText.uiTitle),
             const SizedBox(height: 8),
             const Text('Choose what to take with you.', style: AppText.uiBody),
+            if (firmware != FirmwareProfile.stock133) ...[
+              const SizedBox(height: 8),
+              const Text(
+                'Current export is diagnostic stock data only on CFW; it cannot be restored as a full preset. Use the CFW editor for complete preset and setlist backups.',
+                style: AppText.uiHint,
+              ),
+            ],
             const SizedBox(height: 16),
             SonicButton(
               label:
@@ -58,7 +68,10 @@ class PresetExportDialog extends HookConsumerWidget {
             SonicButton(
               label: 'Active setlist · ${slots.length} presets',
               onPressed:
-                  !busy.value && connected && !ref.watch(presetModifiedProvider)
+                  !busy.value &&
+                      connected &&
+                      firmware == FirmwareProfile.stock133 &&
+                      !ref.watch(presetModifiedProvider)
                   ? () => run(() => exportUserSlots(ref, slots))
                   : null,
             ),

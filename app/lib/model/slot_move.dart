@@ -18,3 +18,32 @@ Map<int, int> planSlotMove(int source, int boundary) {
   }
   return result;
 }
+
+/// Reorder only the User slots shown by Hide unused. Hidden hardware slots
+/// retain their contents, even when the visible range has gaps. The boundary
+/// is still a physical slot boundary (0–50), so a drop line never represents
+/// an invisible destination.
+Map<int, int> planVisibleSlotMove(
+  int source,
+  int boundary,
+  List<int> visibleSlots,
+) {
+  if (source < 1 ||
+      source > 50 ||
+      boundary < 0 ||
+      boundary > 50 ||
+      visibleSlots.isEmpty ||
+      visibleSlots.toSet().length != visibleSlots.length ||
+      visibleSlots.any((slot) => slot < 1 || slot > 50) ||
+      !visibleSlots.contains(source)) {
+    throw RangeError('Invalid visible User slot move');
+  }
+  final slots = [...visibleSlots]..sort();
+  final order = [...slots]..remove(source);
+  final insertion = order.where((slot) => slot <= boundary).length;
+  order.insert(insertion, source);
+  return {
+    for (var i = 0; i < slots.length; i++)
+      if (slots[i] != order[i]) slots[i]: order[i],
+  };
+}

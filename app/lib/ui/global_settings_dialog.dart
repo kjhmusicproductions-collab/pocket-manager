@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_model.dart';
+import '../device/firmware_profile.dart';
 import '../state/connection_prefs.dart';
 import '../state/data_providers.dart';
 import '../state/device_providers.dart';
@@ -86,6 +87,8 @@ class GlobalSettingsDialog extends ConsumerWidget {
                       ),
                     ),
                     const _DeviceModelSelector(),
+                    const SizedBox(height: 16),
+                    const _FirmwareProfileSelector(),
                     const SizedBox(height: 20),
                     const ProductCredits(),
                   ],
@@ -253,6 +256,8 @@ class GlobalSettingsDialog extends ConsumerWidget {
                       ),
                       const SizedBox(height: 16),
                       const _DeviceModelSelector(),
+                      const SizedBox(height: 16),
+                      const _FirmwareProfileSelector(),
                       const SizedBox(height: 20),
                       const ProductCredits(),
                     ],
@@ -537,6 +542,76 @@ class _DeviceModelSelector extends ConsumerWidget {
             );
           },
         ),
+      ],
+    );
+  }
+}
+
+class _FirmwareProfileSelector extends ConsumerWidget {
+  const _FirmwareProfileSelector();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(firmwareProfileProvider);
+    final preset = ref.watch(currentPresetStateProvider);
+    final effects = ref.watch(currentSelectedEffectsProvider);
+    final help = switch (profile) {
+      FirmwareProfile.unconfirmed =>
+        'Connection names cannot identify firmware. Confirm the installed version before writing User presets.',
+      FirmwareProfile.stock133 =>
+        'Stock 1.3.3 preset writes use backup and full readback verification.',
+      FirmwareProfile.pocketMasterCfw =>
+        'CFW 1.1.2: this editor reads only the stock preset subset. Save, rename, reorder and restore are paused because scenes, extra models and the native preset order are not yet preserved. A/B Chorus, Clone + IR and Global EQ can change the sound. Use the CFW editor for complete backup and editing.',
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('Pocket Master firmware', style: AppText.dialogBody),
+        const SizedBox(height: 6),
+        SonicSegmented<FirmwareProfile>(
+          value: profile,
+          isExpanded: true,
+          segments: const [
+            (value: FirmwareProfile.unconfirmed, label: 'Check'),
+            (value: FirmwareProfile.stock133, label: 'Stock 1.3.3'),
+            (value: FirmwareProfile.pocketMasterCfw, label: 'CFW 1.1.x'),
+          ],
+          onChanged: (value) async {
+            try {
+              await ref
+                  .read(connectionPrefsProvider)
+                  .saveFirmwareProfile(value);
+              if (context.mounted) {
+                ref.read(firmwareProfileProvider.notifier).state = value;
+              }
+            } catch (error) {
+              if (context.mounted) {
+                ref.read(presetLoadStatusProvider.notifier).state =
+                    'Could not save firmware choice: $error';
+              }
+            }
+          },
+        ),
+        const SizedBox(height: 8),
+        Text(help, style: AppText.uiHint),
+        if (profile == FirmwareProfile.pocketMasterCfw &&
+            preset?.isCloneMode == true &&
+            preset?.moduleStates['IR'] == true) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'Current preset: CFW plays the IR after a Clone. A full-rig capture can sound like two cabs; compare with IR off in the CFW editor.',
+            style: AppText.uiHint,
+          ),
+        ],
+        if (profile == FirmwareProfile.pocketMasterCfw &&
+            effects.values.any((id) => id == 106 || id == 107)) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'Current preset: A/B Chorus uses a different algorithm on CFW. Compare its Stereo option and consider a Flanger for the older sound.',
+            style: AppText.uiHint,
+          ),
+        ],
       ],
     );
   }

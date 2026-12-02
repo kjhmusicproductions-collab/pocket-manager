@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../device/device_model.dart';
+import '../device/firmware_profile.dart';
 import '../device/transport.dart';
 
 /// The connection the app should restore on the next launch.
@@ -24,6 +25,7 @@ class ConnectionPrefs {
   static const _transport = 'transport';
   static const _bleName = 'ble_name';
   static const _modelOverride = 'device_model_override';
+  static const _firmwareProfile = 'firmware_profile';
 
   /// The saved profile iff auto-connect is armed; else null. Returns null
   /// defensively for a BLE profile with no stored device name (never
@@ -86,6 +88,16 @@ class ConnectionPrefs {
       model == .pocketMaster ? 'pocketMaster' : 'smartBox',
     );
   }
+
+  FirmwareProfile get firmwareProfile =>
+      switch (_prefs.getString(_firmwareProfile)) {
+        'stock133' => FirmwareProfile.stock133,
+        'pocketMasterCfw' => FirmwareProfile.pocketMasterCfw,
+        _ => FirmwareProfile.unconfirmed,
+      };
+
+  Future<void> saveFirmwareProfile(FirmwareProfile profile) =>
+      _prefs.setString(_firmwareProfile, profile.name);
 }
 
 /// The app's [ConnectionPrefs]. Overridden in `main()` with a loaded

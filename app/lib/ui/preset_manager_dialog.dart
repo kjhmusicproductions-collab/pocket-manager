@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/preset_archive.dart';
 import '../model/preset_bundle.dart';
 import '../model/preset_ref.dart';
@@ -51,6 +52,8 @@ class PresetManagerDialog extends HookConsumerWidget {
     final storageAsync = ref.watch(presetStorageProvider);
     final status = ref.watch(presetLoadStatusProvider);
     final connected = ref.watch(connectionStateProvider);
+    final firmware = ref.watch(firmwareProfileProvider);
+    final stockWrites = canWriteCompletePreset(firmware);
     final dirty = ref.watch(presetModifiedProvider);
     final current = ref.watch(currentPresetProvider);
     Map<String, dynamic>? stored;
@@ -107,6 +110,13 @@ class PresetManagerDialog extends HookConsumerWidget {
           'Save writes the current User slot. Choose a destination below to duplicate or initialize; originals are backed up and verified.',
           style: AppText.uiHint,
         ),
+        if (!stockWrites) ...[
+          const SizedBox(height: 8),
+          Text(
+            '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot yet export its scenes or ten IR/Clone slots.',
+            style: AppText.uiHint.copyWith(color: Palette.info),
+          ),
+        ],
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -142,7 +152,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                   icon: Icons.inventory_2_outlined,
                   caption: 'Backup',
                   label: 'Backup all User presets and original IR/NAM files',
-                  onPressed: !busy.value
+                  onPressed: !busy.value && stockWrites
                       ? () => run(() => showPresetBackupDialog(context))
                       : null,
                 ),
@@ -188,14 +198,14 @@ class PresetManagerDialog extends HookConsumerWidget {
                 () async {
                   hardwareAction.value = (slot: target.value, clear: false);
                 },
-                enabled: connected && !dirty && current != null,
+                enabled: connected && stockWrites && !dirty && current != null,
               ),
               button(
                 'Initialize ${PresetRef(.user, target.value).label}',
                 () async {
                   hardwareAction.value = (slot: target.value, clear: true);
                 },
-                enabled: connected && !dirty,
+                enabled: connected && stockWrites && !dirty,
               ),
             ],
           ),
@@ -221,7 +231,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                     );
                     hardwareAction.value = null;
                   },
-                  enabled: connected && !dirty,
+                  enabled: connected && stockWrites && !dirty,
                   accent: true,
                 ),
                 button('Cancel replacement', () async {
@@ -442,7 +452,7 @@ class PresetManagerDialog extends HookConsumerWidget {
               await restoreUserArchive(ref, pending.value!);
               pending.value = null;
             },
-            enabled: connected && !dirty,
+            enabled: connected && stockWrites && !dirty,
             accent: true,
           ),
         ],

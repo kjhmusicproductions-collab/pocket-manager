@@ -125,6 +125,7 @@ class PresetRangeDialog extends HookConsumerWidget {
                             )).update((s) {
                               s['setlist'] = parsed;
                               s['useSetlist'] = loop.value;
+                              s['hideUnused'] = hide.value;
                             });
                             if (!context.mounted) return;
                             ref.read(activeSetlistProvider.notifier).state =

@@ -106,12 +106,39 @@ class TopBar extends HookConsumerWidget {
     final names = ref.watch(presetNamesProvider);
     final isModified = ref.watch(presetModifiedProvider);
 
+    final save = SonicIconButton(
+      icon: Icons.save,
+      label: 'Save current preset · Option-click for Save As',
+      size: isCompact ? 22 : 16,
+      padding: isCompact ? metrics.topBarIconPadding : const EdgeInsets.all(4),
+      onPressed: !isConnected || isLoading || current == null
+          ? null
+          : () async {
+              final name =
+                  ref.read(presetDraftNameProvider) ?? names[current] ?? '';
+              if (current.bank != .user ||
+                  !isModified ||
+                  name.isEmpty ||
+                  HardwareKeyboard.instance.isAltPressed) {
+                await showSavePresetDialog(context);
+              } else {
+                await savePreset(ref, current.number, name);
+              }
+            },
+    );
+    final manager = SonicIconButton(
+      icon: Icons.folder_copy_outlined,
+      label: 'Preset Manager',
+      padding: metrics.topBarIconPadding,
+      onPressed: isLoading ? null : () => showPresetManager(context),
+    );
     final well = (isConnected && current != null)
         ? _PresetWell(
             slot: current.label,
             name: ref.watch(presetDraftNameProvider) ?? names[current] ?? '',
             isModified: isModified,
             isCompact: isCompact,
+            saveButton: save,
             onPrevious: isLoading
                 ? null
                 : () => _stepPreset(context, ref, previous: true),
@@ -143,31 +170,6 @@ class TopBar extends HookConsumerWidget {
               );
             },
     );
-    final save = SonicIconButton(
-      icon: Icons.save,
-      label: 'Save current preset · Option-click for Save As',
-      padding: metrics.topBarIconPadding,
-      onPressed: !isConnected || isLoading || current == null
-          ? null
-          : () async {
-              final name =
-                  ref.read(presetDraftNameProvider) ?? names[current] ?? '';
-              if (current.bank != .user ||
-                  !isModified ||
-                  name.isEmpty ||
-                  HardwareKeyboard.instance.isAltPressed) {
-                await showSavePresetDialog(context);
-              } else {
-                await savePreset(ref, current.number, name);
-              }
-            },
-    );
-    final manager = SonicIconButton(
-      icon: Icons.folder_copy_outlined,
-      label: 'Preset Manager',
-      padding: metrics.topBarIconPadding,
-      onPressed: isLoading ? null : () => showPresetManager(context),
-    );
     return TopBarDragArea(
       child: SizedBox(
         height: metrics.topBarHeight,
@@ -176,7 +178,8 @@ class TopBar extends HookConsumerWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final width = constraints.maxWidth;
-              final showStatus = !isCompact && width >= 1200;
+              final showStatus =
+                  !isCompact && width >= (isDesktopWindow ? 1500 : 1200);
               final showConsole = kDebugMode && !isCompact && width >= 1280;
               final reserve =
                   math.max(
@@ -198,7 +201,10 @@ class TopBar extends HookConsumerWidget {
                   key: const ValueKey('preset-toolbar'),
                   width: toolbarWidth,
                   child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      manager,
+                      const SizedBox(width: 4),
                       Expanded(
                         child:
                             well ??
@@ -209,10 +215,6 @@ class TopBar extends HookConsumerWidget {
                               ),
                             ),
                       ),
-                      const SizedBox(width: 4),
-                      save,
-                      const SizedBox(width: 4),
-                      manager,
                     ],
                   ),
                 ),
@@ -315,12 +317,14 @@ class _PresetWell extends StatelessWidget {
     required this.name,
     required this.isModified,
     required this.isCompact,
+    this.saveButton,
     this.onRename,
     this.onPrevious,
     this.onNext,
   });
 
   final VoidCallback? onRename, onPrevious, onNext;
+  final Widget? saveButton;
   final String slot;
   final String name;
   final bool isModified;
@@ -342,7 +346,7 @@ class _PresetWell extends StatelessWidget {
           overflow: .ellipsis,
           style: AppText.presetTitle.copyWith(
             color: Palette.textPrimary,
-            fontSize: isCompact ? 16 : null,
+            fontSize: isCompact ? 14 : null,
             fontWeight: isModified ? FontWeight.w800 : FontWeight.w600,
           ),
         ),
@@ -353,7 +357,7 @@ class _PresetWell extends StatelessWidget {
       radius: 8,
       padding: EdgeInsets.symmetric(
         horizontal: isCompact ? 4 : 10,
-        vertical: 6,
+        vertical: isCompact ? 0 : 6,
       ),
       child: Row(
         mainAxisSize: .min,
@@ -366,11 +370,25 @@ class _PresetWell extends StatelessWidget {
               padding: const EdgeInsets.all(2),
               onPressed: onPrevious,
             ),
-          PresetSlotChip(slot),
-          if (name.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Flexible(child: nameBox),
-          ],
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: const Color(0x18FFFFFF),
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0x22FFFFFF)),
+              ),
+              child: Row(
+                children: [
+                  PresetSlotChip(slot),
+                  if (name.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Expanded(child: nameBox),
+                  ],
+                ],
+              ),
+            ),
+          ),
           if (!isCompact)
             SonicIconButton(
               icon: Icons.chevron_right,
@@ -386,6 +404,7 @@ class _PresetWell extends StatelessWidget {
             padding: const EdgeInsets.all(4),
             onPressed: onRename,
           ),
+          ?saveButton,
         ],
       ),
     );

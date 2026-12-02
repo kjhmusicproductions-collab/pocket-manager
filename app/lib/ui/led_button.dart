@@ -79,10 +79,10 @@ class LedButton extends HookWidget {
                     AnimatedContainer(
                       duration: MediaQuery.disableAnimationsOf(context)
                           ? Duration.zero
-                          : const Duration(milliseconds: 120),
+                          : const Duration(milliseconds: 100),
                       transform: Matrix4.translationValues(
                         0,
-                        pressed.value ? 1 : 0,
+                        (pressed.value || isOn) ? 2.0 : 0,
                         0,
                       ),
                       width: height * 0.50,
@@ -92,24 +92,41 @@ class LedButton extends HookWidget {
                         border: Border.all(
                           color: hover.value
                               ? Palette.textPrimary
-                              : const Color(0xFF777B7C),
+                              : (isOn
+                                    ? const Color(0xFF55595A)
+                                    : const Color(0xFF777B7C)),
+                          width: isOn ? 1.5 : 1.0,
                         ),
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
-                          colors: [
-                            Color(0xFFD3D5D2),
-                            Color(0xFF8A9091),
-                            Color(0xFFE0E0D8),
-                          ],
+                          colors: isOn
+                              ? const [
+                                  Color(0xFF888B8A),
+                                  Color(0xFF5A5E5F),
+                                  Color(0xFF909493),
+                                ]
+                              : const [
+                                  Color(0xFFD3D5D2),
+                                  Color(0xFF8A9091),
+                                  Color(0xFFE0E0D8),
+                                ],
                         ),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x77000000),
-                            offset: Offset(0, 2),
-                            blurRadius: 3,
-                          ),
-                        ],
+                        boxShadow: isOn
+                            ? const [
+                                BoxShadow(
+                                  color: Color(0x99000000),
+                                  offset: Offset(0, 0.5),
+                                  blurRadius: 1.5,
+                                ),
+                              ]
+                            : const [
+                                BoxShadow(
+                                  color: Color(0x77000000),
+                                  offset: Offset(0, 2),
+                                  blurRadius: 3,
+                                ),
+                              ],
                       ),
                       child: Center(
                         child: Container(
@@ -117,11 +134,20 @@ class LedButton extends HookWidget {
                           height: height * 0.36,
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            border: Border.all(color: const Color(0xFFEBECE8)),
-                            gradient: const LinearGradient(
+                            border: Border.all(
+                              color: isOn
+                                  ? const Color(0xFF999D9C)
+                                  : const Color(0xFFEBECE8),
+                            ),
+                            gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
-                              colors: [Color(0xFFCFD2CE), Color(0xFF969C9B)],
+                              colors: isOn
+                                  ? const [Color(0xFF6B706F), Color(0xFF858A89)]
+                                  : const [
+                                      Color(0xFFCFD2CE),
+                                      Color(0xFF969C9B),
+                                    ],
                             ),
                           ),
                         ),

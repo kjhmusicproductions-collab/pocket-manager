@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sonicmaster/device/device_model.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/state/connection_prefs.dart';
 
@@ -19,6 +20,19 @@ void main() {
 
     expect(prefs.autoConnectProfile, isNull);
   });
+
+  test(
+    'firmware choice is explicit and persists independently of connection',
+    () async {
+      final prefs = await makePrefs();
+      expect(prefs.firmwareProfile, FirmwareProfile.unconfirmed);
+      await prefs.saveFirmwareProfile(FirmwareProfile.pocketMasterCfw);
+      final reopened = ConnectionPrefs(await SharedPreferences.getInstance());
+      expect(reopened.firmwareProfile, FirmwareProfile.pocketMasterCfw);
+      await reopened.saveFirmwareProfile(FirmwareProfile.stock133);
+      expect(prefs.firmwareProfile, FirmwareProfile.stock133);
+    },
+  );
 
   test('saveProfile(usb) arms auto-connect with no BLE name', () async {
     final prefs = await makePrefs();

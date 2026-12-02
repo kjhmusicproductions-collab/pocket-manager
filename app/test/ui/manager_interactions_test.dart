@@ -37,12 +37,14 @@ class _Service extends DeviceService {
   _Service() : super(_Transport());
   final frames = <String>[];
   bool ack = true;
+  bool reportPresetIndex = true;
   int indexReads = 0;
   @override
   Future<String?> requestPresetIndex({
     Duration timeout = const Duration(seconds: 1),
   }) async {
     indexReads++;
+    if (!reportPresetIndex) return null;
     return '8080F0000100010000000601020403000A00000000000000F7';
   }
 
@@ -191,7 +193,7 @@ void main() {
   testWidgets(
     'Top-bar Next wraps the active setlist and preserves the unsaved guard',
     (tester) async {
-      final service = _Service();
+      final service = _Service()..reportPresetIndex = false;
       final container = await pumpPage(
         tester,
         size: const Size(1280, 800),
@@ -303,16 +305,18 @@ void main() {
     await tester.tap(find.widgetWithText(SonicButton, 'Cancel'));
     await tester.pumpAndSettle();
   });
-  testWidgets('工具列 Save 在 Manager 左側、齒輪在右側，Import/Export 收進 Manager', (
-    tester,
-  ) async {
+  testWidgets('工具列 Manager 在左、Save 在 Rename 右側，齒輪在右側', (tester) async {
     await pumpPage(tester, size: const Size(1280, 800));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.file_upload), findsNothing);
     expect(find.byIcon(Icons.file_download), findsNothing);
     expect(
-      tester.getCenter(find.byIcon(Icons.save)).dx,
-      lessThan(tester.getCenter(find.byIcon(Icons.folder_copy_outlined)).dx),
+      tester.getCenter(find.byIcon(Icons.folder_copy_outlined)).dx,
+      lessThan(tester.getCenter(find.byIcon(Icons.save)).dx),
+    );
+    expect(
+      tester.getCenter(find.byIcon(Icons.edit_outlined)).dx,
+      lessThan(tester.getCenter(find.byIcon(Icons.save)).dx),
     );
     expect(
       tester.getCenter(find.byIcon(Icons.settings_outlined)).dx,

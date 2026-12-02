@@ -18,7 +18,7 @@ import '../support/page_harness.dart';
 
 void main() {
   testWidgets(
-    'help stays in footer, expires after 12 seconds and clears on exit',
+    'help stays in footer, expires after 10 seconds and clears on exit',
     (tester) async {
       PackageInfo.setMockInitialValues(
         appName: 'Pocket Manager',
@@ -63,7 +63,14 @@ void main() {
         isFalse,
       );
       expect(find.text('Backup exported'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 12));
+      final glass = tester.widget<SonicSurface>(
+        find.descendant(
+          of: find.byType(AppFooter),
+          matching: find.byType(SonicSurface),
+        ),
+      );
+      expect(glass.frosted, isTrue);
+      await tester.pump(const Duration(milliseconds: 9350));
       expect(tips.value, isNull);
       await mouse.moveTo(const Offset(700, 500));
       await mouse.moveTo(tester.getCenter(find.byKey(const Key('target'))));

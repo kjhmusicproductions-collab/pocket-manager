@@ -23,9 +23,14 @@ Future<bool?> showSlotMoveDialog(
   BuildContext context, {
   required int source,
   required int boundary,
+  List<int>? visibleSlots,
 }) => showSonicDialog<bool>(
   context: context,
-  builder: (_) => SlotMoveDialog(source: source, boundary: boundary),
+  builder: (_) => SlotMoveDialog(
+    source: source,
+    boundary: boundary,
+    visibleSlots: visibleSlots,
+  ),
 );
 
 class SlotMoveDialog extends HookConsumerWidget {
@@ -33,9 +38,11 @@ class SlotMoveDialog extends HookConsumerWidget {
     super.key,
     required this.source,
     required this.boundary,
+    this.visibleSlots,
   });
   final int source;
   final int boundary;
+  final List<int>? visibleSlots;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -44,12 +51,19 @@ class SlotMoveDialog extends HookConsumerWidget {
     final names = ref.watch(presetNamesProvider);
     final dirty = ref.watch(presetModifiedProvider);
     final status = ref.watch(presetLoadStatusProvider);
-    final mapping = planSlotMove(source, boundary);
+    final mapping = visibleSlots == null
+        ? planSlotMove(source, boundary)
+        : planVisibleSlotMove(source, boundary, visibleSlots!);
     if (mapping.isEmpty) return const SizedBox();
     final destination = mapping.keys.first;
     Future<void> move() async {
       busy.value = true;
-      final ok = await movePresetSlots(ref, source, boundary);
+      final ok = await movePresetSlots(
+        ref,
+        source,
+        boundary,
+        visibleSlots: visibleSlots,
+      );
       if (!context.mounted) return;
       busy.value = false;
       if (ok) {
@@ -88,7 +102,9 @@ class SlotMoveDialog extends HookConsumerWidget {
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          'The other presets shift by one slot. ${mapping.length} device slots will change; names and settings move together.',
+                          visibleSlots == null
+                              ? 'The other presets shift by one slot. ${mapping.length} device slots will change; names and settings move together.'
+                              : 'Visible presets shift in order. ${mapping.length} device slots will change; hidden slots stay unchanged. Names and settings move together.',
                           style: AppText.uiBody,
                         ),
                         const SizedBox(height: 10),

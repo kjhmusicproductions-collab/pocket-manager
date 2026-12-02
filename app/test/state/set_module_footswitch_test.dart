@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/decoded_preset_state.dart';
 import 'package:sonicmaster/protocol/footswitch_frame.dart';
@@ -68,11 +69,15 @@ Future<WidgetRef> _pumpRef(
 void main() {
   Future<(_SendSpy, ProviderContainer, WidgetRef)> setup(
     WidgetTester tester,
-    DecodedPresetState initial,
-  ) async {
+    DecodedPresetState initial, {
+    FirmwareProfile firmware = FirmwareProfile.stock133,
+  }) async {
     final service = _SendSpy();
     final container = ProviderContainer(
-      overrides: [deviceServiceProvider.overrideWith((_) => service)],
+      overrides: [
+        deviceServiceProvider.overrideWith((_) => service),
+        firmwareProfileProvider.overrideWith((_) => firmware),
+      ],
     );
 
     addTearDown(container.dispose);
@@ -87,6 +92,18 @@ void main() {
       FootswitchFrame.build(moduleId: module, isFs2: isFs2, isOn: true);
   String off(int module, {required bool isFs2}) =>
       FootswitchFrame.build(moduleId: module, isFs2: isFs2, isOn: false);
+
+  testWidgets('CFW preset footswitch edits remain read-only', (tester) async {
+    final (service, container, ref) = await setup(
+      tester,
+      _state(),
+      firmware: FirmwareProfile.pocketMasterCfw,
+    );
+    await setModuleFootswitch(ref, 1, .fs2);
+    expect(service.sent, isEmpty);
+    expect(container.read(presetModifiedProvider), isFalse);
+    expect(container.read(presetLoadStatusProvider), contains('CFW'));
+  });
 
   testWidgets('claiming FS2 (was broken) sends the FS2-ON write', (
     tester,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_service.dart';
+import '../device/firmware_profile.dart';
 import '../device/preset_session.dart';
 import '../model/chain_order.dart';
 import '../model/data_assets.dart';
@@ -58,6 +59,14 @@ final presetLoadingProvider = StateProvider<bool>((ref) => false);
 
 /// True once the current preset has unsaved edits (the `*` marker).
 final presetModifiedProvider = StateProvider<bool>((ref) => false);
+
+bool _canEditPreset(WidgetRef ref) {
+  final firmware = ref.read(firmwareProfileProvider);
+  if (canWriteCompletePreset(firmware)) return true;
+  ref.read(presetLoadStatusProvider.notifier).state =
+      completePresetWriteBlockReason(firmware);
+  return false;
+}
 
 /// Imported name is an edit draft; never rename a stored slot before saving.
 final presetDraftNameProvider = StateProvider<String?>((ref) => null);
@@ -394,6 +403,7 @@ Future<void> refreshCloneNames(WidgetRef ref) async {
 /// Changes [moduleId]'s effect to [effectId] (`0407`), then re-reads state
 /// (the new effect has different params).
 Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
@@ -419,6 +429,7 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
 
 /// Turns [moduleId] on/off (`0409`), optimistically updating the module state.
 Future<void> toggleModule(WidgetRef ref, int moduleId, bool isOn) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
@@ -454,6 +465,7 @@ Future<void> toggleModule(WidgetRef ref, int moduleId, bool isOn) async {
 /// Reorders the signal chain (`0404`) to [newGroups] (collapsed 6-group form,
 /// e.g. from a drag), optimistically updating `chainOrder`. No-op mid-load.
 Future<void> reorderChain(WidgetRef ref, List<List<String>> newGroups) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
@@ -499,6 +511,7 @@ Future<void> setParameter(
   int algId,
   num value,
 ) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
@@ -536,6 +549,12 @@ Future<void> setParameter(
 /// Brackets its device I/O with [presetLoadingProvider] so it serializes
 /// against loads/edits (the wire ACK carries no correlation id).
 Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
+  final firmware = ref.read(firmwareProfileProvider);
+  if (!canWriteCompletePreset(firmware)) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        completePresetWriteBlockReason(firmware);
+    return false;
+  }
   if (ref.read(presetLoadingProvider) || !ref.read(connectionStateProvider)) {
     return false;
   }
@@ -593,6 +612,7 @@ final globalVolumeProvider = StateProvider<int>((ref) => 75);
 /// Sets the current preset's volume (`0402`, 0–100), optimistically updating the
 /// decoded state and marking the preset modified. No-op mid-load.
 Future<void> setPresetVolume(WidgetRef ref, int value) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
@@ -631,6 +651,7 @@ const presetBpmMax = 260;
 /// marking the preset modified. Unlike volume, BPM has no captured command —
 /// the frame is synthesized (`0402` field 2, 16-bit LE). No-op mid-load.
 Future<void> setPresetBpm(WidgetRef ref, int value) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final bpm = value.clamp(presetBpmMin, presetBpmMax);
@@ -668,6 +689,7 @@ Future<void> setModuleFootswitch(
   int moduleId,
   FootswitchAssignment assignment,
 ) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final bit = 1 << moduleId;
@@ -1137,6 +1159,7 @@ Future<void> factoryReset(WidgetRef ref) async {
 /// is needed for the decoded state to be correct. `isCloneMode` is flipped
 /// optimistically first so the toggle responds immediately. No-op mid-load.
 Future<void> setAmpMode(WidgetRef ref, bool isClone) async {
+  if (!_canEditPreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;

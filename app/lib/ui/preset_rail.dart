@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/command_library.dart';
 import '../model/preset_ref.dart';
 import '../model/slot_move.dart';
@@ -93,52 +94,57 @@ class PresetChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final n = name;
 
-    return MouseRegion(
-      cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      child: Opacity(
-        opacity: isEnabled ? 1 : 0.4,
-        child: GestureDetector(
-          onTap: isEnabled ? onTap : null,
-          child: Container(
-            width: double.infinity,
-            margin: const EdgeInsets.only(bottom: 3),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(4),
-              color: isSelected
-                  ? const Color(0x33FF6B35)
-                  : Color(0xFFFFFFFF).withValues(alpha: 0.05),
-              border: Border.all(
-                color: isSelected ? Palette.accent : Color(0x00000000),
+    return SonicTip(
+      message: (n != null && n.isNotEmpty)
+          ? '$slot · $n — Click to load${onRename == null ? '' : ' · double-click the name to rename'}'
+          : '$slot — Click to load',
+      child: MouseRegion(
+        cursor: isEnabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
+        child: Opacity(
+          opacity: isEnabled ? 1 : 0.4,
+          child: GestureDetector(
+            onTap: isEnabled ? onTap : null,
+            child: Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 3),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(4),
+                color: isSelected
+                    ? const Color(0x33FF6B35)
+                    : Color(0xFFFFFFFF).withValues(alpha: 0.05),
+                border: Border.all(
+                  color: isSelected ? Palette.accent : Color(0x00000000),
+                ),
               ),
-            ),
-            child: Row(
-              children: [
-                PresetSlotChip(slot),
-                if ((n != null && n.isNotEmpty) || nameEditor != null) ...[
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child:
-                        nameEditor ??
-                        GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: isEnabled ? onTap : null,
-                          onDoubleTap: isEnabled ? onRename : null,
-                          child: Semantics(
-                            label: n,
-                            child: Text(
-                              n ?? '',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: _railStyle(14),
+              child: Row(
+                children: [
+                  PresetSlotChip(slot),
+                  if ((n != null && n.isNotEmpty) || nameEditor != null) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child:
+                          nameEditor ??
+                          GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: isEnabled ? onTap : null,
+                            onDoubleTap: isEnabled ? onRename : null,
+                            child: Semantics(
+                              label: n,
+                              child: Text(
+                                n ?? '',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: _railStyle(14),
+                              ),
                             ),
                           ),
-                        ),
-                  ),
-                ] else
-                  const Spacer(),
-                ?trailing,
-              ],
+                    ),
+                  ] else
+                    const Spacer(),
+                  ?trailing,
+                ],
+              ),
             ),
           ),
         ),
@@ -372,8 +378,8 @@ class RailControls extends ConsumerWidget {
               Expanded(
                 child: SonicButton(
                   label: ref.watch(useSetlistProvider)
-                      ? 'Loop · On'
-                      : 'Setlist loop · Off',
+                      ? 'Setlist Range · On'
+                      : 'Setlist Range · Off',
                   isAccent: ref.watch(useSetlistProvider),
                   onPressed: ref.watch(presetLoadingProvider)
                       ? null
@@ -508,6 +514,7 @@ class PresetChipColumn extends HookConsumerWidget {
       () => {for (final preset in PresetRef.all()) preset: GlobalKey()},
     );
     final hideUnused = ref.watch(hideUnusedPresetsProvider);
+    final firmware = ref.watch(firmwareProfileProvider);
     final activeSlots = ref.watch(activeSetlistProvider);
     final slots = PresetRef.all()
         .where(
@@ -520,12 +527,13 @@ class PresetChipColumn extends HookConsumerWidget {
         )
         .toList();
     // 搜尋結果省略了中間槽位，無法明確表達順移範圍；清除搜尋後再拖曳。
+    // Hide 或 Setlist Range 開啟時仍允許依實際槽位編號拖曳排序。
     final canDrag =
         connected &&
         !loading &&
         tab == PresetBank.user &&
-        query.trim().isEmpty &&
-        !hideUnused;
+        canWriteCompletePreset(firmware) &&
+        query.trim().isEmpty;
     useEffect(() {
       if (dragging.value == null) return null;
       final timer = Timer.periodic(const Duration(milliseconds: 40), (_) {
@@ -565,7 +573,7 @@ class PresetChipColumn extends HookConsumerWidget {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        for (final preset in slots)
+        for (final (index, preset) in slots.indexed)
           _EditableSlotRow(
             positionKey: rowPositions[preset]!,
             key: ValueKey(preset),
@@ -575,6 +583,13 @@ class PresetChipColumn extends HookConsumerWidget {
             selected: preset == current,
             enabled: connected && !loading,
             draggable: canDrag,
+            visibleSlots: hideUnused
+                ? List<int>.unmodifiable(slots.map((slot) => slot.number))
+                : null,
+            moveUpBoundary: index == 0 ? null : slots[index - 1].number - 1,
+            moveDownBoundary: index == slots.length - 1
+                ? null
+                : slots[index + 1].number,
             lineBefore: boundary.value == preset.number - 1,
             lineAfter: preset == slots.last && boundary.value == preset.number,
             onPick: () => onPick(preset),
@@ -591,11 +606,23 @@ class PresetChipColumn extends HookConsumerWidget {
             onDrop: (source) {
               final at = boundary.value;
               boundary.value = null;
-              if (at != null && planSlotMove(source.number, at).isNotEmpty) {
+              final mapping = at == null
+                  ? const <int, int>{}
+                  : hideUnused
+                  ? planVisibleSlotMove(
+                      source.number,
+                      at,
+                      slots.map((slot) => slot.number).toList(),
+                    )
+                  : planSlotMove(source.number, at);
+              if (mapping.isNotEmpty) {
                 showSlotMoveDialog(
                   context,
                   source: source.number,
-                  boundary: at,
+                  boundary: at!,
+                  visibleSlots: hideUnused
+                      ? List<int>.unmodifiable(slots.map((slot) => slot.number))
+                      : null,
                 );
               }
             },
@@ -614,6 +641,9 @@ class _EditableSlotRow extends HookConsumerWidget {
     required this.selected,
     required this.enabled,
     required this.draggable,
+    required this.visibleSlots,
+    required this.moveUpBoundary,
+    required this.moveDownBoundary,
     required this.lineBefore,
     required this.lineAfter,
     required this.onPick,
@@ -626,6 +656,8 @@ class _EditableSlotRow extends HookConsumerWidget {
   final PresetRef preset;
   final String? name;
   final bool selected, enabled, draggable, lineBefore, lineAfter;
+  final List<int>? visibleSlots;
+  final int? moveUpBoundary, moveDownBoundary;
   final VoidCallback onPick, onStart, onEnd;
   final void Function(Offset position, bool before) onHover;
   final ValueChanged<PresetRef> onDrop;
@@ -638,6 +670,12 @@ class _EditableSlotRow extends HookConsumerWidget {
     final controller = useTextEditingController();
     final boxKey = positionKey;
     void beginRename() {
+      final firmware = ref.read(firmwareProfileProvider);
+      if (!canWriteCompletePreset(firmware)) {
+        ref.read(presetLoadStatusProvider.notifier).state =
+            completePresetWriteBlockReason(firmware);
+        return;
+      }
       if (!enabled ||
           preset.bank != PresetBank.user ||
           ref.read(presetModifiedProvider)) {
@@ -731,21 +769,27 @@ class _EditableSlotRow extends HookConsumerWidget {
                               event.logicalKey == LogicalKeyboardKey.arrowDown;
                           if (!up && !down) return KeyEventResult.ignored;
                           final boundary = up
-                              ? preset.number - 2
-                              : preset.number + 1;
-                          if (boundary >= 0 && boundary <= 50) {
+                              ? moveUpBoundary
+                              : moveDownBoundary;
+                          if (boundary != null) {
                             showSlotMoveDialog(
                               context,
                               source: preset.number,
                               boundary: boundary,
+                              visibleSlots: visibleSlots,
                             );
                           }
                           return KeyEventResult.handled;
                         },
                         child: SonicTip(
-                          message: draggable
-                              ? 'Drag this grip to reorder; other presets shift. Alt + Up/Down moves one slot.'
-                              : 'Connect a device, clear search and show all User slots to reorder. Wait for any operation to finish.',
+                          message:
+                              !canWriteCompletePreset(
+                                ref.watch(firmwareProfileProvider),
+                              )
+                              ? 'CFW uses its own preset order. Confirm Stock 1.3.3 in Settings for this grip, or reorder in the CFW editor.'
+                              : draggable
+                              ? 'Drag this grip to reorder. With Hide on, only visible slots move. Alt + Up/Down moves one visible slot.'
+                              : 'Connect a device, clear search and wait for the current operation before reordering.',
                           child: Semantics(
                             label:
                                 'Drag ${preset.label} to reorder. Alt plus Up or Down moves one slot.',

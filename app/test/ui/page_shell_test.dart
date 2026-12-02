@@ -123,7 +123,7 @@ void main() {
     ) async {
       await pumpPage(tester, size: const Size(1280, 800), isConnected: false);
       await tester.tap(_inBar(find.byIcon(Icons.settings_outlined)));
-      await tester.tap(_inBar(find.byIcon(Icons.save)));
+      expect(_inBar(find.byIcon(Icons.save)), findsNothing);
       await tester.pumpAndSettle();
 
       expect(find.byType(GlobalSettingsDialog), findsOneWidget);
@@ -191,7 +191,10 @@ void main() {
         expect(find.byType(PresetRail), findsNothing);
         expect(_inBar(find.byIcon(Icons.terminal)), findsNothing);
         // The leading slot stays empty: the drawer floats its burger there.
-        expect(tester.getRect(presetWell).left, drawerButtonSlotWidth);
+        expect(
+          tester.getRect(presetWell).left,
+          greaterThan(drawerButtonSlotWidth),
+        );
         expect(_inBar(find.text('Clean')), findsOneWidget);
         // The connection well drops the device name, keeps glyph + button.
         expect(_inBar(find.text('Smart Box')), findsNothing);

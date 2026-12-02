@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_model.dart';
 import '../device/device_service.dart';
+import '../device/firmware_profile.dart';
 import '../device/transport.dart';
 import '../device/transport_factory.dart';
 import '../model/device_capabilities.dart';
@@ -44,6 +45,11 @@ final inboundProvider = StreamProvider<InboundMessage>(
 
 /// Whether a device connection is currently open (set by the UI on connect).
 final connectionStateProvider = StateProvider<bool>((ref) => false);
+
+/// User-confirmed firmware; MIDI and BLE names cannot identify CFW.
+final firmwareProfileProvider = StateProvider<FirmwareProfile>(
+  (ref) => FirmwareProfile.unconfirmed,
+);
 
 /// The last BLE device name connected to (for auto-reconnect on a drop).
 final lastBleTargetProvider = StateProvider<String?>((ref) => null);

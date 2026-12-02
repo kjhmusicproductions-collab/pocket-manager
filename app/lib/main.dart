@@ -85,10 +85,12 @@ Future<void> main() async {
   final localStorage = PresetStorage(await SharedPreferences.getInstance());
   List<int>? storedSetlist;
   var useStoredSetlist = false;
+  var hideUnusedPresets = false;
   try {
     final stored = localStorage.read();
     storedSetlist = (stored['setlist'] as List?)?.cast<int>();
     useStoredSetlist = stored['useSetlist'] == true;
+    hideUnusedPresets = stored['hideUnused'] == true;
   } catch (_) {
     /* Preserve corrupt storage for recovery; do not overwrite it. */
   }
@@ -96,8 +98,10 @@ Future<void> main() async {
     ProviderScope(
       overrides: [
         connectionPrefsProvider.overrideWithValue(prefs),
+        firmwareProfileProvider.overrideWith((_) => prefs.firmwareProfile),
         presetStorageProvider.overrideWith((_) => localStorage),
         useSetlistProvider.overrideWith((_) => useStoredSetlist),
+        hideUnusedPresetsProvider.overrideWith((_) => hideUnusedPresets),
         if (storedSetlist != null)
           activeSetlistProvider.overrideWith((_) => storedSetlist!),
         // Seed the manual model override from the persisted value so a device

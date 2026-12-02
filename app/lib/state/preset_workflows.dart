@@ -1,11 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../device/preset_session.dart';
 import '../device/preset_transaction.dart';
 import '../model/preset_json.dart';
 import '../model/preset_naming.dart';
 import '../model/preset_ref.dart';
 import '../protocol/preset_name_codec.dart';
+import 'device_providers.dart';
 import 'names_providers.dart';
 import 'preset_providers.dart';
 import 'preset_storage.dart';
@@ -74,6 +76,10 @@ Future<String> writePresetTargets(
   Map<PresetRef, String>? verifiedNames,
   Map<int, PresetSnapshot> originalSnapshots = const {},
 }) async {
+  final firmware = ref.read(firmwareProfileProvider);
+  if (!canWriteCompletePreset(firmware)) {
+    throw StateError(completePresetWriteBlockReason(firmware));
+  }
   session.requireSupportedModel();
   final storage = await ref.read(presetStorageProvider.future);
   await storage.update((state) {

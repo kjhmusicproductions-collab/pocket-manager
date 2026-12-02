@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../device/preset_rename.dart';
 import '../device/preset_session.dart';
 import '../device/preset_transaction.dart';
@@ -52,6 +53,11 @@ Future<void> exportPreset(WidgetRef ref) async {
     final snapshot = await session.capture(name);
     final doc = snapshot.document;
     doc['sourceDevice'] = ref.read(effectiveDeviceModelProvider).name;
+    final firmware = ref.read(firmwareProfileProvider);
+    doc['sourceFirmwareProfile'] = firmware.name;
+    if (firmware != FirmwareProfile.stock133) {
+      doc['presetCompleteness'] = 'stock-subset-diagnostic-only';
+    }
     doc['externalAssets'] = [
       for (final fx in importedPresetFromJson(doc, data).selectedEffects.values)
         if ((fx >= 416 && fx <= 420) || (fx >= 901 && fx <= 905))
@@ -68,8 +74,9 @@ Future<void> exportPreset(WidgetRef ref) async {
       extensions: const ['json'],
     );
     if (path != null) {
-      status.state =
-          'Exported current edits to $path (custom IR/NAM audio is not embedded)';
+      status.state = firmware == FirmwareProfile.stock133
+          ? 'Exported current edits to $path (custom IR/NAM audio is not embedded)'
+          : 'Exported stock-compatible diagnostic data to $path. CFW scenes, extra models, IR/Clone data and global settings are not included; do not restore this as a complete preset.';
     }
   } catch (e) {
     status.state = 'Export failed: $e';
@@ -82,6 +89,12 @@ Future<void> exportPreset(WidgetRef ref) async {
 /// and refuses incomplete/unavailable commands before mutating the hardware.
 Future<void> importPreset(WidgetRef ref) async {
   if (ref.read(presetLoadingProvider) || !ref.read(connectionStateProvider)) {
+    return;
+  }
+  final firmware = ref.read(firmwareProfileProvider);
+  if (!canWriteCompletePreset(firmware)) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        completePresetWriteBlockReason(firmware);
     return;
   }
   if (ref.read(presetModifiedProvider)) {
@@ -104,6 +117,15 @@ Future<void> importPreset(WidgetRef ref) async {
     final bytes = res?.files.single.bytes;
     if (bytes == null) return;
     final doc = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    if (doc['presetCompleteness'] == 'stock-subset-diagnostic-only') {
+      throw const FormatException(
+        'This export is diagnostic only and cannot be reimported as a complete preset.',
+      );
+    }
+    final firmware = ref.read(firmwareProfileProvider);
+    if (!canWriteCompletePreset(firmware)) {
+      throw StateError(completePresetWriteBlockReason(firmware));
+    }
     final imported = importedPresetFromJson(doc, data);
     final session = PresetSession(
       ref.read(deviceServiceProvider),
@@ -135,13 +157,26 @@ Future<void> importPreset(WidgetRef ref) async {
 
 /// 實體槽位採連續插入排序。所有原始內容先備份，之後才開始寫入。
 /// 韌體沒有原子交易，因此失敗時停止，讓使用者依備份逐槽復原。
-Future<bool> movePresetSlots(WidgetRef ref, int source, int boundary) async {
+Future<bool> movePresetSlots(
+  WidgetRef ref,
+  int source,
+  int boundary, {
+  List<int>? visibleSlots,
+}) async {
+  final firmware = ref.read(firmwareProfileProvider);
+  if (!canWriteCompletePreset(firmware)) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        completePresetWriteBlockReason(firmware);
+    return false;
+  }
   if (ref.read(presetLoadingProvider) ||
       !ref.read(connectionStateProvider) ||
       ref.read(presetModifiedProvider)) {
     return false;
   }
-  final mapping = planSlotMove(source, boundary);
+  final mapping = visibleSlots == null
+      ? planSlotMove(source, boundary)
+      : planVisibleSlotMove(source, boundary, visibleSlots);
   if (mapping.isEmpty) return true;
   final data = ref.read(dataAssetsProvider).valueOrNull;
   if (data == null) return false;
@@ -233,6 +268,12 @@ Future<bool> renamePresetSlot(
   PresetRef target,
   String name,
 ) async {
+  final firmware = ref.read(firmwareProfileProvider);
+  if (!canWriteCompletePreset(firmware)) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        completePresetWriteBlockReason(firmware);
+    return false;
+  }
   if (target.bank != .user ||
       ref.read(presetLoadingProvider) ||
       ref.read(presetModifiedProvider) ||

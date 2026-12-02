@@ -23,11 +23,11 @@ void main() {
         size.width / 2,
       );
       final controls = [
+        Icons.folder_copy_outlined,
         Icons.chevron_left,
         Icons.chevron_right,
         Icons.edit_outlined,
         Icons.save,
-        Icons.folder_copy_outlined,
       ];
       final positions = controls
           .map(
@@ -51,7 +51,7 @@ void main() {
               ),
             )
             .dx,
-        greaterThan(positions.first),
+        greaterThan(positions[1]),
       );
       expect(
         tester
@@ -62,7 +62,7 @@ void main() {
               ),
             )
             .dx,
-        lessThan(positions[1]),
+        lessThan(positions[2]),
       );
       expect(
         tester.getCenter(find.byIcon(Icons.settings_outlined)).dx,

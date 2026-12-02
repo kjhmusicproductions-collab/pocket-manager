@@ -1219,11 +1219,31 @@ class SonicTip extends HookWidget {
       target = TooltipVisibility(
         visible: footer == null,
         child: Tooltip(
-          message: message,
+          richMessage: WidgetSpan(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 280),
+              child: SonicSurface(
+                frosted: true,
+                radius: 8,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
+                child: Text(
+                  message,
+                  style: AppText.hoverTip.copyWith(color: Palette.textPrimary),
+                ),
+              ),
+            ),
+          ),
           triggerMode: TooltipTriggerMode.manual,
           excludeFromSemantics: true,
-          textStyle: AppText.hoverTip,
+          padding: EdgeInsets.zero,
+          decoration: const BoxDecoration(color: Color(0x00000000)),
           waitDuration: const Duration(milliseconds: 600),
+          showDuration: const Duration(seconds: 10),
+          preferBelow: true,
+          verticalOffset: 20,
           child: target,
         ),
       );
@@ -1233,7 +1253,7 @@ class SonicTip extends HookWidget {
         delay.value = Timer(const Duration(milliseconds: 600), () {
           if (footer != null) footer.value = message;
         });
-        expiry.value = Timer(const Duration(seconds: 12), () {
+        expiry.value = Timer(const Duration(seconds: 10), () {
           if (footer?.value == message) footer?.value = null;
           if (footer == null) Tooltip.dismissAllToolTips();
         });

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/main.dart';
 import 'package:sonicmaster/model/decoded_preset_state.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
@@ -97,6 +98,7 @@ Future<ProviderContainer> pumpPage(
   final container = ProviderContainer(
     overrides: [
       connectionPrefsProvider.overrideWithValue(prefs),
+      firmwareProfileProvider.overrideWith((_) => FirmwareProfile.stock133),
       deviceServiceProvider.overrideWith((ref) {
         final service = DeviceService(SilentTransport())..startListening();
 

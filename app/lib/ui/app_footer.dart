@@ -63,14 +63,35 @@ class AppFooter extends HookWidget {
                   Expanded(
                     child: ValueListenableBuilder<String?>(
                       valueListenable: tips,
-                      builder: (_, tip, _) => Text(
-                        tip ?? 'Move over a control for tips',
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        textAlign: TextAlign.right,
-                        style: AppText.hoverTip.copyWith(
-                          color: Palette.textMuted,
-                        ),
+                      builder: (_, tip, _) => Align(
+                        alignment: Alignment.centerRight,
+                        child: tip == null
+                            ? Text(
+                                'Move over a control for tips',
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: AppText.hoverTip.copyWith(
+                                  color: Palette.textMuted,
+                                ),
+                              )
+                            : SonicSurface(
+                                frosted: true,
+                                radius: 8,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 5,
+                                ),
+                                child: Text(
+                                  tip,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.right,
+                                  style: AppText.hoverTip.copyWith(
+                                    color: Palette.textMuted,
+                                  ),
+                                ),
+                              ),
                       ),
                     ),
                   ),
