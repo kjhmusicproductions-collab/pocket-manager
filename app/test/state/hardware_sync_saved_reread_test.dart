@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/data_assets.dart';
 import 'package:sonicmaster/model/decoded_preset_state.dart';
@@ -96,6 +97,7 @@ void main() {
       final service = _DelayedDumpService();
       final container = ProviderContainer(
         overrides: [
+          firmwareProfileProvider.overrideWith((_) => FirmwareProfile.stock133),
           deviceServiceProvider.overrideWith((_) => service),
           dataAssetsProvider.overrideWith((_) => data!),
           connectionStateProvider.overrideWith((_) => true),

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
 import 'package:sonicmaster/model/preset_setlist.dart';
@@ -190,6 +191,45 @@ void main() {
       });
     }
   }
+  testWidgets('CFW pauses remembered stock setlist routing', (tester) async {
+    final service = _Service();
+    final container = await pumpPage(
+      tester,
+      size: const Size(1280, 800),
+      current: const PresetRef(.user, 10),
+      overrides: [
+        deviceServiceProvider.overrideWith((_) => service),
+        firmwareProfileProvider.overrideWith(
+          (_) => FirmwareProfile.pocketMasterCfw,
+        ),
+        useSetlistProvider.overrideWith((_) => true),
+      ],
+    );
+    late WidgetRef widgetRef;
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: Consumer(
+          builder: (_, ref, _) {
+            widgetRef = ref;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    await pollSetlistSelection(widgetRef);
+    expect(service.indexReads, 0);
+    handleHardwareSync(
+      widgetRef,
+      InboundMessage.classify(
+        '8080F0000100010000000601020403000A00000000000000F7',
+      ),
+    );
+    await tester.pump();
+    expect(service.frames, isEmpty);
+    expect(container.read(currentPresetProvider), const PresetRef(.user, 11));
+    expect(container.read(useSetlistProvider), isTrue);
+  });
   testWidgets(
     'Top-bar Next wraps the active setlist and preserves the unsaved guard',
     (tester) async {

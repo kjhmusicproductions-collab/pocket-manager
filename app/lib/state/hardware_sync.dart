@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/preset_ref.dart';
 import '../model/preset_setlist.dart';
 import '../protocol/inbound_message.dart';
@@ -173,7 +174,9 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
         return;
       }
       final target =
-          ref.read(useSetlistProvider) && ref.read(connectionStateProvider)
+          ref.read(useSetlistProvider) &&
+              ref.read(firmwareProfileProvider) == FirmwareProfile.stock133 &&
+              ref.read(connectionStateProvider)
           ? redirectedHardwareSetlistStep(
               ref.read(activeSetlistProvider),
               ref.read(currentPresetProvider),
@@ -274,7 +277,8 @@ Future<void> pollSetlistSelection(
   WidgetRef ref, {
   bool allowWithoutSetlist = false,
 }) async {
-  if ((!allowWithoutSetlist && !ref.read(useSetlistProvider)) ||
+  if (ref.read(firmwareProfileProvider) != FirmwareProfile.stock133 ||
+      (!allowWithoutSetlist && !ref.read(useSetlistProvider)) ||
       !ref.read(connectionStateProvider) ||
       ref.read(presetLoadingProvider) ||
       ref.read(_setlistPollInFlightProvider)) {

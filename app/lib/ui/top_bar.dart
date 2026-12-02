@@ -7,6 +7,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/preset_ref.dart';
 import '../model/preset_setlist.dart';
 import '../state/device_providers.dart';
@@ -419,7 +420,8 @@ Future<void> _stepPreset(
   final current = ref.read(currentPresetProvider);
   if (current == null || !ref.read(connectionStateProvider)) return;
   final PresetRef next;
-  if (ref.read(useSetlistProvider)) {
+  if (ref.read(useSetlistProvider) &&
+      ref.read(firmwareProfileProvider) == FirmwareProfile.stock133) {
     next = PresetRef(
       .user,
       nextSetlistSlot(

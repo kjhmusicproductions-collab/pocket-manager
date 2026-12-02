@@ -2,7 +2,9 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/preset_setlist.dart';
+import '../state/device_providers.dart';
 import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../state/preset_storage.dart';
@@ -31,6 +33,8 @@ class PresetRangeDialog extends HookConsumerWidget {
           : slots.join(','),
     );
     final loop = useState(ref.read(useSetlistProvider));
+    final canLoop =
+        ref.watch(firmwareProfileProvider) == FirmwareProfile.stock133;
     final hide = useState(ref.read(hideUnusedPresetsProvider));
     final error = useState<String?>(null);
     final busy = useState(false);
@@ -65,7 +69,9 @@ class PresetRangeDialog extends HookConsumerWidget {
                         ),
                         SonicToggle(
                           value: loop.value,
-                          onChanged: busy.value ? null : (v) => loop.value = v,
+                          onChanged: busy.value || !canLoop
+                              ? null
+                              : (v) => loop.value = v,
                         ),
                       ],
                     ),
@@ -86,7 +92,7 @@ class PresetRangeDialog extends HookConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Looping redirects the pedal while this app stays connected. Another slot may sound briefly. Hide only filters the browser; hardware slots remain unchanged.',
+                      'Looping redirects Stock 1.3.3 while this app stays connected. CFW uses native preset ordering, so routing pauses while CFW is selected; your range preference is kept. Another slot may sound briefly. Hide only filters the browser; hardware slots remain unchanged.',
                       style: AppText.uiHint,
                     ),
                     if (error.value != null)
