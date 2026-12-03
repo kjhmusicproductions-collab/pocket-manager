@@ -55,12 +55,13 @@ String webBluetoothUnsupportedMessage(TargetPlatform platform) =>
             'Use Chrome, Edge, or Opera.',
     };
 
-/// Every iPhone and iPad browser runs on WebKit, which has neither Web MIDI
-/// nor Web Bluetooth.
+/// Safari/ordinary iOS browsers lack the required Web Bluetooth API. Bluefy
+/// exposes Web BLE on iPhone/iPad; the actual capability is still feature
+/// detected before the chooser is shown.
 const _iosCannotConnect =
-    'No iPhone or iPad browser can connect to the pedal:\n'
-    'none of them supports Web MIDI or Web Bluetooth.\n'
-    'Use Chrome on Android, or a desktop browser.';
+    'This iPhone or iPad browser cannot connect to the pedal.\n'
+    'Open Pocket Manager in Bluefy for Bluetooth, or use Chrome on Android or a desktop computer.\n'
+    'Keep this page open while using connected controls.';
 
 /// Opens the device picker; if the user picks a device, connects over the
 /// chosen transport and persists the intent. No-op on cancel.

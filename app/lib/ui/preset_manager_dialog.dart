@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show Tooltip, Scrollbar, Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -11,6 +12,7 @@ import '../model/preset_archive.dart';
 import '../model/preset_bundle.dart';
 import '../model/preset_ref.dart';
 import '../state/device_providers.dart';
+import '../state/external_links.dart';
 import '../state/file_download.dart';
 import '../state/preset_io.dart';
 import '../state/preset_manager.dart';
@@ -117,6 +119,50 @@ class PresetManagerDialog extends HookConsumerWidget {
             style: AppText.uiHint.copyWith(color: Palette.info),
           ),
         ],
+        if (firmware == FirmwareProfile.pocketMasterCfw) ...[
+          const SizedBox(height: 12),
+          SonicSurface(
+            radius: 16,
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'CFW media · ${documentedUserAssetSlots(firmware)} IR + ${documentedUserAssetSlots(firmware)} Clone slots',
+                  style: AppText.uiBody,
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Pocket Manager cannot yet read or write CFW asset banks. Browse TONE3000 for WAV/NAM files; disconnect here before managing the slots in the CFW editor. Keep original files with its full backup.',
+                  style: AppText.uiHint,
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    SonicButton(
+                      label: 'Browse TONE3000 ↗',
+                      onPressed: kIsWeb
+                          ? () => openExternalPage('https://www.tone3000.com/')
+                          : null,
+                    ),
+                    SonicButton(
+                      label: connected
+                          ? 'Disconnect to open CFW editor'
+                          : 'Open CFW editor ↗',
+                      onPressed: kIsWeb && !connected
+                          ? () => openExternalPage(
+                              'https://pocketmaster-cfw.guitar-training-generator.com/app/',
+                            )
+                          : null,
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -136,7 +182,11 @@ class PresetManagerDialog extends HookConsumerWidget {
                   label:
                       'Import preset JSON into current edits. Save to write a User slot.',
                   onPressed:
-                      !busy.value && connected && current != null && !dirty
+                      !busy.value &&
+                          stockWrites &&
+                          connected &&
+                          current != null &&
+                          !dirty
                       ? () => run(() => importPreset(ref))
                       : null,
                 ),

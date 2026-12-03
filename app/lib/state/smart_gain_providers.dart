@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:record/record.dart';
 
 import '../audio/measurement_capture.dart';
+import '../device/firmware_profile.dart';
 import '../device/preset_session.dart';
 import '../model/smart_gain.dart';
 import '../protocol/param_value_key.dart';
@@ -15,7 +16,10 @@ import 'preset_providers.dart';
 class ReferenceTake {
   const ReferenceTake(this.measurement, this.presetJson, this.contextKey);
   final LoudnessMeasurement measurement;
-  final String presetJson;
+
+  /// Stock snapshot is optional. CFW-only scene/IR/Clone fields cannot be
+  /// exported by the stock preset decoder, so CFW takes contain audio only.
+  final String? presetJson;
   // 換輸入、主音量或設備後不能把舊讀數當成同一個量測環境。
   final String contextKey;
 }
@@ -25,7 +29,7 @@ final smartGainReferencesProvider = StateProvider<Map<int, ReferenceTake>>(
 );
 
 String measurementContext(WidgetRef ref, InputDevice input) =>
-    '${ref.read(effectiveDeviceModelProvider).name}|${ref.read(connectedDeviceNameProvider)}|${input.id}|${ref.read(globalVolumeProvider)}';
+    '${ref.read(effectiveDeviceModelProvider).name}|${ref.read(firmwareProfileProvider).name}|${ref.read(connectedDeviceNameProvider)}|${input.id}|${ref.read(globalVolumeProvider)}';
 
 Future<void> measureReference(
   WidgetRef ref,
@@ -41,16 +45,23 @@ Future<void> measureReference(
       current!.number > 10) {
     throw StateError('Load a saved P01–P10 preset first');
   }
-  final data = ref.read(dataAssetsProvider).valueOrNull;
-  if (data == null) throw StateError('Device data is not ready');
+  final firmware = ref.read(firmwareProfileProvider);
+  if (firmware == FirmwareProfile.unconfirmed) {
+    throw StateError('Confirm the firmware in Settings first');
+  }
   ref.read(presetLoadingProvider.notifier).state = true;
   try {
-    final session = PresetSession(
-      ref.read(deviceServiceProvider),
-      data,
-      ref.read(effectiveDeviceModelProvider),
-    );
-    final snapshot = await session.capture(current.label);
+    String? presetJson;
+    if (firmware == FirmwareProfile.stock133) {
+      final data = ref.read(dataAssetsProvider).valueOrNull;
+      if (data == null) throw StateError('Device data is not ready');
+      final session = PresetSession(
+        ref.read(deviceServiceProvider),
+        data,
+        ref.read(effectiveDeviceModelProvider),
+      );
+      presetJson = jsonEncode((await session.capture(current.label)).document);
+    }
     final key = measurementContext(ref, input);
     final result = await capture.capture(
       input,
@@ -69,11 +80,45 @@ Future<void> measureReference(
     }
     ref.read(smartGainReferencesProvider.notifier).state = {
       ...ref.read(smartGainReferencesProvider),
-      current.number: ReferenceTake(result, jsonEncode(snapshot.document), key),
+      current.number: ReferenceTake(result, presetJson, key),
     };
   } finally {
     ref.read(presetLoadingProvider.notifier).state = false;
   }
+}
+
+/// Read-only audio analysis for CFW and stock. No MIDI/USB preset command is
+/// sent, and the advice is in dB rather than an unverified volume knob value.
+Future<SmartGainAdvice> analyzeCurrentGain(
+  WidgetRef ref,
+  MeasurementCapture capture,
+  InputDevice input,
+  void Function(String) progress,
+) async {
+  if (!ref.read(connectionStateProvider) ||
+      ref.read(currentPresetProvider) == null ||
+      ref.read(presetLoadingProvider)) {
+    throw StateError('Connect and load a preset first');
+  }
+  final key = measurementContext(ref, input);
+  final refs = ref.read(smartGainReferencesProvider);
+  if (refs.values.any((r) => r.contextKey != key)) {
+    throw StateError(
+      'Audio input or device setup changed. Re-measure P01–P10.',
+    );
+  }
+  final target = referenceMedian({
+    for (final e in refs.entries) e.key: e.value.measurement,
+  });
+  final measured = await capture.capture(
+    input,
+    seconds: 8,
+    onTick: (s) => progress('Play the same phrase · $s s'),
+  );
+  if (key != measurementContext(ref, input)) {
+    throw StateError('Audio input or device setup changed during capture');
+  }
+  return adviseGain(targetLufs: target, measured: measured);
 }
 
 /// 所有校正只改 live preset，使用者試聽後再按原本的 Save 寫入 flash。
@@ -83,6 +128,11 @@ Future<String> autoLevelCurrent(
   InputDevice input,
   void Function(String) progress,
 ) async {
+  if (!canWriteCompletePreset(ref.read(firmwareProfileProvider))) {
+    throw StateError(
+      'Auto Level writes are paused for CFW. Use read-only analysis.',
+    );
+  }
   final current = ref.read(currentPresetProvider);
   if (ref.read(presetLoadingProvider) ||
       !ref.read(connectionStateProvider) ||
@@ -193,6 +243,11 @@ Future<String> autoGateCurrent(
   InputDevice input,
   void Function(String) progress,
 ) async {
+  if (!canWriteCompletePreset(ref.read(firmwareProfileProvider))) {
+    throw StateError(
+      'Auto Gate writes are paused for CFW. Use read-only analysis.',
+    );
+  }
   final current = ref.read(currentPresetProvider);
   if (ref.read(presetLoadingProvider) ||
       !ref.read(connectionStateProvider) ||

@@ -173,6 +173,48 @@ double referenceMedian(Map<int, LoudnessMeasurement> references) {
   return (sorted[4] + sorted[5]) / 2;
 }
 
+/// A measured recommendation in dB, never a guess at the device's 0–100
+/// preset-volume scale. The user can apply it in a complete firmware editor
+/// and measure again. Reserve 3 dB of sample-peak headroom.
+class SmartGainAdvice {
+  const SmartGainAdvice({
+    required this.targetLufs,
+    required this.measuredLufs,
+    required this.requestedDb,
+    required this.recommendedDb,
+    required this.peakLimited,
+  });
+  final double targetLufs;
+  final double measuredLufs;
+  final double requestedDb;
+  final double recommendedDb;
+  final bool peakLimited;
+}
+
+SmartGainAdvice adviseGain({
+  required double targetLufs,
+  required LoudnessMeasurement measured,
+}) {
+  final loudness = measured.lufs;
+  if (loudness == null ||
+      !loudness.isFinite ||
+      !targetLufs.isFinite ||
+      !measured.samplePeakDbfs.isFinite ||
+      measured.seconds < 2) {
+    throw StateError('A usable wet-audio measurement is required');
+  }
+  final requested = targetLufs - loudness;
+  final bounded = requested.clamp(-6.0, 6.0);
+  final headroom = math.max(0.0, -3.0 - measured.samplePeakDbfs);
+  return SmartGainAdvice(
+    targetLufs: targetLufs,
+    measuredLufs: loudness,
+    requestedDb: requested,
+    recommendedDb: math.min(bounded, headroom),
+    peakLimited: bounded > headroom,
+  );
+}
+
 /// 小步閉環校正：每一步重新量實際音訊，不假設 0–100 音量等於線性振幅或 dB。
 int nextMeasuredVolume({
   required int currentVolume,
@@ -181,7 +223,9 @@ int nextMeasuredVolume({
   required double samplePeakDbfs,
   double? measuredDbPerUnit,
 }) {
-  if (!currentLufs.isFinite || !targetLufs.isFinite || !samplePeakDbfs.isFinite) {
+  if (!currentLufs.isFinite ||
+      !targetLufs.isFinite ||
+      !samplePeakDbfs.isFinite) {
     throw StateError('A valid audio measurement is required');
   }
   final error = targetLufs - currentLufs;

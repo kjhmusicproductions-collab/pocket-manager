@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'footer_marble_painter.dart';
 import 'sonic_controls.dart';
 import 'sonic_field.dart';
 
@@ -28,74 +29,87 @@ class AppFooter extends HookWidget {
         children: [
           SizedBox(
             height: 46,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Row(
-                      children: [
-                        if (status != null)
-                          SonicIconButton(
-                            icon: Icons.info_outline,
-                            label: 'View full operation details',
-                            size: 16,
-                            onPressed: () => showSonicDialog<void>(
-                              context: context,
-                              builder: (_) => _OperationDetails(status!),
-                            ),
-                          ),
-                        Expanded(
-                          child: Semantics(
-                            liveRegion: true,
-                            child: Text(
-                              status ?? 'Connect a device to start',
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: AppText.uiHint,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    child: ValueListenableBuilder<String?>(
-                      valueListenable: tips,
-                      builder: (_, tip, _) => Align(
-                        alignment: Alignment.centerRight,
-                        child: tip == null
-                            ? Text(
-                                'Move over a control for tips',
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                textAlign: TextAlign.right,
-                                style: AppText.hoverTip.copyWith(
-                                  color: Palette.textMuted,
-                                ),
-                              )
-                            : SonicSurface(
-                                frosted: true,
-                                radius: 8,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 5,
-                                ),
-                                child: Text(
-                                  tip,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  textAlign: TextAlign.right,
-                                  style: AppText.hoverTip.copyWith(
-                                    color: Palette.textMuted,
-                                  ),
+            width: double.infinity,
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Palette.surfaceMuted,
+                gradient: LinearGradient(
+                  colors: [Color(0xFF302C27), Color(0xFF25231F)],
+                ),
+              ),
+              child: CustomPaint(
+                key: const Key('activity-marble'),
+                painter: const FooterMarblePainter(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            if (status != null)
+                              SonicIconButton(
+                                icon: Icons.info_outline,
+                                label: 'View full operation details',
+                                size: 16,
+                                onPressed: () => showSonicDialog<void>(
+                                  context: context,
+                                  builder: (_) => _OperationDetails(status!),
                                 ),
                               ),
+                            Expanded(
+                              child: Semantics(
+                                liveRegion: true,
+                                child: Text(
+                                  status ?? 'Connect a device to start',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppText.uiHint,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        child: ValueListenableBuilder<String?>(
+                          valueListenable: tips,
+                          builder: (_, tip, _) => Align(
+                            alignment: Alignment.centerRight,
+                            child: tip == null
+                                ? Text(
+                                    'Move over a control for tips',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    textAlign: TextAlign.right,
+                                    style: AppText.hoverTip.copyWith(
+                                      color: Palette.textMuted,
+                                    ),
+                                  )
+                                : SonicSurface(
+                                    frosted: true,
+                                    radius: 8,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 5,
+                                    ),
+                                    child: Text(
+                                      tip,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                      textAlign: TextAlign.right,
+                                      style: AppText.hoverTip.copyWith(
+                                        color: Palette.textMuted,
+                                      ),
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),

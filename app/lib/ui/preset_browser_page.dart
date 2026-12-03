@@ -7,6 +7,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/preset_ref.dart';
 import '../state/data_providers.dart';
 import '../state/device_providers.dart';
@@ -402,7 +403,12 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                                 presetBpm: state
                                                                     .presetBpm,
                                                                 isLoading:
-                                                                    isLoading,
+                                                                    isLoading ||
+                                                                    !canWriteCompletePreset(
+                                                                      ref.watch(
+                                                                        firmwareProfileProvider,
+                                                                      ),
+                                                                    ),
                                                                 topSpacer:
                                                                     knobRowTop
                                                                         .value ??

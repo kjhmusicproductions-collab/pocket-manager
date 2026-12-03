@@ -45,9 +45,10 @@ class ModuleEditor extends ConsumerWidget {
     final modified = ref.watch(presetModifiedProvider);
     final isLoading = ref.watch(presetLoadingProvider);
     final isConnected = ref.watch(connectionStateProvider);
-    final canToggle =
-        isConnected &&
-        supportsConnectedLiveControl(ref.watch(firmwareProfileProvider));
+    final firmware = ref.watch(firmwareProfileProvider);
+    final canEdit = canWriteCompletePreset(firmware);
+    final editingBlocked = isLoading || !canEdit;
+    final canToggle = isConnected && supportsConnectedLiveControl(firmware);
     final model = ref.watch(effectiveDeviceModelProvider);
     final state = ref.watch(currentPresetStateProvider);
     final metrics = SonicMetrics.of(context);
@@ -128,7 +129,7 @@ class ModuleEditor extends ConsumerWidget {
                                 ),
                               ),
                           ],
-                          isEnabled: !isLoading,
+                          isEnabled: !editingBlocked,
                           onChanged: (id) => setEffectType(ref, moduleId, id),
                         )
                       : Text(
@@ -151,6 +152,14 @@ class ModuleEditor extends ConsumerWidget {
             ],
           ),
         ),
+        if (firmware == FirmwareProfile.pocketMasterCfw)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              'CFW sound data is read-only here. Bypass is available; use the CFW editor for preset and IR/Clone changes.',
+              style: AppText.uiHint,
+            ),
+          ),
         // Every control — knobs, toggles, dropdowns — flows in ONE horizontal
         // Wrap like a hardware unit's front panel (always a single row that
         // wraps; never separate full-width rows). DLY (module 7) prepends its
@@ -167,7 +176,9 @@ class ModuleEditor extends ConsumerWidget {
                   control: SonicToggle(
                     value: state.isCloneMode,
                     height: metrics.editorControlHeight,
-                    onChanged: isLoading ? null : (v) => setAmpMode(ref, v),
+                    onChanged: editingBlocked
+                        ? null
+                        : (v) => setAmpMode(ref, v),
                   ),
                 ),
               // User-IR slots (module 4, fxId 416–420): load a WAV into the
@@ -175,7 +186,7 @@ class ModuleEditor extends ConsumerWidget {
               if (moduleId == 4 && fxId != null && fxId >= 416 && fxId <= 420)
                 UserIrActions(
                   slot: fxId - 416,
-                  isEnabled: isConnected && !isLoading,
+                  isEnabled: isConnected && !editingBlocked,
                   currentName: effectDisplayName(fxId, data.effects, userNames),
                 ),
               // User-Profile clone slots (module 9, fxId 901–905): convert a
@@ -183,7 +194,7 @@ class ModuleEditor extends ConsumerWidget {
               if (moduleId == 9 && fxId != null && fxId >= 901 && fxId <= 905)
                 UserProfileActions(
                   slot: fxId - 901,
-                  isEnabled: isConnected && !isLoading,
+                  isEnabled: isConnected && !editingBlocked,
                   currentName: effectDisplayName(fxId, data.effects, userNames),
                 ),
               for (final p in def.params)
@@ -192,7 +203,7 @@ class ModuleEditor extends ConsumerWidget {
                   ref,
                   p,
                   values[p.algId] ?? p.defaultValue,
-                  isLoading,
+                  editingBlocked,
                   values,
                 ),
               // Per-module footswitch assignment (None/FS1/FS2). Keyed on the
@@ -202,7 +213,7 @@ class ModuleEditor extends ConsumerWidget {
                   moduleId: physId,
                   fs1Mask: state.footswitchFs1Mask,
                   fs2Mask: state.footswitchFs2Mask,
-                  isEnabled: !isLoading,
+                  isEnabled: !editingBlocked,
                   onChanged: (a) => setModuleFootswitch(ref, physId, a),
                 ),
             ];
@@ -230,7 +241,7 @@ class ModuleEditor extends ConsumerWidget {
             return Padding(
               key: knobRowKey,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: timeParam != null
+              child: timeParam != null && !editingBlocked
                   ? TapTempoControl(
                       timeMin: (timeParam.min ?? 20).round(),
                       timeMax: (timeParam.max ?? 1000).round(),

@@ -20,14 +20,13 @@ void main() {
     }
   });
 
-  test('iOS: no browser there can connect; no other browser is suggested', () {
+  test('iOS: unavailable API points to a Web BLE browser', () {
     for (final message in [
       webMidiUnsupportedMessage(.iOS),
       webBluetoothUnsupportedMessage(.iOS),
     ]) {
-      expect(message, contains('No iPhone or iPad browser can connect'));
-      expect(message, isNot(contains('Bluefy')));
-      expect(message, isNot(contains('Safari')));
+      expect(message, contains('Bluefy'));
+      expect(message, contains('Bluetooth'));
     }
   });
 

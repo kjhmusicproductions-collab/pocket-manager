@@ -1,9 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/model/decoded_preset_state.dart';
 import 'package:sonicmaster/model/footswitch_assignment.dart';
 import 'package:sonicmaster/state/data_providers.dart';
+import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/names_providers.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/module_editor.dart';
@@ -38,6 +40,7 @@ void main() {
     final container = ProviderContainer(
       overrides: [
         dataAssetsProvider.overrideWith((_) => assets),
+        firmwareProfileProvider.overrideWith((_) => FirmwareProfile.stock133),
         currentSelectedEffectsProvider.overrideWith((_) => {moduleId: fxId}),
         currentParametersProvider.overrideWith((_) => {moduleId: params}),
         currentPresetStateProvider.overrideWith(

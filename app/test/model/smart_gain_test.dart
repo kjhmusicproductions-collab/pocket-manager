@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/model/slot_move.dart';
 import 'package:sonicmaster/model/smart_gain.dart';
 
@@ -23,6 +24,50 @@ Uint8List tone(
 }
 
 void main() {
+  test(
+    'CFW asset banks are documented but stock upload packets stay blocked',
+    () {
+      expect(documentedUserAssetSlots(FirmwareProfile.stock133), 5);
+      expect(documentedUserAssetSlots(FirmwareProfile.pocketMasterCfw), 10);
+      expect(canWriteStockAssetSlots(FirmwareProfile.stock133), isTrue);
+      expect(canWriteStockAssetSlots(FirmwareProfile.pocketMasterCfw), isFalse);
+      expect(canWriteStockAssetSlots(FirmwareProfile.unconfirmed), isFalse);
+    },
+  );
+  test('Smart Gain advice uses LUFS, clamps boost and keeps peak headroom', () {
+    const quiet = LoudnessMeasurement(
+      lufs: -25,
+      rmsDbfs: -27,
+      samplePeakDbfs: -12,
+      seconds: 8,
+    );
+    final advice = adviseGain(targetLufs: -21, measured: quiet);
+    expect(advice.requestedDb, 4);
+    expect(advice.recommendedDb, 4);
+    expect(advice.peakLimited, isFalse);
+
+    const nearPeak = LoudnessMeasurement(
+      lufs: -25,
+      rmsDbfs: -27,
+      samplePeakDbfs: -4,
+      seconds: 8,
+    );
+    final limited = adviseGain(targetLufs: -19, measured: nearPeak);
+    expect(limited.recommendedDb, 1);
+    expect(limited.peakLimited, isTrue);
+    expect(
+      () => adviseGain(
+        targetLufs: -20,
+        measured: const LoudnessMeasurement(
+          lufs: null,
+          rmsDbfs: -100,
+          samplePeakDbfs: -100,
+          seconds: 8,
+        ),
+      ),
+      throwsStateError,
+    );
+  });
   test('插入移動會順移中間槽位，不會只交換兩列', () {
     expect(planSlotMove(5, 1), {2: 5, 3: 2, 4: 3, 5: 4});
     expect(planSlotMove(2, 5), {5: 2, 2: 3, 3: 4, 4: 5});

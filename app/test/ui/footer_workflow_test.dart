@@ -63,6 +63,7 @@ void main() {
         isFalse,
       );
       expect(find.text('Backup exported'), findsOneWidget);
+      expect(find.byKey(const Key('activity-marble')), findsOneWidget);
       final glass = tester.widget<SonicSurface>(
         find.descendant(
           of: find.byType(AppFooter),

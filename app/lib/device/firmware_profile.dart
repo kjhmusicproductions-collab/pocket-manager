@@ -5,6 +5,14 @@ enum FirmwareProfile { unconfirmed, stock133, pocketMasterCfw }
 bool canWriteCompletePreset(FirmwareProfile profile) =>
     profile == FirmwareProfile.stock133;
 
+/// The existing IR/Clone upload packets and name limits were captured from
+/// stock 1.3.3 only. CFW reformats these banks to ten slots with longer names.
+bool canWriteStockAssetSlots(FirmwareProfile profile) =>
+    profile == FirmwareProfile.stock133;
+
+int documentedUserAssetSlots(FirmwareProfile profile) =>
+    profile == FirmwareProfile.pocketMasterCfw ? 10 : 5;
+
 /// These commands change only the current live selection or bypass state.
 /// They do not serialize a preset, so CFW-only fields remain untouched.
 bool supportsConnectedLiveControl(FirmwareProfile profile) =>

@@ -9,9 +9,11 @@ import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/data_assets.dart';
 import 'package:sonicmaster/model/decoded_preset_state.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
+import 'package:sonicmaster/state/clone_upload.dart';
 import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/hardware_sync.dart';
+import 'package:sonicmaster/state/ir_upload.dart';
 import 'package:sonicmaster/state/preset_manager.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
@@ -82,6 +84,31 @@ void main() {
     );
     expect(canWriteCompletePreset(FirmwareProfile.pocketMasterCfw), isFalse);
     expect(supportsConnectedLiveControl(FirmwareProfile.unconfirmed), isFalse);
+  });
+
+  testWidgets('CFW asset writes are rejected before any transport packet', (
+    tester,
+  ) async {
+    final service = _SpyService();
+    final container = ProviderContainer(
+      overrides: [
+        deviceServiceProvider.overrideWith((_) => service),
+        firmwareProfileProvider.overrideWith(
+          (_) => FirmwareProfile.pocketMasterCfw,
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final ref = await _ref(tester, container);
+    await expectLater(
+      uploadIr(ref, slot: 0, bytes: Uint8List(0), fileName: 'test.wav'),
+      throwsA(isA<Exception>()),
+    );
+    await expectLater(
+      convertAndUploadClone(ref, slot: 0, namJson: '{}', fileName: 'test.nam'),
+      throwsA(isA<Exception>()),
+    );
+    expect(service.sent, isEmpty);
   });
 
   testWidgets('CFW bypass sends only the live module frame', (tester) async {

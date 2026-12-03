@@ -4,6 +4,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_service.dart';
+import '../device/firmware_profile.dart';
 import '../model/preset_bundle.dart';
 import '../protocol/ir_upload_frame.dart';
 import '../protocol/wav_ir.dart';
@@ -41,6 +42,13 @@ Future<void> uploadIr(
   required Uint8List bytes,
   required String fileName,
 }) async {
+  if (!canWriteStockAssetSlots(ref.read(firmwareProfileProvider)) ||
+      slot < 0 ||
+      slot >= 5) {
+    throw ImportException(
+      'This IR upload protocol is verified only for Stock 1.3.3 slots 1–5. Use the CFW editor for its ten IR slots.',
+    );
+  }
   final status = ref.read(presetLoadStatusProvider.notifier);
 
   ref.read(presetLoadingProvider.notifier).state = true;
@@ -151,6 +159,11 @@ Future<void> _runIrCommand(
   required String busy,
   required String done,
 }) async {
+  if (!canWriteStockAssetSlots(ref.read(firmwareProfileProvider))) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        'CFW IR slots use a different, unverified write format. No command was sent.';
+    return;
+  }
   if (ref.read(presetLoadingProvider)) return;
 
   ref.invalidate(originalAssetsProvider);
