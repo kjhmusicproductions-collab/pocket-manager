@@ -2,11 +2,13 @@ import 'package:flutter/material.dart'; // Icons glyph font only
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/chain_order.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
 import '../model/module_icons.dart';
 import '../state/data_providers.dart';
+import '../state/device_providers.dart';
 import '../state/edit_providers.dart';
 import '../state/names_providers.dart';
 import '../state/preset_providers.dart';
@@ -362,6 +364,9 @@ class ChainView extends ConsumerWidget {
     final selected = ref.watch(currentSelectedEffectsProvider);
     final selectedModule = ref.watch(selectedModuleProvider);
     final isLoading = ref.watch(presetLoadingProvider);
+    final canToggle =
+        ref.watch(connectionStateProvider) &&
+        supportsConnectedLiveControl(ref.watch(firmwareProfileProvider));
     final data = ref.watch(dataAssetsProvider).valueOrNull;
     final userNames = ref.watch(userNamesProvider);
     final metrics = SonicMetrics.of(context);
@@ -400,8 +405,9 @@ class ChainView extends ConsumerWidget {
             );
 
       return SonicTip(
-        message:
-            '$m: click to edit. Hover + Space enables / bypasses the block.',
+        message: canToggle
+            ? '$m: click to edit. Hover + Space enables / bypasses the block.'
+            : '$m: connect and confirm Pocket Master firmware in Settings to use bypass.',
         child: MouseRegion(
           key: ValueKey('module-hover-$m'),
           onEnter: (_) => ref.read(hoveredModuleProvider.notifier).state = sid,
@@ -416,13 +422,13 @@ class ChainView extends ConsumerWidget {
             effect: effectName(m),
             isOn: isOn,
             isSelected: editId(m) == selectedModule,
-            isEnabled: !isLoading && sid != null,
+            isEnabled: canToggle && !isLoading && sid != null,
             footswitch: fs,
             draggable: draggable,
             width: width,
             onSelect: () =>
                 ref.read(selectedModuleProvider.notifier).state = editId(m),
-            onToggle: (isLoading || sid == null)
+            onToggle: (!canToggle || isLoading || sid == null)
                 ? null
                 : () => toggleModule(ref, sid, !isOn),
           ),

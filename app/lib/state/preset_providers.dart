@@ -429,7 +429,13 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
 
 /// Turns [moduleId] on/off (`0409`), optimistically updating the module state.
 Future<void> toggleModule(WidgetRef ref, int moduleId, bool isOn) async {
-  if (!_canEditPreset(ref)) return;
+  if (!ref.read(connectionStateProvider)) return;
+  final firmware = ref.read(firmwareProfileProvider);
+  if (!supportsConnectedLiveControl(firmware)) {
+    ref.read(presetLoadStatusProvider.notifier).state =
+        'Confirm the installed firmware in Settings before toggling a block.';
+    return;
+  }
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;

@@ -191,7 +191,9 @@ void main() {
       });
     }
   }
-  testWidgets('CFW pauses remembered stock setlist routing', (tester) async {
+  testWidgets('CFW connected range redirects the physical next step', (
+    tester,
+  ) async {
     final service = _Service();
     final container = await pumpPage(
       tester,
@@ -218,16 +220,12 @@ void main() {
       ),
     );
     await pollSetlistSelection(widgetRef);
-    expect(service.indexReads, 0);
-    handleHardwareSync(
-      widgetRef,
-      InboundMessage.classify(
-        '8080F0000100010000000601020403000A00000000000000F7',
-      ),
-    );
     await tester.pump();
-    expect(service.frames, isEmpty);
-    expect(container.read(currentPresetProvider), const PresetRef(.user, 11));
+    await tester.pump();
+    final data = await container.read(dataAssetsProvider.future);
+    expect(service.indexReads, 1);
+    expect(service.frames, [data.commands.presetSelect(.user, 1)]);
+    expect(container.read(currentPresetProvider), const PresetRef(.user, 1));
     expect(container.read(useSetlistProvider), isTrue);
   });
   testWidgets(

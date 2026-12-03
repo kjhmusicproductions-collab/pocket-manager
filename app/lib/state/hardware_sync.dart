@@ -175,7 +175,7 @@ void handleHardwareSync(WidgetRef ref, InboundMessage m) {
       }
       final target =
           ref.read(useSetlistProvider) &&
-              ref.read(firmwareProfileProvider) == FirmwareProfile.stock133 &&
+              supportsConnectedLiveControl(ref.read(firmwareProfileProvider)) &&
               ref.read(connectionStateProvider)
           ? redirectedHardwareSetlistStep(
               ref.read(activeSetlistProvider),
@@ -277,7 +277,7 @@ Future<void> pollSetlistSelection(
   WidgetRef ref, {
   bool allowWithoutSetlist = false,
 }) async {
-  if (ref.read(firmwareProfileProvider) != FirmwareProfile.stock133 ||
+  if (!supportsConnectedLiveControl(ref.read(firmwareProfileProvider)) ||
       (!allowWithoutSetlist && !ref.read(useSetlistProvider)) ||
       !ref.read(connectionStateProvider) ||
       ref.read(presetLoadingProvider) ||

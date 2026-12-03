@@ -378,20 +378,23 @@ class RailControls extends ConsumerWidget {
               Expanded(
                 child: SonicButton(
                   label:
-                      ref.watch(firmwareProfileProvider) !=
-                          FirmwareProfile.stock133
+                      !supportsConnectedLiveControl(
+                        ref.watch(firmwareProfileProvider),
+                      )
                       ? 'Setlist Range · Paused'
                       : ref.watch(useSetlistProvider)
                       ? 'Setlist Range · On'
                       : 'Setlist Range · Off',
                   isAccent:
                       ref.watch(useSetlistProvider) &&
-                      ref.watch(firmwareProfileProvider) ==
-                          FirmwareProfile.stock133,
+                      supportsConnectedLiveControl(
+                        ref.watch(firmwareProfileProvider),
+                      ),
                   onPressed:
                       ref.watch(presetLoadingProvider) ||
-                          ref.watch(firmwareProfileProvider) !=
-                              FirmwareProfile.stock133
+                          !supportsConnectedLiveControl(
+                            ref.watch(firmwareProfileProvider),
+                          )
                       ? null
                       : () => setSetlistEnabled(
                           ref,

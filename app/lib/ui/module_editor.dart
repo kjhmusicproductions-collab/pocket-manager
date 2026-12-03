@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/firmware_profile.dart';
 import '../model/effect_parameter.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
@@ -44,6 +45,9 @@ class ModuleEditor extends ConsumerWidget {
     final modified = ref.watch(presetModifiedProvider);
     final isLoading = ref.watch(presetLoadingProvider);
     final isConnected = ref.watch(connectionStateProvider);
+    final canToggle =
+        isConnected &&
+        supportsConnectedLiveControl(ref.watch(firmwareProfileProvider));
     final model = ref.watch(effectiveDeviceModelProvider);
     final state = ref.watch(currentPresetStateProvider);
     final metrics = SonicMetrics.of(context);
@@ -140,7 +144,7 @@ class ModuleEditor extends ConsumerWidget {
               // enabled — BOOST-style toggle (no label), pinned right
               SonicToggle(
                 value: moduleOn,
-                onChanged: isLoading
+                onChanged: isLoading || !canToggle
                     ? null
                     : (v) => toggleModule(ref, physId, v),
               ),

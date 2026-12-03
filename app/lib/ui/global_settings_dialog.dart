@@ -561,7 +561,7 @@ class _FirmwareProfileSelector extends ConsumerWidget {
       FirmwareProfile.stock133 =>
         'Stock 1.3.3 preset writes use backup and full readback verification.',
       FirmwareProfile.pocketMasterCfw =>
-        'CFW 1.1.2: this editor reads only the stock preset subset. Save, rename, reorder and restore are paused because scenes, extra models and the native preset order are not yet preserved. A/B Chorus, Clone + IR and Global EQ can change the sound. Use the CFW editor for complete backup and editing.',
+        'CFW 1.1.x: this editor reads only the stock preset subset. Live block bypass and app-connected setlist routing are available; Save, rename, reorder and restore remain paused because scenes, extra models and the native preset order are not yet preserved. A/B Chorus, Clone + IR and Global EQ can change the sound. Use the CFW editor for complete backup and editing.',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

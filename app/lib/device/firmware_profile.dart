@@ -5,6 +5,12 @@ enum FirmwareProfile { unconfirmed, stock133, pocketMasterCfw }
 bool canWriteCompletePreset(FirmwareProfile profile) =>
     profile == FirmwareProfile.stock133;
 
+/// These commands change only the current live selection or bypass state.
+/// They do not serialize a preset, so CFW-only fields remain untouched.
+bool supportsConnectedLiveControl(FirmwareProfile profile) =>
+    profile == FirmwareProfile.stock133 ||
+    profile == FirmwareProfile.pocketMasterCfw;
+
 String completePresetWriteBlockReason(
   FirmwareProfile profile,
 ) => switch (profile) {

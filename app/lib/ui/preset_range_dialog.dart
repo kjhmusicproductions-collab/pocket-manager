@@ -33,8 +33,9 @@ class PresetRangeDialog extends HookConsumerWidget {
           : slots.join(','),
     );
     final loop = useState(ref.read(useSetlistProvider));
-    final canLoop =
-        ref.watch(firmwareProfileProvider) == FirmwareProfile.stock133;
+    final canLoop = supportsConnectedLiveControl(
+      ref.watch(firmwareProfileProvider),
+    );
     final hide = useState(ref.read(hideUnusedPresetsProvider));
     final error = useState<String?>(null);
     final busy = useState(false);
@@ -92,7 +93,7 @@ class PresetRangeDialog extends HookConsumerWidget {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Looping redirects Stock 1.3.3 while this app stays connected. CFW uses native preset ordering, so routing pauses while CFW is selected; your range preference is kept. Another slot may sound briefly. Hide only filters the browser; hardware slots remain unchanged.',
+                      'Looping redirects Stock 1.3.3 or CFW 1.1.x while this app stays connected. Another slot may sound briefly. Hide only filters the browser; hardware slots remain unchanged. CFW native order is separate from this range.',
                       style: AppText.uiHint,
                     ),
                     if (error.value != null)

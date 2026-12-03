@@ -423,7 +423,7 @@ Future<void> _stepPreset(
   if (current == null || !ref.read(connectionStateProvider)) return;
   final PresetRef next;
   if (ref.read(useSetlistProvider) &&
-      ref.read(firmwareProfileProvider) == FirmwareProfile.stock133) {
+      supportsConnectedLiveControl(ref.read(firmwareProfileProvider))) {
     next = PresetRef(
       .user,
       nextSetlistSlot(
