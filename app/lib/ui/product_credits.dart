@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import '../state/product_info.dart';
 import '../theme/app_text.dart';
 import 'sonic_controls.dart';
 
@@ -9,7 +9,7 @@ class ProductCredits extends HookWidget {
   const ProductCredits({super.key});
   @override
   Widget build(BuildContext context) {
-    final info = useFuture(useMemoized(PackageInfo.fromPlatform));
+    final info = useFuture(useMemoized(loadProductInfo));
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -17,7 +17,7 @@ class ProductCredits extends HookWidget {
         const Text('About Pocket Manager', style: AppText.uiLabel),
         const SizedBox(height: 8),
         Text(
-          'TEST ${info.data?.version ?? '1.0.0'} · build ${info.data?.buildNumber ?? '2'} · KJH Productions',
+          'TEST ${info.data?.version ?? '1.0.0'} · build ${info.data?.buildNumber ?? '…'} · KJH Productions',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),

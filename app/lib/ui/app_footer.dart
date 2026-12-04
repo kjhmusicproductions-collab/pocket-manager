@@ -4,7 +4,7 @@ import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
-import 'package:package_info_plus/package_info_plus.dart';
+import '../state/product_info.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -18,7 +18,7 @@ class AppFooter extends HookWidget {
   final ValueNotifier<String?> tips;
   @override
   Widget build(BuildContext context) {
-    final info = useFuture(useMemoized(PackageInfo.fromPlatform));
+    final info = useFuture(useMemoized(loadProductInfo));
     return DecoratedBox(
       decoration: const BoxDecoration(
         color: Palette.surface,
@@ -119,7 +119,7 @@ class AppFooter extends HookWidget {
                 Positioned(
                   left: 16,
                   child: Text(
-                    'Pocket Manager · TEST ${info.data?.version ?? '1.0.0'}+${info.data?.buildNumber ?? '2'}',
+                    'Pocket Manager · TEST ${info.data?.version ?? '1.0.0'}+${info.data?.buildNumber ?? '…'}',
                     style: AppText.uiHint,
                   ),
                 ),

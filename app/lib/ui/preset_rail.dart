@@ -4,7 +4,6 @@ import 'package:flutter/material.dart'; // Icons glyph font only
 import 'package:flutter/services.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 
 import '../device/firmware_profile.dart';
 import '../model/command_library.dart';
@@ -15,6 +14,7 @@ import '../state/layout_providers.dart';
 import '../state/names_providers.dart';
 import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
+import '../state/product_info.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'knob_control.dart';
@@ -866,7 +866,7 @@ class RailFooter extends HookWidget {
 
   @override
   Widget build(BuildContext context) {
-    final info = useFuture(useMemoized(PackageInfo.fromPlatform));
+    final info = useFuture(useMemoized(loadProductInfo));
     final version = info.data?.version ?? '';
 
     return Container(

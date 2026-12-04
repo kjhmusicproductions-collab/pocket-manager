@@ -24,7 +24,14 @@ dart compile js web/dsp_level_worker.dart -o web/dsp_level_worker.dart.js
 echo '==> Building Flutter web bundle (--no-tree-shake-icons)'
 # Extra args are forwarded to `flutter build web` (e.g. --base-href /SonicMaster/
 # for GitHub Pages project sites).
-flutter build web --no-tree-shake-icons "$@"
+product_version=$(awk '/^version:/ {print $2; exit}' pubspec.yaml)
+if [[ ! "$product_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+\+[0-9]+$ ]]; then
+  echo 'Invalid product version in pubspec.yaml' >&2
+  exit 1
+fi
+flutter build web --no-tree-shake-icons \
+  --dart-define="POCKET_MANAGER_VERSION=${product_version%+*}" \
+  --dart-define="POCKET_MANAGER_BUILD=${product_version##*+}" "$@"
 
 # Keep the upstream permission/copyright notice with the compiled distribution.
 cp ../LICENSE build/web/LICENSE.txt
