@@ -99,6 +99,9 @@ Future<void> main() async {
       overrides: [
         connectionPrefsProvider.overrideWithValue(prefs),
         firmwareProfileProvider.overrideWith((_) => prefs.firmwareProfile),
+        confirmedCfwVersionProvider.overrideWith(
+          (_) => prefs.confirmedCfwVersion,
+        ),
         presetStorageProvider.overrideWith((_) => localStorage),
         useSetlistProvider.overrideWith((_) => useStoredSetlist),
         hideUnusedPresetsProvider.overrideWith((_) => hideUnusedPresets),

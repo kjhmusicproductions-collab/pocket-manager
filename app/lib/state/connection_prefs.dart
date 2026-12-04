@@ -26,6 +26,7 @@ class ConnectionPrefs {
   static const _bleName = 'ble_name';
   static const _modelOverride = 'device_model_override';
   static const _firmwareProfile = 'firmware_profile';
+  static const _confirmedCfwVersion = 'confirmed_cfw_version';
 
   /// The saved profile iff auto-connect is armed; else null. Returns null
   /// defensively for a BLE profile with no stored device name (never
@@ -98,6 +99,12 @@ class ConnectionPrefs {
 
   Future<void> saveFirmwareProfile(FirmwareProfile profile) =>
       _prefs.setString(_firmwareProfile, profile.name);
+
+  String? get confirmedCfwVersion => _prefs.getString(_confirmedCfwVersion);
+
+  Future<void> saveConfirmedCfwVersion(String? version) => version == null
+      ? _prefs.remove(_confirmedCfwVersion)
+      : _prefs.setString(_confirmedCfwVersion, version);
 }
 
 /// The app's [ConnectionPrefs]. Overridden in `main()` with a loaded

@@ -7,7 +7,19 @@ module.exports = async function deployPages({github, context, core, artifactId, 
     throw new Error('Expected a verified artifact ID from main');
   }
   const repo = context.repo;
-  const {data: artifact} = await github.rest.actions.getArtifact({...repo, artifact_id: id});
+  // The upload action returns an ID before the artifact is consistently visible
+  // through the REST read endpoint. A 404 in those first seconds is transient;
+  // never fall back to another artifact or deploy without verifying this ID.
+  let artifact;
+  for (let attempt = 0; attempt < 10; attempt++) {
+    try {
+      ({data: artifact} = await github.rest.actions.getArtifact({...repo, artifact_id: id}));
+      break;
+    } catch (error) {
+      if (error?.status !== 404 || attempt === 9) throw error;
+      await delay(2000);
+    }
+  }
   if (artifact.name !== artifactName || artifact.expired || artifact.size_in_bytes <= 0 ||
       artifact.size_in_bytes > 1073741824 || artifact.workflow_run?.id !== context.runId ||
       artifact.workflow_run?.head_sha !== context.sha || artifact.workflow_run?.head_branch !== 'main') {

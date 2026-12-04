@@ -34,6 +34,8 @@ Future<bool> connectAndSync(
   }
   await ref.read(deviceServiceProvider).connect(target: target);
 
+  ref.read(detectedCfwVersionProvider.notifier).state = null;
+
   if (ref.read(transportKindProvider) != kind) return false;
 
   ref.read(connectionStateProvider.notifier).state = true;

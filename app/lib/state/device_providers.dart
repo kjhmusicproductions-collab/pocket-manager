@@ -51,6 +51,13 @@ final firmwareProfileProvider = StateProvider<FirmwareProfile>(
   (ref) => FirmwareProfile.unconfirmed,
 );
 
+/// A CFW version observed in this connection's device reply. Null means the
+/// protocol did not expose an explicit marker; it never implies stock.
+final detectedCfwVersionProvider = StateProvider<String?>((ref) => null);
+
+/// A user's saved version confirmation, separate from device readback.
+final confirmedCfwVersionProvider = StateProvider<String?>((ref) => null);
+
 /// The last BLE device name connected to (for auto-reconnect on a drop).
 final lastBleTargetProvider = StateProvider<String?>((ref) => null);
 

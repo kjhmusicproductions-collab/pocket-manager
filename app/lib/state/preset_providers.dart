@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/cfw_version_marker.dart';
 import '../device/device_service.dart';
 import '../device/firmware_profile.dart';
 import '../device/preset_session.dart';
@@ -928,6 +929,13 @@ Future<void> refreshGlobalSettings(WidgetRef ref) async {
     final dump = await service.requestGlobalSettings();
 
     if (dump == null) return;
+
+    final cfwVersion = cfwVersionMarker(dump);
+    if (cfwVersion != null) {
+      ref.read(detectedCfwVersionProvider.notifier).state = cfwVersion;
+      ref.read(firmwareProfileProvider.notifier).state =
+          FirmwareProfile.pocketMasterCfw;
+    }
 
     final g = const GlobalSettingsDecoder().decode(dump);
 

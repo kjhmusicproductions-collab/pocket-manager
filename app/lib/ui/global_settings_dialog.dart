@@ -553,6 +553,8 @@ class _FirmwareProfileSelector extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(firmwareProfileProvider);
+    final detectedVersion = ref.watch(detectedCfwVersionProvider);
+    final confirmedVersion = ref.watch(confirmedCfwVersionProvider);
     final preset = ref.watch(currentPresetStateProvider);
     final effects = ref.watch(currentSelectedEffectsProvider);
     final help = switch (profile) {
@@ -561,7 +563,7 @@ class _FirmwareProfileSelector extends ConsumerWidget {
       FirmwareProfile.stock133 =>
         'Stock 1.3.3 preset writes use backup and full readback verification.',
       FirmwareProfile.pocketMasterCfw =>
-        'CFW 1.1.x: this editor reads only the stock preset subset. Live block bypass and app-connected setlist routing are available; Save, rename, reorder and restore remain paused because scenes, extra models and the native preset order are not yet preserved. A/B Chorus, Clone + IR and Global EQ can change the sound. Use the CFW editor for complete backup and editing.',
+        'CFW: this editor reads only the stock preset subset. Live block bypass and app-connected setlist routing are available; Save, rename, reorder and restore remain paused because scenes, extra models and the native preset order are not yet preserved. A/B Chorus, Clone + IR and Global EQ can change the sound. Use the CFW editor for complete backup and editing.',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -595,6 +597,38 @@ class _FirmwareProfileSelector extends ConsumerWidget {
         ),
         const SizedBox(height: 8),
         Text(help, style: AppText.uiHint),
+        if (profile == FirmwareProfile.pocketMasterCfw) ...[
+          const SizedBox(height: 8),
+          Text(
+            detectedVersion != null
+                ? 'Device reply: CFW $detectedVersion'
+                : confirmedVersion != null
+                ? 'User confirmed: CFW $confirmedVersion · device version not read'
+                : 'Device version not read. Confirm the number shown on the pedal under Settings → About.',
+            style: AppText.uiHint,
+          ),
+          if (detectedVersion == null && confirmedVersion != '1.1.5')
+            Align(
+              alignment: Alignment.centerLeft,
+              child: SonicButton(
+                height: 36,
+                minWidth: 230,
+                label: 'Confirm CFW 1.1.5',
+                onPressed: () async {
+                  try {
+                    await ref
+                        .read(connectionPrefsProvider)
+                        .saveConfirmedCfwVersion('1.1.5');
+                    ref.read(confirmedCfwVersionProvider.notifier).state =
+                        '1.1.5';
+                  } catch (error) {
+                    ref.read(presetLoadStatusProvider.notifier).state =
+                        'Could not save firmware version: $error';
+                  }
+                },
+              ),
+            ),
+        ],
         if (profile == FirmwareProfile.pocketMasterCfw &&
             preset?.isCloneMode == true &&
             preset?.moduleStates['IR'] == true) ...[

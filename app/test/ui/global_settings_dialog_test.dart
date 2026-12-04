@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/model/global_settings.dart';
 import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
@@ -24,12 +25,15 @@ void main() {
   Future<SilentTransport> openSettings(
     WidgetTester tester, {
     required Size size,
+    FirmwareProfile? firmware,
   }) async {
     final transport = SilentTransport();
     final context = await pumpSonicHost(
       tester,
       size: size,
       overrides: [
+        if (firmware != null)
+          firmwareProfileProvider.overrideWith((_) => firmware),
         connectionStateProvider.overrideWith((_) => true),
         dataAssetsProvider.overrideWith((_) => assets),
         deviceServiceProvider.overrideWith((ref) {
@@ -64,6 +68,25 @@ void main() {
 
   Finder inDialog(Finder finder) =>
       find.descendant(of: find.byType(GlobalSettingsDialog), matching: finder);
+
+  testWidgets('CFW 1.1.5 confirmation is reachable on a phone', (tester) async {
+    const size = Size(568, 320);
+    await openSettings(
+      tester,
+      size: size,
+      firmware: FirmwareProfile.pocketMasterCfw,
+    );
+    final confirmation = find.widgetWithText(SonicButton, 'Confirm CFW 1.1.5');
+    await tester.ensureVisible(confirmation);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expectWithin(
+      tester.getRect(confirmation),
+      Offset.zero & size,
+      'CFW confirm',
+    );
+    expect(find.text('Close').hitTestable(), findsOneWidget);
+  });
 
   // The dialog's scroll views, outermost first: SonicDialog's, then the
   // settings list's.

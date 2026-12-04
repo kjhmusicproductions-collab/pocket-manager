@@ -34,6 +34,16 @@ void main() {
     },
   );
 
+  test('a confirmed CFW version persists separately from automatic readback', () async {
+    final prefs = await makePrefs();
+    expect(prefs.confirmedCfwVersion, isNull);
+    await prefs.saveConfirmedCfwVersion('1.1.5');
+    final reopened = ConnectionPrefs(await SharedPreferences.getInstance());
+    expect(reopened.confirmedCfwVersion, '1.1.5');
+    await reopened.saveConfirmedCfwVersion(null);
+    expect(prefs.confirmedCfwVersion, isNull);
+  });
+
   test('saveProfile(usb) arms auto-connect with no BLE name', () async {
     final prefs = await makePrefs();
 
