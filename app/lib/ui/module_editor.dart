@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/firmware_profile.dart';
+import '../model/cfw_display_catalog.dart';
 import '../model/effect_parameter.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
@@ -157,6 +158,15 @@ class ModuleEditor extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
               'CFW sound data is read-only here. Bypass is available; use the CFW editor for preset and IR/Clone changes.',
+              style: AppText.uiHint,
+            ),
+          ),
+        if (firmware == FirmwareProfile.pocketMasterCfw &&
+            cfwDisplayNames.containsKey(fxId))
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              'CFW model identified. Parameter readback is not verified yet; open the CFW editor to adjust this model.',
               style: AppText.uiHint,
             ),
           ),

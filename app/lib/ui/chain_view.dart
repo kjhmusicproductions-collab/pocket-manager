@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../device/firmware_profile.dart';
+import '../model/cfw_display_catalog.dart';
 import '../model/chain_order.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
@@ -94,6 +95,7 @@ class ModuleCard extends StatelessWidget {
     this.width,
     this.onSelect,
     this.onToggle,
+    this.isCfwModel = false,
   });
 
   final int iconId;
@@ -116,6 +118,7 @@ class ModuleCard extends StatelessWidget {
   final double? width;
   final VoidCallback? onSelect;
   final VoidCallback? onToggle;
+  final bool isCfwModel;
 
   @override
   Widget build(BuildContext context) {
@@ -145,7 +148,7 @@ class ModuleCard extends StatelessWidget {
           ),
           SizedBox(height: metrics.chainIconGap),
           Text(
-            name,
+            isCfwModel ? '$name · CFW' : name,
             style: AppText.chainLabel.copyWith(color: Palette.chainIcon),
           ),
           Text(
@@ -178,7 +181,13 @@ class ModuleCard extends StatelessWidget {
             ),
             border: Border.all(
               width: isSelected ? 2 : 1,
-              color: isSelected ? Palette.accent : Palette.border,
+              color: isCfwModel
+                  ? (moduleIconColor[iconId] ?? Palette.info).withValues(
+                      alpha: isSelected ? 0.9 : 0.4,
+                    )
+                  : isSelected
+                  ? Palette.accent
+                  : Palette.border,
             ),
             boxShadow: [
               const BoxShadow(
@@ -420,6 +429,10 @@ class ChainView extends ConsumerWidget {
             iconId: data?.modules.idOf(m) ?? 0,
             name: m,
             effect: effectName(m),
+            isCfwModel:
+                ref.watch(firmwareProfileProvider) ==
+                    FirmwareProfile.pocketMasterCfw &&
+                cfwDisplayNames.containsKey(selected[editId(m)]),
             isOn: isOn,
             isSelected: editId(m) == selectedModule,
             isEnabled: canToggle && !isLoading && sid != null,

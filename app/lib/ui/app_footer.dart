@@ -30,13 +30,11 @@ class AppFooter extends HookWidget {
           SizedBox(
             height: 46,
             width: double.infinity,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                color: Palette.surfaceMuted,
-                gradient: LinearGradient(
-                  colors: [Color(0xFF302C27), Color(0xFF25231F)],
-                ),
-              ),
+            child: SonicSurface(
+              key: const Key('activity-glass'),
+              frosted: true,
+              radius: 0,
+              padding: EdgeInsets.zero,
               child: CustomPaint(
                 key: const Key('activity-marble'),
                 painter: const FooterMarblePainter(),
@@ -87,9 +85,7 @@ class AppFooter extends HookWidget {
                                       color: Palette.textMuted,
                                     ),
                                   )
-                                : SonicSurface(
-                                    frosted: true,
-                                    radius: 8,
+                                : Padding(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 8,
                                       vertical: 5,
