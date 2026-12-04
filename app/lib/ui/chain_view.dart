@@ -416,7 +416,7 @@ class ChainView extends ConsumerWidget {
       return SonicTip(
         message: canToggle
             ? '$m: click to edit. Hover + Space enables / bypasses the block.'
-            : '$m: connect and confirm Pocket Master firmware in Settings to use bypass.',
+            : '$m: connect a supported device to use bypass.',
         child: MouseRegion(
           key: ValueKey('module-hover-$m'),
           onEnter: (_) => ref.read(hoveredModuleProvider.notifier).state = sid,

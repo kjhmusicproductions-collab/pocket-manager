@@ -15,9 +15,10 @@ int documentedUserAssetSlots(FirmwareProfile profile) =>
 
 /// These commands change only the current live selection or bypass state.
 /// They do not serialize a preset, so CFW-only fields remain untouched.
-bool supportsConnectedLiveControl(FirmwareProfile profile) =>
-    profile == FirmwareProfile.stock133 ||
-    profile == FirmwareProfile.pocketMasterCfw;
+/// The connection path already rejects unsupported devices. Firmware identity
+/// is required for full writes, not these shared live commands; a device that
+/// omits its CFW version marker must not lose Setlist or Bypass controls.
+bool supportsConnectedLiveControl(FirmwareProfile _) => true;
 
 String completePresetWriteBlockReason(
   FirmwareProfile profile,

@@ -16,8 +16,11 @@ import 'package:sonicmaster/state/hardware_sync.dart';
 import 'package:sonicmaster/state/ir_upload.dart';
 import 'package:sonicmaster/state/preset_manager.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
+import 'package:sonicmaster/state/preset_storage.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/led_button.dart';
+import 'package:sonicmaster/ui/preset_range_dialog.dart';
+import 'package:sonicmaster/ui/sonic_controls.dart';
 
 import '../fixtures/preset_state_dumps.dart';
 import '../support/page_harness.dart';
@@ -83,7 +86,9 @@ void main() {
       isTrue,
     );
     expect(canWriteCompletePreset(FirmwareProfile.pocketMasterCfw), isFalse);
-    expect(supportsConnectedLiveControl(FirmwareProfile.unconfirmed), isFalse);
+    expect(supportsConnectedLiveControl(FirmwareProfile.unconfirmed), isTrue);
+    expect(canWriteCompletePreset(FirmwareProfile.unconfirmed), isFalse);
+    expect(canWriteStockAssetSlots(FirmwareProfile.unconfirmed), isFalse);
   });
 
   testWidgets('CFW asset writes are rejected before any transport packet', (
@@ -109,6 +114,97 @@ void main() {
       throwsA(isA<Exception>()),
     );
     expect(service.sent, isEmpty);
+  });
+
+  testWidgets('unconfirmed firmware does not disable the setlist shortcut', (
+    tester,
+  ) async {
+    final container = await pumpPage(
+      tester,
+      size: const Size(1280, 800),
+      overrides: [
+        firmwareProfileProvider.overrideWith(
+          (_) => FirmwareProfile.unconfirmed,
+        ),
+      ],
+    );
+    expect(find.text('Setlist Range · Off'), findsOneWidget);
+    await tester.tap(find.text('Setlist Range · Off'));
+    await tester.pumpAndSettle();
+    expect(container.read(useSetlistProvider), isTrue);
+    expect(
+      (await container.read(presetStorageProvider.future)).read()['useSetlist'],
+      isTrue,
+    );
+    expect(
+      canWriteCompletePreset(container.read(firmwareProfileProvider)),
+      isFalse,
+    );
+  });
+
+  testWidgets('unconfirmed firmware still allows connected block bypass', (
+    tester,
+  ) async {
+    final service = _SpyService();
+    final container = await pumpPage(
+      tester,
+      size: const Size(1280, 800),
+      overrides: [
+        deviceServiceProvider.overrideWith((_) => service),
+        firmwareProfileProvider.overrideWith(
+          (_) => FirmwareProfile.unconfirmed,
+        ),
+      ],
+    );
+    final led = find
+        .descendant(
+          of: find.byType(ChainView),
+          matching: find.byType(LedButton),
+        )
+        .at(2);
+    expect(tester.widget<LedButton>(led).onTap, isNotNull);
+    await tester.tap(led);
+    await tester.pump();
+    final data = await container.read(dataAssetsProvider.future);
+    expect(service.sent, [data.commands.moduleOff(2)]);
+    expect(
+      container.read(currentPresetStateProvider)!.moduleStates['DRV'],
+      isFalse,
+    );
+  });
+
+  testWidgets('unconfirmed firmware can apply range and hide preferences', (
+    tester,
+  ) async {
+    final container = await pumpPage(
+      tester,
+      size: const Size(1280, 800),
+      overrides: [
+        firmwareProfileProvider.overrideWith(
+          (_) => FirmwareProfile.unconfirmed,
+        ),
+      ],
+    );
+    final context = tester.element(find.byType(ChainView));
+    showPresetRangeDialog(context);
+    await tester.pumpAndSettle();
+    final toggles = find.descendant(
+      of: find.byType(PresetRangeDialog),
+      matching: find.byType(SonicToggle),
+    );
+    await tester.tap(toggles.at(0));
+    await tester.pump();
+    await tester.tap(toggles.at(1));
+    await tester.pump();
+    await tester.tap(find.widgetWithText(SonicButton, 'Apply'));
+    await tester.pumpAndSettle();
+    expect(container.read(useSetlistProvider), isTrue);
+    expect(container.read(hideUnusedPresetsProvider), isTrue);
+    expect(
+      container.read(activeSetlistProvider),
+      List.generate(10, (i) => i + 1),
+    );
+    expect(find.byType(PresetRangeDialog), findsNothing);
   });
 
   testWidgets('CFW bypass sends only the live module frame', (tester) async {
