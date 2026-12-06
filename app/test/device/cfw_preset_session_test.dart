@@ -81,6 +81,7 @@ class _Device extends DeviceService {
   bool storedHasOnOff = true;
   bool staleScenes = false;
   bool changedModel = false;
+  int missedPostSaveReads = 0;
   int slot = _slot;
 
   bool get saved => commands.any((wire) {
@@ -112,6 +113,10 @@ class _Device extends DeviceService {
   }) async {
     if (kind == .record) {
       if (!saved) return original;
+      if (missedPostSaveReads > 0) {
+        missedPostSaveReads--;
+        return null;
+      }
       final record = Uint8List.fromList([
         ...original.take(4),
         ..._name.codeUnits,
@@ -184,6 +189,17 @@ void main() {
       expect(entry['scenesSha256'], hasLength(64));
     },
   );
+
+  test('late flash readback is retried without repeating the save', () async {
+    device.missedPostSaveReads = 1;
+    await save();
+    final saveFrames = device.commands.where(
+      (frame) => CfwAssetFrames.payload(frame.toUpperCase())?[1] == 0x4a,
+    );
+    expect(saveFrames, hasLength(1));
+    expect(backups, hasLength(1));
+    expect(device.reloaded, isTrue);
+  });
 
   test(
     'wrong active slot, changed scene model and stale Scenes block flash writes',

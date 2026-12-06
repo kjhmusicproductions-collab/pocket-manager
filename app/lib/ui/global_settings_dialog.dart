@@ -571,17 +571,58 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
     final effects = ref.watch(currentSelectedEffectsProvider);
     final connected = ref.watch(connectionStateProvider);
     final cfw115 = ref.watch(cfw115SessionProvider);
+    final pocketMaster =
+        ref.watch(effectiveDeviceModelProvider) == DeviceModel.pocketMaster;
+    final busy = ref.watch(presetLoadingProvider);
     final checking = useState(false);
     final checkResult = useState<String?>(null);
-    Future<void> checkVersion() async {
-      if (checking.value) return;
+
+    Future<void> selectFirmware(FirmwareProfile choice) async {
+      if (checking.value || ref.read(presetLoadingProvider)) return;
       checking.value = true;
       checkResult.value = null;
+      final device = ref.read(deviceServiceProvider);
+      final epoch = device.connectionEpoch;
+      bool sameSession() =>
+          context.mounted &&
+          (!connected ||
+              (ref.read(connectionStateProvider) &&
+                  identical(device, ref.read(deviceServiceProvider)) &&
+                  epoch == device.connectionEpoch));
       try {
-        final version = await refreshCfwVersion(ref);
-        if (context.mounted && version == null) {
-          checkResult.value =
-              'No CFW version reply. Check the pedal’s About screen.';
+        // Check the connected Pocket Master even if the last selected profile
+        // was Stock. A positive reply always wins over a manual Stock choice.
+        if (connected &&
+            pocketMaster &&
+            (choice == FirmwareProfile.unconfirmed ||
+                ref.read(detectedCfwVersionProvider) == null)) {
+          final version = await refreshCfwVersion(ref);
+          if (!sameSession()) return;
+          if (version != null) {
+            await ref.read(dataAssetsProvider.future);
+            if (sameSession() && ref.read(currentPresetProvider) != null) {
+              await refreshDecodedState(ref);
+            }
+            return;
+          }
+        }
+
+        if (!sameSession()) return;
+        if (connected && choice == FirmwareProfile.unconfirmed) {
+          if (ref.read(detectedCfwVersionProvider) == null) {
+            checkResult.value =
+                'No firmware version reply. If the pedal shows CFW, select CFW.';
+          }
+          return;
+        }
+        if (choice == FirmwareProfile.stock133 &&
+            (ref.read(detectedCfwVersionProvider) != null ||
+                ref.read(cfw115SessionProvider))) {
+          return;
+        }
+        await ref.read(connectionPrefsProvider).saveFirmwareProfile(choice);
+        if (sameSession()) {
+          ref.read(firmwareProfileProvider.notifier).state = choice;
         }
       } catch (_) {
         if (context.mounted) {
@@ -616,30 +657,10 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
             (value: FirmwareProfile.stock133, label: 'Stock'),
             (value: FirmwareProfile.pocketMasterCfw, label: 'CFW'),
           ],
-          disabledValues: detectedVersion == null
-              ? const {}
-              : const {FirmwareProfile.stock133},
-          onChanged: checking.value
-              ? null
-              : (value) async {
-                  if (connected && value == FirmwareProfile.unconfirmed) {
-                    await checkVersion();
-                    return;
-                  }
-                  try {
-                    await ref
-                        .read(connectionPrefsProvider)
-                        .saveFirmwareProfile(value);
-                    if (context.mounted) {
-                      ref.read(firmwareProfileProvider.notifier).state = value;
-                    }
-                  } catch (error) {
-                    if (context.mounted) {
-                      ref.read(presetLoadStatusProvider.notifier).state =
-                          'Could not save firmware choice: $error';
-                    }
-                  }
-                },
+          disabledValues: detectedVersion != null || cfw115
+              ? const {FirmwareProfile.stock133}
+              : const {},
+          onChanged: checking.value || busy ? null : selectFirmware,
         ),
         const SizedBox(height: 8),
         Text(
@@ -659,7 +680,7 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
                 ? 'Device reply: CFW $detectedVersion'
                 : confirmedVersion != null
                 ? 'User confirmed: CFW $confirmedVersion · device version not read'
-                : 'CFW 1.1.5 · Confirm if this matches Settings → About on the pedal.',
+                : 'On the pedal, open Settings → About. Enable CFW controls if the version is 1.1.5.',
             style: AppText.uiHint,
           ),
           if (detectedVersion == null && confirmedVersion != '1.1.5') ...[
@@ -669,21 +690,31 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
               child: SonicButton(
                 height: 36,
                 minWidth: 230,
-                label: 'Confirm installed version',
-                onPressed: () async {
-                  try {
-                    await ref
-                        .read(connectionPrefsProvider)
-                        .saveConfirmedCfwVersion('1.1.5');
-                    if (context.mounted) {
-                      ref.read(confirmedCfwVersionProvider.notifier).state =
-                          '1.1.5';
-                    }
-                  } catch (error) {
-                    ref.read(presetLoadStatusProvider.notifier).state =
-                        'Could not save firmware version: $error';
-                  }
-                },
+                label: 'Use CFW 1.1.5',
+                onPressed: checking.value || busy
+                    ? null
+                    : () async {
+                        try {
+                          await ref
+                              .read(connectionPrefsProvider)
+                              .saveConfirmedCfwVersion('1.1.5');
+                          if (context.mounted) {
+                            ref
+                                    .read(confirmedCfwVersionProvider.notifier)
+                                    .state =
+                                '1.1.5';
+                            await ref.read(dataAssetsProvider.future);
+                            if (context.mounted &&
+                                ref.read(connectionStateProvider) &&
+                                ref.read(currentPresetProvider) != null) {
+                              await refreshDecodedState(ref);
+                            }
+                          }
+                        } catch (error) {
+                          ref.read(presetLoadStatusProvider.notifier).state =
+                              'Could not save firmware version: $error';
+                        }
+                      },
               ),
             ),
             const SizedBox(height: 6),

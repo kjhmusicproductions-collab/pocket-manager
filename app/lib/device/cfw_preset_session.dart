@@ -52,13 +52,18 @@ class CfwPresetSession {
   }
 
   Future<Uint8List> _read(CfwPresetRead kind, int slot) async {
-    _checkConnection();
-    final bytes = await service.requestCfwPresetData(kind, slot);
-    _checkConnection();
-    if (bytes == null) {
-      throw StateError('The pedal did not return ${kind.name}.');
+    for (var attempt = 0; attempt < 2; attempt++) {
+      _checkConnection();
+      final bytes = await service.requestCfwPresetData(kind, slot);
+      _checkConnection();
+      if (bytes != null) return bytes;
     }
-    return bytes;
+    final description = switch (kind) {
+      CfwPresetRead.record => 'the stored preset',
+      CfwPresetRead.storedScenes => 'the stored Scenes',
+      CfwPresetRead.liveScenes => 'the active Scenes',
+    };
+    throw StateError('The pedal did not return $description after two reads.');
   }
 
   Future<void> _ack(String frame, String operation) async {

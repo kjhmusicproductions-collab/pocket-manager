@@ -16,6 +16,7 @@ class _Pedal implements Transport {
   final slots = <int, String>{1: 'Clean', 10: _longName};
   final writes = <List<int>>[];
   final pending = <int>[];
+  String firmwareTag = 'CFW 1.1.5';
   bool ignoreLongReads = false;
   bool commitWrite = true;
   bool refuse = false;
@@ -54,7 +55,7 @@ class _Pedal implements Transport {
       final command = data[1];
       if (command == 0x2a) {
         reply([0x12, 0x2a, 2, ...List.filled(22, 0)]);
-        final version = 'CFW 1.1.5'.codeUnits;
+        final version = firmwareTag.codeUnits;
         reply([
           0x12,
           0x2a,
@@ -182,6 +183,12 @@ void main() {
     uploadCommitTimeout: Duration.zero,
     renameCommitTimeout: Duration.zero,
   );
+
+  test('firmware probe accepts the complete Pocket Master About tag', () async {
+    pedal.firmwareTag = 'V1.3.3-CFW1.1.5';
+    expect(await service.requestCfwVersion(timeout: _readTimeout), '1.1.5');
+    expect(pedal.writes, isEmpty);
+  });
 
   test('firmware probe reads the v1 report from reassembled frames', () async {
     expect(await service.requestCfwVersion(timeout: _readTimeout), '1.1.5');

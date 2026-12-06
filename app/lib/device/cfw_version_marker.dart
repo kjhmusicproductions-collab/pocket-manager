@@ -15,7 +15,8 @@ String? cfwVersionFromCapabilities(String replyHex) {
     payload.sublist(3, 19).takeWhile((byte) => byte != 0),
   ).trim();
   return RegExp(
-    r'^(?:CFW[ -]*)?v?(\d+\.\d+(?:\.\d+)?)$',
+    r'^(?:v?\d+\.\d+\.\d+[- ]+CFW[ -]*|CFW[ -]*)?'
+    r'v?(\d+\.\d+(?:\.\d+)?)$',
     caseSensitive: false,
   ).firstMatch(tag)?.group(1);
 }

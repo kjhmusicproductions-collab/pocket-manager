@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sonicmaster/device/device_model.dart';
 import 'package:sonicmaster/device/device_service.dart';
 import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/model/global_settings.dart';
+import 'package:sonicmaster/state/connection_prefs.dart';
 import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
@@ -76,10 +79,7 @@ void main() {
       size: size,
       firmware: FirmwareProfile.pocketMasterCfw,
     );
-    final confirmation = find.widgetWithText(
-      SonicButton,
-      'Confirm installed version',
-    );
+    final confirmation = find.widgetWithText(SonicButton, 'Use CFW 1.1.5');
     await tester.ensureVisible(confirmation);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
@@ -90,6 +90,66 @@ void main() {
     );
     expect(find.text('Close').hitTestable(), findsOneWidget);
   });
+
+  for (final version in ['1.1.5', null]) {
+    testWidgets('Settings keeps editing on the CFW path ($version)', (
+      tester,
+    ) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
+      final context = await pumpSonicHost(
+        tester,
+        size: const Size(568, 320),
+        overrides: [
+          connectionPrefsProvider.overrideWithValue(prefs),
+          connectionStateProvider.overrideWith((_) => true),
+          effectiveDeviceModelProvider.overrideWith(
+            (_) => DeviceModel.pocketMaster,
+          ),
+          firmwareProfileProvider.overrideWith((_) => .stock133),
+          dataAssetsProvider.overrideWith((_) => assets),
+          deviceServiceProvider.overrideWith(
+            (_) => _FirmwareReplyService(version),
+          ),
+        ],
+      );
+      final container = ProviderScope.containerOf(context);
+      unawaited(
+        showSonicDialog<void>(
+          context: context,
+          builder: (_) => const GlobalSettingsDialog(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final requested = find.text(version == null ? 'CFW' : 'STOCK');
+      await tester.ensureVisible(requested);
+      await tester.tap(requested);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(firmwareProfileProvider),
+        FirmwareProfile.pocketMasterCfw,
+      );
+      if (version == null) {
+        final confirm = find.text('Use CFW 1.1.5');
+        await tester.ensureVisible(confirm);
+        await tester.tap(confirm);
+        await tester.pumpAndSettle();
+        expect(prefs.confirmedCfwVersion, '1.1.5');
+      }
+      expect(container.read(cfw115SessionProvider), isTrue);
+      expect(container.read(livePresetControlsProvider), isTrue);
+      final stock = find.text('STOCK');
+      await tester.ensureVisible(stock);
+      await tester.tap(stock);
+      await tester.pumpAndSettle();
+      expect(
+        container.read(firmwareProfileProvider),
+        FirmwareProfile.pocketMasterCfw,
+      );
+      expect(find.text('Close').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // The dialog's scroll views, outermost first: SonicDialog's, then the
   // settings list's.
@@ -230,4 +290,15 @@ void main() {
       expect(transport.sentFrames, hasLength(eco));
     });
   }
+}
+
+class _FirmwareReplyService extends DeviceService {
+  _FirmwareReplyService(this.version) : super(SilentTransport());
+
+  final String? version;
+
+  @override
+  Future<String?> requestCfwVersion({
+    Duration timeout = const Duration(milliseconds: 1200),
+  }) async => version;
 }

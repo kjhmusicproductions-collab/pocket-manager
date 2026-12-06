@@ -17,6 +17,8 @@ Device reported by the user on 2026-12-04: Pocket Master standard CFW 1.1.5 (upg
 
 ## Saving CFW 1.1.5
 
+Use Settings → Check to read the pedal version. The probe accepts the CFW version alone or with the stock base prefix. If the pedal reports CFW 1.1.5 in its own About screen and the editor gets no version reply, use Settings → CFW → Use CFW 1.1.5. A detected CFW reply or an active CFW 1.1.5 confirmation keeps the connected pedal on the CFW editing path.
+
 Save is limited to the current User slot. The app reads the original flash record and Scene data, selects Base, and creates a one-slot CFW recovery file before issuing the native Save. It checks the name, binary Base settings and Stomp assignments from flash. Reloading the same slot confirms both Scenes including on/off overrides. Changed effect models with Scene parameters are blocked because CFW can remove stale Scene values. Factory slots and cross-slot writes remain outside this workflow.
 
 The last three CFW recovery files are available in **Preset Manager → Recovery** for download. The recovery file carries the original preset record and Scene section. It can be opened in the CFW editor; real restore and power-cycle checks are pending. Native wire commands were checked against the [CFW editor](https://pocketmaster-cfw.guitar-training-generator.com/app/) and the [CFW manual](https://pocketmaster-cfw.guitar-training-generator.com/manual/).
