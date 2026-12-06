@@ -584,8 +584,9 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
               'No CFW version reply. Check the pedal’s About screen.';
         }
       } catch (_) {
-        if (context.mounted)
+        if (context.mounted) {
           checkResult.value = 'Firmware check failed. Reconnect and try again.';
+        }
       } finally {
         if (context.mounted) checking.value = false;
       }
