@@ -47,7 +47,7 @@ abstract final class Palette {
   static const Color chainIcon = Color(0xFFCCCCCC);
   static const Color chainEffect = Color(0xFF888888);
 
-  static const Color effectEnabled = Color(0xFF71E3A5);
+  static const Color effectEnabled = Color(0xFFC1F45B);
   static const Color effectBypassed = Color(0xFF535753);
 
   /// Connection status LEDs.

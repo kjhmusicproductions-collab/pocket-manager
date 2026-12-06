@@ -107,8 +107,8 @@ class SonicToggle extends StatelessWidget {
                               end: Alignment.bottomCenter,
                               colors: effectBypass
                                   ? const [
-                                      Color(0xFF205139),
-                                      Color(0xFF367D5A),
+                                      Color(0xFF3B5A15),
+                                      Color(0xFF7CA82D),
                                       Palette.effectEnabled,
                                     ]
                                   : const [

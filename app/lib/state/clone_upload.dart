@@ -75,6 +75,15 @@ Future<void> convertAndUploadClone(
     status.state = 'Converting NAM…';
     final profile = await const CloGenerator().fromNam(namJson);
 
+    if (!ref.context.mounted ||
+        !identical(ref.read(deviceServiceProvider), source) ||
+        source.connectionEpoch != epoch ||
+        !ref.read(connectionStateProvider)) {
+      throw ImportException(
+        'Connection changed during NAM conversion. Select the slot again.',
+      );
+    }
+
     final chunks = CloUploadFrame.buildChunks(
       CloUploadFrame.buildBlob(slot: slot, name: name, profile: profile),
     );

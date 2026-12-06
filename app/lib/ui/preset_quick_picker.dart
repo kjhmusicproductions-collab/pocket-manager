@@ -19,9 +19,38 @@ import 'sonic_field.dart';
 import 'sonic_metrics.dart';
 
 Future<PresetRef?> showPresetQuickPicker(BuildContext context) =>
-    showSonicDialog<PresetRef>(
+    showGeneralDialog<PresetRef>(
       context: context,
-      builder: (_) => const PresetQuickPicker(),
+      barrierDismissible: true,
+      barrierLabel: 'Dismiss preset picker',
+      barrierColor: const Color(0x66000000),
+      transitionDuration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 150),
+      pageBuilder: (context, _, _) => SafeArea(
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            12,
+            SonicMetrics.of(context).topBarHeight + 6,
+            12,
+            12 + MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: const Align(
+            alignment: Alignment.topCenter,
+            child: PresetQuickPicker(),
+          ),
+        ),
+      ),
+      transitionBuilder: (_, animation, _, child) => FadeTransition(
+        opacity: animation,
+        child: SlideTransition(
+          position: Tween(
+            begin: const Offset(0, -0.012),
+            end: Offset.zero,
+          ).animate(CurvedAnimation(parent: animation, curve: Curves.easeOut)),
+          child: child,
+        ),
+      ),
     );
 
 class PresetQuickPicker extends HookConsumerWidget {
@@ -45,12 +74,12 @@ class PresetQuickPicker extends HookConsumerWidget {
         .where((p) => presetMatchesQuery(p, query, names))
         .toList();
 
-    return SonicDialog(
-      maxWidth: 460,
-      frosted: true,
-      isScrollable: false,
+    return SonicSurface(
+      radius: 12,
+      padding: const EdgeInsets.fromLTRB(12, 2, 12, 12),
       child: SizedBox(
-        height: math.min(470, MediaQuery.sizeOf(context).height - 72),
+        width: 438,
+        height: math.min(432, MediaQuery.sizeOf(context).height - 82),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

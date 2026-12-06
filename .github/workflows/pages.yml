@@ -1,4 +1,4 @@
-name: Pocket Manager Test Pages
+name: Pocket Manager Pages
 
 # Builds the Flutter Web app (CanvasKit-JS renderer — no COOP/COEP needed) plus
 # the dart2js DSP web-worker, and deploys it to GitHub Pages. Pages serves over
@@ -77,7 +77,7 @@ jobs:
           from pathlib import Path
           version = re.search(r'^version:\s*([^\s]+)', Path('app/pubspec.yaml').read_text(), re.M).group(1)
           release, _, build = version.partition('+')
-          Path('app/build/web/build-info.json').write_text(json.dumps({'product':'Pocket Manager','version':release,'buildNumber':build,'by':'KJH Productions','status':'test-preview','source':os.environ['REVISION'],'hardwareVerified':False,'smartGainEnabled':True,'smartGainApplyVolumeEnabled':True,'smartGainMeasurementEnabled':True,'smartGainAutoWriteEnabled':False,'pocketControlConfigurationEnabled':False}))
+          Path('app/build/web/build-info.json').write_text(json.dumps({'product':'Pocket Manager','version':release,'buildNumber':build,'by':'KJH Productions','status':'released','source':os.environ['REVISION'],'hardwareVerified':False,'smartGainEnabled':True,'smartGainApplyVolumeEnabled':True,'smartGainMeasurementEnabled':True,'smartGainAutoWriteEnabled':False,'pocketControlConfigurationEnabled':False}))
           BUILDINFO
       # Artifacts are scoped to the workflow RUN, not the attempt: on a re-run
       # the previous attempt's artifact survives, so with the default fixed name

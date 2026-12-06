@@ -132,7 +132,7 @@ class AppFooter extends HookWidget {
                 Positioned(
                   left: 16,
                   child: Text(
-                    'Pocket Manager · TEST ${info.data?.version ?? '1.0.0'}+${info.data?.buildNumber ?? '…'}',
+                    'Pocket Manager · V${info.data?.version ?? '1.0.0'}',
                     style: AppText.uiHint,
                   ),
                 ),
@@ -282,9 +282,7 @@ class _FeedbackDialog extends HookWidget {
             label: copied.value ? 'Copied' : 'Copy feedback',
             onPressed: () async {
               await Clipboard.setData(
-                ClipboardData(
-                  text: 'Pocket Manager · TEST 1.0.0\n${text.text}',
-                ),
+                ClipboardData(text: 'Pocket Manager · V1.0.0\n${text.text}'),
               );
               copied.value = true;
             },

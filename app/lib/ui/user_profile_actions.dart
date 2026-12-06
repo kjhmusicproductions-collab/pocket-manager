@@ -7,6 +7,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 import '../protocol/clo_upload_frame.dart';
 import '../protocol/nam_format.dart';
 import '../state/clone_upload.dart';
+import '../state/device_providers.dart';
 import '../state/import_exception.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_text.dart';
@@ -25,11 +26,13 @@ class UserProfileActions extends ConsumerWidget {
     required this.slot,
     required this.isEnabled,
     required this.currentName,
+    this.confirmLoad = false,
   });
 
   final int slot;
   final bool isEnabled;
   final String currentName;
+  final bool confirmLoad;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -70,6 +73,8 @@ class UserProfileActions extends ConsumerWidget {
   /// an error dialog (with the supported-formats list for format problems).
   Future<void> _load(BuildContext context, WidgetRef ref) async {
     if (ref.read(presetLoadingProvider)) return;
+    final device = ref.read(deviceServiceProvider);
+    final epoch = device.connectionEpoch;
 
     final String namJson;
     final String fileName;
@@ -102,6 +107,26 @@ class UserProfileActions extends ConsumerWidget {
     }
 
     if (!context.mounted) return;
+    if (confirmLoad) {
+      final confirmed = await confirmAssetReplacement(
+        context,
+        'Clone',
+        slot + 1,
+      );
+      if (!confirmed || !context.mounted) return;
+    }
+
+    if (!ref.read(connectionStateProvider) ||
+        ref.read(presetLoadingProvider) ||
+        !identical(ref.read(deviceServiceProvider), device) ||
+        device.connectionEpoch != epoch) {
+      await _showError(
+        context,
+        'Connection changed',
+        'Reconnect and choose the hardware slot again.',
+      );
+      return;
+    }
 
     unawaited(
       showSonicDialog<void>(

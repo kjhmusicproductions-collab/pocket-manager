@@ -34,6 +34,7 @@ class BundleAsset {
   final int? effectId;
   final Uint8List _bytes;
   Uint8List get bytes => Uint8List.fromList(_bytes);
+  int get byteLength => _bytes.length;
   Map<String, dynamic> toJson() => {
     'name': name,
     'effectId': effectId,

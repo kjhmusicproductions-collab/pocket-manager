@@ -194,3 +194,11 @@ Local gates: 984 Flutter PASS / 2 pre-existing fixture SKIP, 11 deployment tests
 ## TEST build 12 · quick start and shorter help
 
 First visit shows three steps without blocking the connection flow. Dismissal is local to the browser, with Quick start available again in Settings. The example uses the same green-on and dark-bypassed colors as the effect controls. Device and audio actions stay in their existing flows. Shortened Smart Gain, firmware and CFW performance instructions without changing their behavior.
+
+## V1.0.0 release
+
+The center preset control has one frame and keeps the dropdown chevron next to the name. Its picker opens in the foreground directly below the toolbar. The picker gives CFW users access to mode setup, Stomp FS1/FS2 and saved Scenes; it uses the CFW Stock MIDI map and the selected channel.
+
+Preset Manager holds separate IR and Clone banks, local original files, and a checksummed portable library. Session originals can be attached, replaced, downloaded or removed. The five hardware slots per bank on Stock 1.3.3 use the existing gated upload, rename and clear operations. CFW's ten slots per bank can organize local originals. CFW hardware asset reads and writes are outside the verified adapter scope. The CFW editor link remains available for that hardware operation.
+
+The release uses a new original signal-path mark across the web, app and install icons. Effect LEDs are vivid yellow-green when enabled; disabled effects are dark and the existing red error role remains reserved for warnings. The public title, footer, PWA assets and build metadata report V1.0.0. Previous build 12 (`a78c94f2180114145400ae64b660bee57fc59a88`, deployment 8323038075) remains the rollback reference. Real CFW 1.1.5 and audio/hardware validation remain separate from web release verification.

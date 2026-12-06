@@ -17,7 +17,7 @@ class ProductCredits extends HookWidget {
         const Text('About Pocket Manager', style: AppText.uiLabel),
         const SizedBox(height: 8),
         Text(
-          'TEST ${info.data?.version ?? '1.0.0'} · build ${info.data?.buildNumber ?? '…'} · KJH Productions',
+          'V${info.data?.version ?? '1.0.0'} · build ${info.data?.buildNumber ?? '…'} · KJH Productions',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),
@@ -27,7 +27,7 @@ class ProductCredits extends HookWidget {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Barlow and Roboto Mono: SIL OFL. Material icons and folder symbol: Apache 2.0. Independent KJH Productions test build.',
+          'Barlow and Roboto Mono: SIL OFL. Material icons: Apache 2.0. Independent KJH Productions editor.',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),

@@ -837,9 +837,7 @@ class RailFooter extends HookWidget {
       child: Column(
         children: [
           Text(
-            version.isEmpty
-                ? 'Pocket Manager · TEST'
-                : 'Pocket Manager · TEST $version',
+            version.isEmpty ? 'Pocket Manager' : 'Pocket Manager · V$version',
             textAlign: .center,
             style: _railStyle(11, w: .w600, ls: 0.5),
           ),

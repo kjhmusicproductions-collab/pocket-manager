@@ -6,6 +6,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../protocol/ir_upload_frame.dart';
+import '../state/device_providers.dart';
 import '../state/import_exception.dart';
 import '../state/ir_upload.dart';
 import '../state/preset_providers.dart';
@@ -23,11 +24,13 @@ class UserIrActions extends ConsumerWidget {
     required this.slot,
     required this.isEnabled,
     required this.currentName,
+    this.confirmLoad = false,
   });
 
   final int slot;
   final bool isEnabled;
   final String currentName;
+  final bool confirmLoad;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -68,6 +71,8 @@ class UserIrActions extends ConsumerWidget {
   /// dialog once the modal is dismissed.
   Future<void> _load(BuildContext context, WidgetRef ref) async {
     if (ref.read(presetLoadingProvider)) return;
+    final device = ref.read(deviceServiceProvider);
+    final epoch = device.connectionEpoch;
 
     final ({Uint8List bytes, String name})? picked;
 
@@ -84,6 +89,22 @@ class UserIrActions extends ConsumerWidget {
     if (picked == null) return;
 
     if (!context.mounted) return;
+    if (confirmLoad) {
+      final confirmed = await confirmAssetReplacement(context, 'IR', slot + 1);
+      if (!confirmed || !context.mounted) return;
+    }
+
+    if (!ref.read(connectionStateProvider) ||
+        ref.read(presetLoadingProvider) ||
+        !identical(ref.read(deviceServiceProvider), device) ||
+        device.connectionEpoch != epoch) {
+      await _showError(
+        context,
+        'Connection changed',
+        'Reconnect and choose the hardware slot again.',
+      );
+      return;
+    }
 
     unawaited(
       showSonicDialog<void>(

@@ -152,3 +152,45 @@ class ImportErrorDialog extends StatelessWidget {
     );
   }
 }
+
+Future<bool> confirmAssetReplacement(
+  BuildContext context,
+  String bank,
+  int slot,
+) async {
+  return await showSonicDialog<bool>(
+        context: context,
+        builder: (context) => SonicDialog(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Replace $bank slot $slot?', style: AppText.dialogTitle),
+              const SizedBox(height: 8),
+              const Text(
+                'Keep a copy of the original file before replacing this slot.',
+                style: AppText.uiHint,
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  SonicButton(
+                    label: 'Cancel',
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  SonicButton(
+                    label: 'Replace',
+                    isAccent: true,
+                    onPressed: () => Navigator.pop(context, true),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ) ??
+      false;
+}

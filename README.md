@@ -1,8 +1,8 @@
-# Pocket Manager 1.0.0 — by KJH Productions (test preview)
+# Pocket Manager V1.0.0 by KJH Productions
 
 KJH Productions' independent editor for SONICAKE Pocket Master / Smart Box, based on [SonicMaster](https://github.com/Skyggedans/SonicMaster), upstream revision `931a68f4ee06263e1eb622ee0fccf9f84d2b9751`. Existing Flutter architecture and device-specific command data are retained. Internal `tonedock-*` file/storage identifiers preserve this work-in-progress session's data compatibility.
 
-**Test preview, not a hardware-verified stable release.** [Open Pocket Manager](https://kjhmusicproductions-collab.github.io/pocket-manager/). Use Chrome on macOS / Windows for the intended test; exact browser/device transport compatibility still needs physical verification. The page is static; presets and recovery records stay in this browser's local storage or in files you export. Clearing site data removes local copies. No account or cloud preset sync is provided.
+[Open Pocket Manager](https://kjhmusicproductions-collab.github.io/pocket-manager/). Use Chrome on macOS or Windows; exact browser/device transport compatibility still needs physical verification. The page is static; presets and recovery records stay in this browser's local storage or in files you export. Clearing site data removes local copies. No account or cloud preset sync is provided.
 
 ## P0 additions
 
@@ -21,7 +21,7 @@ Hover a chain block and press Space to enable/bypass it. Text inputs and modal r
 
 The reported move failure occurred before destination writes because a preset-name request timed out. Name reads now make up to three attempts (8/10/12 seconds), reject unrelated reply types and require all 50 User names. Cached names are never substituted for hardware verification. The physical result of this fix still requires the user's test.
 
-See [tomorrow's test guide](docs/TESTING_1_0_0.md).
+See [device verification guide](docs/TESTING_1_0_0.md).
 
 ## Boundaries
 

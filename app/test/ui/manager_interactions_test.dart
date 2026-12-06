@@ -19,6 +19,7 @@ import 'package:sonicmaster/ui/knob_control.dart';
 import 'package:sonicmaster/ui/preset_quick_picker.dart';
 import 'package:sonicmaster/ui/slot_exchange_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
+import 'package:sonicmaster/ui/top_bar.dart';
 
 import '../fixtures/preset_state_dumps.dart';
 import '../support/page_harness.dart';
@@ -145,6 +146,29 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('preset name and menu chevron share a compact centered control', (
+    tester,
+  ) async {
+    await pumpPage(tester, size: const Size(1440, 900));
+    final well = find.byKey(const ValueKey('current-preset-well'));
+    final title = find.descendant(of: well, matching: find.text('Clean'));
+    final chevron = find.descendant(
+      of: well,
+      matching: find.byIcon(Icons.expand_more),
+    );
+    expect(
+      tester.getRect(chevron).left - tester.getRect(title).right,
+      lessThan(10),
+    );
+    await tester.tap(find.bySemanticsLabel(RegExp('Choose preset · P01')));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getTopLeft(find.byType(PresetQuickPicker)).dy,
+      greaterThan(tester.getRect(find.byType(TopBar)).bottom),
+    );
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets(
     'When looping is off the compact picker can search the Factory bank',

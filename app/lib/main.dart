@@ -66,7 +66,7 @@ Future<void> main() async {
       titleBarStyle: .hidden, // no native title bar; drag by our top bar
       windowButtonVisibility:
           false, // hide macOS traffic lights; we draw our own
-      title: 'Pocket Manager · Test',
+      title: 'Pocket Manager',
     );
 
     unawaited(
@@ -125,7 +125,7 @@ class SonicMasterApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => WidgetsApp(
-    title: 'Pocket Manager · Test',
+    title: 'Pocket Manager',
     debugShowCheckedModeBanner: false,
     color: Palette.background,
     // Barlow is the app's display font everywhere; there is no Material theme.

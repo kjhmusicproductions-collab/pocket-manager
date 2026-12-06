@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show Tooltip, Scrollbar, Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
@@ -12,15 +11,14 @@ import '../model/preset_archive.dart';
 import '../model/preset_bundle.dart';
 import '../model/preset_ref.dart';
 import '../state/device_providers.dart';
-import '../state/external_links.dart';
 import '../state/file_download.dart';
-import '../state/names_providers.dart';
 import '../state/preset_io.dart';
 import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../state/preset_storage.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'asset_manager.dart';
 import 'preset_backup_dialog.dart';
 import 'preset_export_dialog.dart';
 import 'preset_rail.dart';
@@ -42,7 +40,6 @@ class PresetManagerDialog extends HookConsumerWidget {
     final tab = useState(initialTab == 'Recovery' ? 'Recovery' : 'Hardware');
     final localCopies = useState(false);
     final showSlots = useState(false);
-    final mediaBank = useState<String?>(null);
     final slotTools = useState(false);
     final scrollController = useScrollController();
     final busy = useState(false);
@@ -58,8 +55,6 @@ class PresetManagerDialog extends HookConsumerWidget {
     final connected = ref.watch(connectionStateProvider);
     final firmware = ref.watch(firmwareProfileProvider);
     final stockWrites = canWriteCompletePreset(firmware);
-    final cfw = firmware == FirmwareProfile.pocketMasterCfw;
-    final mediaNames = ref.watch(userNamesProvider);
     final dirty = ref.watch(presetModifiedProvider);
     final current = ref.watch(currentPresetProvider);
     Map<String, dynamic>? stored;
@@ -123,79 +118,8 @@ class PresetManagerDialog extends HookConsumerWidget {
             style: AppText.uiHint.copyWith(color: Palette.info),
           ),
         ],
-        if (firmware != FirmwareProfile.unconfirmed) ...[
-          const SizedBox(height: 12),
-          SonicSurface(
-            radius: 16,
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('IR & Clone slots', style: AppText.uiBody),
-                const SizedBox(height: 6),
-                if (cfw)
-                  const Text(
-                    'CFW has 10 slots in each bank. Use the CFW editor to read names, upload or back up the files.',
-                    style: AppText.uiHint,
-                  ),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final bank in ['IR', 'Clone'])
-                      SonicButton(
-                        label: '$bank · ${documentedUserAssetSlots(firmware)}',
-                        height: 36,
-                        isAccent: mediaBank.value == bank,
-                        onPressed: () => mediaBank.value =
-                            mediaBank.value == bank ? null : bank,
-                      ),
-                  ],
-                ),
-                if (mediaBank.value case final bank?) ...[
-                  const SizedBox(height: 8),
-                  for (
-                    var slot = 1;
-                    slot <= documentedUserAssetSlots(firmware);
-                    slot++
-                  )
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 3),
-                      child: Text(
-                        '$bank ${slot.toString().padLeft(2, '0')} · ${(!cfw && connected ? mediaNames[(bank == 'IR' ? 415 : 900) + slot] : null) ?? 'Name unavailable'}',
-                        style: AppText.uiHint,
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    SonicButton(
-                      label: 'Browse TONE3000 ↗',
-                      onPressed: kIsWeb
-                          ? () => openExternalPage('https://www.tone3000.com/')
-                          : null,
-                    ),
-                    if (cfw)
-                      SonicButton(
-                        label: connected
-                            ? 'Disconnect to open CFW editor'
-                            : 'Open CFW editor ↗',
-                        onPressed: kIsWeb && !connected
-                            ? () => openExternalPage(
-                                'https://pocketmaster-cfw.guitar-training-generator.com/app/',
-                              )
-                            : null,
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+        const SizedBox(height: 12),
+        AssetManager(locked: busy.value),
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -556,7 +480,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                   const Expanded(
                     child: Text('Preset Manager', style: AppText.uiTitle),
                   ),
-                  const Text('TEST 1.0.0', style: AppText.uiHint),
+                  const Text('V1.0.0', style: AppText.uiHint),
                 ],
               ),
               const SizedBox(height: 12),

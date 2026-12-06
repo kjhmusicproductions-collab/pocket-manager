@@ -211,7 +211,7 @@ class TopBar extends HookConsumerWidget {
                       200.0,
                       width - 48 - 232 - (isDesktopWindow ? 140 : 0),
                     )
-                  : math.min(520.0, math.max(292.0, width - 2 * reserve));
+                  : math.min(446.0, math.max(292.0, width - 2 * reserve));
               final toolbar = KeyedSubtree(
                 key: toolbarKey,
                 child: SizedBox(
@@ -431,32 +431,34 @@ class _PresetWell extends HookWidget {
                       vertical: 3,
                     ),
                     decoration: BoxDecoration(
-                      color: hovered.value
-                          ? Palette.surfaceMuted
-                          : const Color(0x18FFFFFF),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: focused.value
-                            ? Palette.accent
-                            : const Color(0x22FFFFFF),
-                      ),
+                      color: hovered.value ? const Color(0x16FFFFFF) : null,
+                      borderRadius: BorderRadius.circular(8),
+                      border: focused.value
+                          ? Border.all(color: Palette.accent)
+                          : null,
                     ),
-                    child: Row(
-                      children: [
-                        Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: PresetSlotChip(slot),
+                    child: Center(
+                      heightFactor: 1,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            flex: 2,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: PresetSlotChip(slot),
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        Expanded(flex: 3, child: nameBox),
-                        const Icon(
-                          Icons.expand_more,
-                          size: 14,
-                          color: Palette.textMuted,
-                        ),
-                      ],
+                          const SizedBox(width: 6),
+                          Flexible(flex: 4, child: nameBox),
+                          const SizedBox(width: 3),
+                          const Icon(
+                            Icons.expand_more,
+                            size: 14,
+                            color: Palette.textMuted,
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

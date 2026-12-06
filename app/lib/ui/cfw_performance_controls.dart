@@ -21,20 +21,62 @@ class CfwPerformanceControls extends HookConsumerWidget {
     }
     final connected = ref.watch(connectionStateProvider);
     final ready = activeChannel != null && !ref.watch(presetLoadingProvider);
-    final commands = settings
-        ? const [
-            CfwPerformanceCommand.presetMode,
-            CfwPerformanceCommand.stompMode,
-            CfwPerformanceCommand.sceneMode,
-          ]
-        : const [
-            CfwPerformanceCommand.base,
-            CfwPerformanceCommand.scene1,
-            CfwPerformanceCommand.scene2,
-            CfwPerformanceCommand.fs1,
-            CfwPerformanceCommand.fs2,
-          ];
-    if (!settings && activeChannel == null) return const SizedBox.shrink();
+    if (!settings && activeChannel == null) {
+      if (!connected) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: SonicButton(
+          label: 'Set up Stomp & Scenes',
+          onPressed: ref.watch(presetLoadingProvider)
+              ? null
+              : () => showSonicDialog<void>(
+                  context: context,
+                  builder: (context) => SonicDialog(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const CfwPerformanceControls(settings: true),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: SonicButton(
+                            label: 'Done',
+                            onPressed: () => Navigator.pop(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
+      );
+    }
+
+    const modes = [
+      CfwPerformanceCommand.presetMode,
+      CfwPerformanceCommand.stompMode,
+      CfwPerformanceCommand.sceneMode,
+    ];
+    const switches = [CfwPerformanceCommand.fs1, CfwPerformanceCommand.fs2];
+    const scenes = [
+      CfwPerformanceCommand.base,
+      CfwPerformanceCommand.scene1,
+      CfwPerformanceCommand.scene2,
+    ];
+    Widget buttons(List<CfwPerformanceCommand> commands) => Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final command in commands)
+          SonicButton(
+            minWidth: 52,
+            height: 36,
+            label: command.label,
+            onPressed: ready ? () => sendCfwPerformance(ref, command) : null,
+          ),
+      ],
+    );
+
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 12),
       child: Column(
@@ -88,21 +130,13 @@ class CfwPerformanceControls extends HookConsumerWidget {
             ),
             const SizedBox(height: 10),
           ],
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final command in commands)
-                SonicButton(
-                  minWidth: 52,
-                  height: 36,
-                  label: command.label,
-                  onPressed: ready
-                      ? () => sendCfwPerformance(ref, command)
-                      : null,
-                ),
-            ],
-          ),
+          buttons(modes),
+          if (!settings) ...[
+            const SizedBox(height: 6),
+            buttons(switches),
+            const SizedBox(height: 6),
+            buttons(scenes),
+          ],
           const SizedBox(height: 8),
           Text(
             settings

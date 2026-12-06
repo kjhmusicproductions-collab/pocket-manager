@@ -70,6 +70,12 @@ void main() {
       final tenth = find.text('IR 10 · Name unavailable');
       await tester.ensureVisible(tenth);
       expect(tenth.hitTestable(), findsOneWidget);
+      await tester.tap(tenth);
+      await tester.pumpAndSettle();
+      final original = find.text('Add original');
+      await tester.ensureVisible(original);
+      expect(original.hitTestable(), findsOneWidget);
+      expect(find.text('Load…'), findsNothing);
       final close = find.widgetWithText(SonicButton, 'Close').last;
       expect(close.hitTestable(), findsOneWidget);
       expect(tester.getRect(close).bottom, lessThan(size.height));
@@ -78,4 +84,27 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+  testWidgets(
+    'Stock slots expose hardware actions independently of local files',
+    (tester) async {
+      await pumpPage(tester, size: const Size(960, 640));
+      unawaited(
+        showPresetManager(tester.element(find.byType(PresetBrowserPage))),
+      );
+      await tester.pumpAndSettle();
+      final bank = find.text('Clone · 5');
+      await tester.ensureVisible(bank);
+      await tester.tap(bank);
+      await tester.pumpAndSettle();
+      final slot = find.text('Clone 01 · Name unavailable');
+      await tester.ensureVisible(slot);
+      await tester.tap(slot);
+      await tester.pumpAndSettle();
+      expect(find.text('Add original'), findsOneWidget);
+      expect(find.text('Load…'), findsOneWidget);
+      expect(find.text('Name…'), findsOneWidget);
+      expect(find.text('Clear'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 }
