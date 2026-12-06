@@ -20,6 +20,7 @@ import '../state/reconnect.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'app_footer.dart';
+import 'browser_launch_button.dart';
 import 'chain_view.dart';
 import 'connection_controls.dart';
 import 'dev_console_page.dart';
@@ -500,6 +501,8 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                           ),
                                                         ),
                                                       ],
+                                                      if (!isConnected)
+                                                        const BrowserLaunchButton(),
                                                     ],
                                                   ),
                                                 ),

@@ -2,6 +2,7 @@
     "name": "Pocket Manager",
     "short_name": "Pocket Manager",
     "start_url": ".",
+    "scope": ".",
     "display": "fullscreen",
     "background_color": "#151514",
     "theme_color": "#151514",

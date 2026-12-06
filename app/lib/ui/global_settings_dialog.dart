@@ -12,6 +12,7 @@ import '../state/device_providers.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'browser_launch_button.dart';
 import 'cfw_performance_controls.dart';
 import 'knob_control.dart';
 import 'product_credits.dart';
@@ -89,6 +90,7 @@ class GlobalSettingsDialog extends ConsumerWidget {
                         style: AppText.dialogBody,
                       ),
                     ),
+                    const BrowserLaunchButton(inSettings: true),
                     const _DeviceModelSelector(),
                     const SizedBox(height: 16),
                     const _FirmwareProfileSelector(),
@@ -258,6 +260,7 @@ class GlobalSettingsDialog extends ConsumerWidget {
                         padding: EdgeInsets.symmetric(vertical: 6),
                         child: _ResetButton(),
                       ),
+                      const BrowserLaunchButton(inSettings: true),
                       const SizedBox(height: 16),
                       const _DeviceModelSelector(),
                       const SizedBox(height: 16),
