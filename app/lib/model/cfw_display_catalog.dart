@@ -23,6 +23,17 @@ const cfwDisplayNames = <int, String>{
   910: 'User Profile 10',
 };
 
+/// Menu markers for known custom slots and CFW models. Built-in stock
+/// models keep their existing names and appearance.
+String? effectSourceMarker(int effectId) => switch (effectId) {
+  >= 416 && <= 420 => 'User IR',
+  >= 422 && <= 426 => 'User IR · CFW',
+  >= 901 && <= 905 => 'User Clone',
+  >= 906 && <= 910 => 'User Clone · CFW',
+  _ when cfwDisplayNames.containsKey(effectId) => 'CFW',
+  _ => null,
+};
+
 DataAssets withCfwDisplayCatalog(DataAssets stock) {
   final effects = EffectLibrary({
     ...stock.effects.effects,

@@ -120,6 +120,7 @@ class ModuleEditor extends ConsumerWidget {
                   child: dropdownIds.length > 1
                       ? SonicDropdown<int>(
                           value: fxId,
+                          markerFor: effectSourceMarker,
                           height: metrics.editorControlHeight,
                           items: [
                             for (final id in dropdownIds)

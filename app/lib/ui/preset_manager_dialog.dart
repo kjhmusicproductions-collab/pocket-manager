@@ -22,6 +22,7 @@ import 'asset_manager.dart';
 import 'preset_backup_dialog.dart';
 import 'preset_export_dialog.dart';
 import 'preset_rail.dart';
+import 'preset_range_dialog.dart';
 import 'sonic_controls.dart';
 
 Future<void> showPresetManager(
@@ -172,6 +173,14 @@ class PresetManagerDialog extends HookConsumerWidget {
                   label: 'Backup all User presets and original IR/NAM files',
                   onPressed: !blocked && stockWrites
                       ? () => run(() => showPresetBackupDialog(context))
+                      : null,
+                ),
+                SonicIconButton(
+                  icon: Icons.playlist_play_outlined,
+                  caption: 'Setlist Range',
+                  label: 'Edit Setlist Range',
+                  onPressed: !blocked
+                      ? () => showPresetRangeDialog(context)
                       : null,
                 ),
               ],

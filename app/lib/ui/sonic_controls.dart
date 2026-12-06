@@ -679,6 +679,7 @@ class SonicDropdown<T> extends HookWidget {
     required this.items,
     required this.onChanged,
     this.width,
+    this.markerFor,
     this.isEnabled = true,
     this.height = 40,
   });
@@ -686,6 +687,7 @@ class SonicDropdown<T> extends HookWidget {
   final T? value;
   final List<SonicItem<T>> items;
   final ValueChanged<T> onChanged;
+  final String? Function(T)? markerFor;
   final double? width;
   final bool isEnabled;
   final double height;
@@ -730,6 +732,7 @@ class SonicDropdown<T> extends HookWidget {
           items: items,
           value: value,
           width: width,
+          markerFor: markerFor,
           onSelected: (v) {
             onChanged(v);
             close();
@@ -883,6 +886,7 @@ class _DropdownMenu<T> extends HookWidget {
     required this.items,
     required this.value,
     required this.width,
+    required this.markerFor,
     required this.onSelected,
     required this.onDismiss,
   });
@@ -892,24 +896,38 @@ class _DropdownMenu<T> extends HookWidget {
   final List<SonicItem<T>> items;
   final T? value;
   final double? width;
+  final String? Function(T)? markerFor;
   final ValueChanged<T> onSelected;
   final VoidCallback onDismiss;
 
-  // Widest item label + padding, but never narrower than the trigger — so a
-  // content-sized menu never ellipsizes an option (its width previously just
-  // tracked the trigger, truncating longer names).
-  double _contentWidth(double minWidth) {
-    final maxLabel = items.fold(0.0, (widest, it) {
-      final tp = TextPainter(
-        text: TextSpan(text: it.label, style: AppText.menuItem),
+  // Account for the full option, including its source marker when present.
+  double _contentWidth(double minWidth, TextScaler textScaler) {
+    double measure(String text, TextStyle style) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
         textDirection: .ltr,
+        textScaler: textScaler,
         maxLines: 1,
       )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }
 
-      return math.max(widest, tp.width);
+    final maxLabel = items.fold(0.0, (widest, item) {
+      final marker = markerFor?.call(item.value);
+      final markerWidth = marker == null
+          ? 0.0
+          : measure(marker, _SonicMenuItem.markerStyle) +
+                _SonicMenuItem.markerGap +
+                2 * _SonicMenuItem.markerInset;
+      return math.max(
+        widest,
+        measure(item.label, AppText.menuItem) + markerWidth,
+      );
     });
 
-    return math.max(minWidth, maxLabel + 32); // 14*2 padding + margin
+    return math.max(minWidth, maxLabel + 44);
   }
 
   // The list's natural height: one row per item, a menu-text line plus the
@@ -959,8 +977,9 @@ class _DropdownMenu<T> extends HookWidget {
     });
 
     final triggerRect = trigger.value;
+    final textScaler = MediaQuery.textScalerOf(context);
     final menuWidth = math.min(
-      width ?? _contentWidth(triggerRect?.width ?? 220),
+      width ?? _contentWidth(triggerRect?.width ?? 220, textScaler),
       screen.width - 2 * _menuMargin,
     );
 
@@ -971,7 +990,7 @@ class _DropdownMenu<T> extends HookWidget {
             screen: screen,
             bottomInset: bottomInset,
             menuWidth: menuWidth,
-            contentHeight: _listHeight(MediaQuery.textScalerOf(context)),
+            contentHeight: _listHeight(textScaler),
           );
 
     // Compact (phones): system or browser Back closes the open menu instead
@@ -1019,6 +1038,7 @@ class _DropdownMenu<T> extends HookWidget {
                           for (final it in items)
                             _SonicMenuItem(
                               label: it.label,
+                              marker: markerFor?.call(it.value),
                               isSelected: it.value == value,
                               onTap: () => onSelected(it.value),
                             ),
@@ -1039,16 +1059,34 @@ class _DropdownMenu<T> extends HookWidget {
 class _SonicMenuItem extends StatelessWidget {
   const _SonicMenuItem({
     required this.label,
+    required this.marker,
     required this.isSelected,
     required this.onTap,
   });
 
+  static final markerStyle = AppText.uiHint.copyWith(
+    fontSize: 10,
+    fontWeight: FontWeight.w600,
+  );
+  static const markerGap = 8.0;
+  static const markerInset = 6.0;
+
   final String label;
+  final String? marker;
   final bool isSelected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final title = Text(
+      label,
+      maxLines: 1,
+      overflow: .ellipsis,
+      style: AppText.menuItem.copyWith(
+        color: isSelected ? const Color(0xFFF2AC52) : const Color(0xFFD8D3C8),
+      ),
+    );
+    final source = marker;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
@@ -1061,16 +1099,38 @@ class _SonicMenuItem extends StatelessWidget {
             borderRadius: BorderRadius.circular(8),
             color: isSelected ? const Color(0x24E07405) : Color(0x00000000),
           ),
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: .ellipsis,
-            style: AppText.menuItem.copyWith(
-              color: isSelected
-                  ? const Color(0xFFF2AC52)
-                  : const Color(0xFFD8D3C8),
-            ),
-          ),
+          child: source == null
+              ? title
+              : LayoutBuilder(
+                  builder: (_, option) => Row(
+                    children: [
+                      Expanded(child: title),
+                      const SizedBox(width: markerGap),
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: option.maxWidth / 2,
+                        ),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Palette.surfaceMuted,
+                            borderRadius: BorderRadius.circular(5),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: markerInset,
+                            ),
+                            child: Text(
+                              source,
+                              maxLines: 1,
+                              overflow: .ellipsis,
+                              style: markerStyle,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
         ),
       ),
     );

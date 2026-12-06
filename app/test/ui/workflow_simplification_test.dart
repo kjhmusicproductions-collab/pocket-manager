@@ -94,6 +94,17 @@ void main() {
       showPresetManager(context);
       await tester.pumpAndSettle();
       expect(find.text('Close').hitTestable(), findsOneWidget);
+      final range = find.widgetWithText(SonicIconButton, 'Setlist Range');
+      await tester.ensureVisible(range);
+      await tester.tap(range);
+      await tester.pumpAndSettle();
+      final rangeDialog = find.byType(PresetRangeDialog);
+      expect(rangeDialog, findsOneWidget);
+      expect(find.text('Apply').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Apply'));
+      await tester.pumpAndSettle();
+      expect(rangeDialog, findsNothing);
+      expect(find.byType(PresetManagerDialog), findsOneWidget);
       await tester.ensureVisible(
         find.text('Slot tools · Duplicate / Initialize'),
       );

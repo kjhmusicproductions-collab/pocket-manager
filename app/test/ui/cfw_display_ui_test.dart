@@ -1,19 +1,77 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonicmaster/device/device_model.dart';
 import 'package:sonicmaster/device/firmware_profile.dart';
 import 'package:sonicmaster/model/cfw_display_catalog.dart';
 import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
+import 'package:sonicmaster/state/names_providers.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/knob_control.dart';
 import 'package:sonicmaster/ui/module_editor.dart';
+import 'package:sonicmaster/ui/sonic_controls.dart';
 
 import '../support/sonic_host.dart';
 import '../support/test_assets.dart';
 
 void main() {
   for (final size in [const Size(1280, 800), const Size(568, 320)]) {
+    for (final module in [
+      (id: 4, effect: 416, label: 'Entirely Custom Speaker Cabinet'),
+      (id: 9, effect: 901, label: 'Entirely Custom Amplifier Clone'),
+    ]) {
+      testWidgets(
+        'effect slot sources are identified at $size for ${module.id}',
+        (tester) async {
+          await pumpSonicHost(
+            tester,
+            size: size,
+            overrides: [
+              dataAssetsProvider.overrideWith(
+                (_) => withCfwDisplayCatalog(loadTestDataAssets()),
+              ),
+              firmwareProfileProvider.overrideWith(
+                (_) => FirmwareProfile.pocketMasterCfw,
+              ),
+              effectiveDeviceModelProvider.overrideWith(
+                (_) => DeviceModel.pocketMaster,
+              ),
+              connectionStateProvider.overrideWith((_) => true),
+              cfw115SessionProvider.overrideWith((_) => true),
+              currentSelectedEffectsProvider.overrideWith(
+                (_) => {module.id: module.effect},
+              ),
+              userNamesProvider.overrideWith(
+                (_) => {module.effect: module.label},
+              ),
+            ],
+            home: SingleChildScrollView(child: ModuleEditor(module.id)),
+          );
+          await tester.pumpAndSettle();
+          final picker = find.byType(SonicDropdown<int>);
+          await tester.tap(picker);
+          await tester.pumpAndSettle();
+
+          final source = module.id == 4 ? 'User IR' : 'User Clone';
+          expect(find.text(source), findsNWidgets(5));
+          expect(find.text('$source · CFW'), findsNWidgets(5));
+          expect(
+            find.text('CFW'),
+            module.id == 4 ? findsNWidgets(2) : findsNothing,
+          );
+          expect(find.text('Stock'), findsNothing);
+          await tester.ensureVisible(find.text('$source · CFW').first);
+          await tester.pumpAndSettle();
+          expect(
+            find.text('$source · CFW').first.hitTestable(),
+            findsOneWidget,
+          );
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+
     testWidgets('CFW effect card and read-only editor fit at $size', (
       tester,
     ) async {
