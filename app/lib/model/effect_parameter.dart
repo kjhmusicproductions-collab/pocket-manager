@@ -13,7 +13,21 @@ class EffectParameter {
     this.unit,
     this.options,
     this.syncToggleAlgId,
+    this.syncMask,
   });
+
+  const EffectParameter.knob(
+    this.name,
+    this.algId,
+    this.defaultValue,
+    this.min,
+    this.max, {
+    this.step = 1,
+    this.unit,
+    this.syncToggleAlgId,
+    this.syncMask,
+  }) : widgetType = WidgetType.knob,
+       options = null;
 
   final String name;
   final int algId;
@@ -30,6 +44,15 @@ class EffectParameter {
   /// index (see `syncDivisions`) and the editor shows a division selector
   /// instead of the Hz knob.
   final int? syncToggleAlgId;
+
+  /// Bit used by models with a combined sync/trail register.
+  final int? syncMask;
+
+  bool isTempoSynced(Map<int, num> values) {
+    final mode = values[syncToggleAlgId] ?? 0;
+    final mask = syncMask;
+    return mask == null ? mode != 0 : (mode.toInt() & mask) != 0;
+  }
 
   factory EffectParameter.fromJson(Map<String, dynamic> json) =>
       EffectParameter(

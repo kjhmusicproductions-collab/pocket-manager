@@ -6,6 +6,7 @@ import 'package:crypto/crypto.dart';
 import '../model/command_library.dart';
 import '../model/preset_archive.dart';
 import '../model/preset_naming.dart';
+import '../model/preset_ref.dart';
 import '../protocol/cfw_asset_frames.dart';
 import '../protocol/cfw_preset_data.dart';
 import '../protocol/preset_name_codec.dart';
@@ -73,10 +74,49 @@ class CfwPresetSession {
     if (!ok) throw StateError('$operation was not acknowledged.');
   }
 
+  /// A model change invalidates a Scene entry that was built for that
+  /// module. Check before changing the edit buffer so neither Scene is lost.
+  Future<void> selectStudioEffect(
+    PresetRef preset,
+    int module,
+    String frame,
+  ) async {
+    final index = preset.number + (preset.bank == .factory ? 50 : 0);
+    await service.flushWrites();
+    await _checkSlot(index);
+    final scenes = CfwPresetScenes.decode(
+      await _read(.liveScenes, preset.number),
+    );
+    if (scenes.modules.containsKey(module)) {
+      throw StateError(
+        'This block is used by a Scene. Keep its model to preserve the Scene.',
+      );
+    }
+    if (preset.bank == .user) {
+      final stored = CfwPresetScenes.decode(
+        await _read(.storedScenes, preset.number),
+      );
+      if (!scenes.matchesStored(stored)) {
+        throw StateError('Active Scenes differ from the stored preset.');
+      }
+    }
+    await _checkSlot(index);
+    await _ack(buildSysexWriteFrame([0x11, 0x32, 0]), 'Selecting Base');
+    await _checkSlot(index);
+    await _ack(frame, 'Selecting the effect');
+    await _checkSlot(index);
+    if (!scenes.sameAs(
+      CfwPresetScenes.decode(await _read(.liveScenes, preset.number)),
+    )) {
+      throw StateError('The pedal returned different Scenes after selection.');
+    }
+  }
+
   Future<void> saveInPlace(
     int slot,
     String name, {
     required Future<String> Function(Map<String, dynamic>) persistBackup,
+    void Function(CfwPresetData)? verifyEdits,
     void Function(String)? onProgress,
   }) async {
     if (name.isEmpty ||
@@ -116,6 +156,7 @@ class CfwPresetSession {
       }
       final live = CfwPresetData.fromLive(dump);
       scenes.ensureCanSave(live, original);
+      verifyEdits?.call(live);
       if (!scenes.sameAs(
         CfwPresetScenes.decode(await _read(.liveScenes, slot)),
       )) {

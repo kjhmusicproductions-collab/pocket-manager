@@ -1,3 +1,36 @@
+import 'dart:typed_data';
+
+import 'sysex_write_frame.dart';
+
+/// The CFW raw effect selector uses the module twice, followed by the
+/// four-byte little-endian effect code.
+String buildCfwEffectFrame(int module, int effectCode) =>
+    _buildCfwControlFrame(0x47, module, module, (data) {
+      data.setUint32(10, effectCode, Endian.little);
+    });
+
+/// Native controls write the edit buffer's Base parameter as a float32.
+String buildCfwParameterFrame(int module, int parameter, num value) =>
+    _buildCfwControlFrame(0x48, module, parameter, (data) {
+      data.setFloat32(10, value.toDouble(), Endian.little);
+    });
+
+String _buildCfwControlFrame(
+  int command,
+  int module,
+  int index,
+  void Function(ByteData) setValue,
+) {
+  final payload = Uint8List(14);
+  final data = ByteData.sublistView(payload)
+    ..setUint8(0, 0x11)
+    ..setUint8(1, command)
+    ..setUint32(2, module, Endian.little)
+    ..setUint32(6, index, Endian.little);
+  setValue(data);
+  return buildSysexWriteFrame(payload);
+}
+
 /// Wire differences against the public Pocket Master CFW 1.1.5 command table.
 /// The stock commands remain the fallback for the matching entries.
 const cfw115EffectFrames = <int, Map<int, String>>{

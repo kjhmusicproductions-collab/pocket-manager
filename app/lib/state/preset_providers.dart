@@ -5,15 +5,18 @@ import '../device/cfw_version_marker.dart';
 import '../device/device_service.dart';
 import '../device/firmware_profile.dart';
 import '../device/preset_session.dart';
+import '../model/cfw_studio_models.dart';
 import '../model/chain_order.dart';
 import '../model/data_assets.dart';
 import '../model/decoded_preset_state.dart';
+import '../model/effect_parameter.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
 import '../model/global_settings.dart';
 import '../model/preset_naming.dart';
 import '../model/preset_ref.dart';
 import '../protocol/cfw_live_frames.dart';
+import '../protocol/cfw_preset_data.dart';
 import '../protocol/footswitch_frame.dart';
 import '../protocol/global_setting_writer.dart';
 import '../protocol/global_settings_decoder.dart';
@@ -233,7 +236,28 @@ Future<void> refreshDecodedState(WidgetRef ref) async {
 /// providers. Shared by [refreshDecodedState] (solicited) and the hardware-sync
 /// handler (unsolicited device broadcast).
 void applyDecodedDump(WidgetRef ref, DataAssets data, String dumpHex) {
-  final selected = SelectedEffectsDecoder(data.signatures).decode(dumpHex);
+  final selected = {...SelectedEffectsDecoder(data.signatures).decode(dumpHex)};
+  final studioValues = <int, Map<int, num>>{};
+  if (ref.read(cfw115SessionProvider)) {
+    CfwPresetData? live;
+    try {
+      live = CfwPresetData.fromLive(dumpHex);
+    } on FormatException {
+      // Keep the existing legacy decoder for devices that send shorter dumps.
+    }
+    if (live != null) {
+      for (final model in cfwStudioModels.values) {
+        if (live.modelAt(model.module) != model.wireId) continue;
+        selected[model.module] = model.definition.id;
+        studioValues[model.module] = {
+          for (final parameter in model.definition.params)
+            if (live.parameterAt(model.module, parameter.algId) case final value
+                when value.isFinite)
+              parameter.algId: value == value.round() ? value.round() : value,
+        };
+      }
+    }
+  }
   final decoded = PresetStateDecoder(data.modules).decode(dumpHex);
   final editor = ref.read(selectedModuleProvider);
   if (decoded != null) {
@@ -245,9 +269,12 @@ void applyDecodedDump(WidgetRef ref, DataAssets data, String dumpHex) {
   }
   ref.read(currentPresetStateProvider.notifier).state = decoded;
   ref.read(currentSelectedEffectsProvider.notifier).state = selected;
-  ref.read(currentParametersProvider.notifier).state = ParameterValuesDecoder(
-    data.parameters,
-  ).decode(dumpHex, selected, data.effects);
+  ref.read(currentParametersProvider.notifier).state = {
+    ...ParameterValuesDecoder(
+      data.parameters,
+    ).decode(dumpHex, selected, data.effects),
+    ...studioValues,
+  };
   if (ref.read(presetOriginalValuesProvider) == null &&
       !ref.read(presetModifiedProvider) &&
       ref.read(currentPresetProvider) != null) {
@@ -442,11 +469,55 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
   if (data == null) return;
 
   final cfw = ref.read(cfw115SessionProvider);
-  final frame =
-      (cfw ? (cfw115EffectFrames[moduleId]?[effectId]) : null) ??
-      data.commands.effectType(moduleId, effectId);
+  final studio = cfwStudioModels[effectId];
+  if (studio != null && (!cfw || studio.module != moduleId)) return;
+  final currentEffect = ref.read(currentSelectedEffectsProvider)[moduleId];
+  final fromStudio = cfwStudioModels.containsKey(currentEffect);
+  final cfwFrame = cfw ? (cfw115EffectFrames[moduleId]?[effectId]) : null;
+  final frame = studio != null
+      ? buildCfwEffectFrame(moduleId, studio.wireId)
+      : cfwFrame ?? data.commands.effectType(moduleId, effectId);
 
   if (frame == null) return;
+  if (cfw && (studio != null || fromStudio)) {
+    final preset = ref.read(currentPresetProvider);
+    if (preset == null || currentEffect == effectId) return;
+    final service = ref.read(deviceServiceProvider);
+    final epoch = service.connectionEpoch;
+    final busy = ref.read(presetLoadingProvider.notifier)..state = true;
+    final status = ref.read(presetLoadStatusProvider.notifier);
+    try {
+      await CfwPresetSession(
+        service,
+        data.commands,
+        PresetNameCodec(data.characters),
+      ).selectStudioEffect(preset, moduleId, frame);
+      if (!ref.context.mounted ||
+          service.connectionEpoch != epoch ||
+          ref.read(currentPresetProvider) != preset ||
+          !identical(ref.read(deviceServiceProvider), service)) {
+        return;
+      }
+      ref.read(presetModifiedProvider.notifier).state = true;
+      await refreshDecodedState(ref);
+      if (!ref.context.mounted ||
+          service.connectionEpoch != epoch ||
+          ref.read(currentPresetProvider) != preset) {
+        return;
+      }
+      if (ref.read(currentSelectedEffectsProvider)[moduleId] != effectId) {
+        status.state = 'Could not verify the effect selection on the pedal.';
+      } else {
+        status.state =
+            'Selected ${data.effects.byId(effectId)?.name ?? 'effect'}';
+      }
+    } catch (error) {
+      if (ref.context.mounted) status.state = '$error';
+    } finally {
+      busy.state = false;
+    }
+    return;
+  }
 
   try {
     await ref.read(deviceServiceProvider).sendFrame(frame);
@@ -558,48 +629,78 @@ Future<void> setParameter(
 
   if (data == null) return;
 
-  final key = formatParamValueKey(value);
   final cfw = ref.read(cfw115SessionProvider);
+  final effect = ref.read(currentSelectedEffectsProvider)[moduleId];
+  final studio = cfwStudioModels[effect];
+  final values =
+      ref.read(currentParametersProvider)[moduleId] ?? const <int, num>{};
+  EffectParameter? parameter;
   if (cfw) {
-    final effect = ref.read(currentSelectedEffectsProvider)[moduleId];
-    if (effect == null ||
-        data.effects.byId(effect)?.params.any((p) => p.algId == algId) !=
-            true ||
-        ref.read(currentParametersProvider)[moduleId]?.containsKey(algId) !=
-            true) {
-      return;
-    }
+    parameter = data.effects
+        .byId(effect ?? -1)
+        ?.params
+        .where((p) => p.algId == algId)
+        .firstOrNull;
+    if (parameter == null || !values.containsKey(algId)) return;
   }
-  final frame =
-      (cfw ? cfw115ParameterFrames[(moduleId, algId, key)] : null) ??
-      data.commands.parameterCommand(moduleId, algId, key);
+  if (studio != null &&
+      (!cfw ||
+          studio.module != moduleId ||
+          !acceptsStudioValue(parameter!, value, values))) {
+    return;
+  }
+  final key = formatParamValueKey(value);
+  final frame = studio != null
+      ? buildCfwParameterFrame(moduleId, algId, value)
+      : (cfw ? cfw115ParameterFrames[(moduleId, algId, key)] : null) ??
+            data.commands.parameterCommand(moduleId, algId, key);
 
-  if (frame == null) return; // value not in the command table
+  if (frame == null) return;
 
   final service = ref.read(deviceServiceProvider);
   final epoch = service.connectionEpoch;
   final preset = ref.read(currentPresetProvider);
-  final effect = ref.read(currentSelectedEffectsProvider)[moduleId];
+  // The pedal can change Time when Sync switches its unit from ms to a note.
+  final changesTimeUnit =
+      effect == 751 &&
+      algId == 7 &&
+      ((values[7]!.toInt() ^ value.toInt()) & 2) != 0;
+  final busy = changesTimeUnit
+      ? (ref.read(presetLoadingProvider.notifier)..state = true)
+      : null;
+  bool samePreset() =>
+      ref.context.mounted &&
+      (!cfw ||
+          (service.connectionEpoch == epoch &&
+              identical(ref.read(deviceServiceProvider), service) &&
+              ref.read(currentPresetProvider) == preset));
   try {
     await service.sendFrame(frame);
-  } catch (e) {
-    ref.read(presetLoadStatusProvider.notifier).state = 'edit failed: $e';
-
-    return;
+    if (!samePreset() ||
+        (cfw && ref.read(currentSelectedEffectsProvider)[moduleId] != effect)) {
+      return;
+    }
+    ref.read(presetModifiedProvider.notifier).state = true;
+    if (changesTimeUnit) {
+      await refreshDecodedState(ref);
+      if (samePreset() &&
+          (ref.read(currentSelectedEffectsProvider)[moduleId] != effect ||
+              ref.read(currentParametersProvider)[moduleId]?[algId] != value)) {
+        ref.read(presetLoadStatusProvider.notifier).state =
+            'Could not verify Studio Delay Sync / Trail on the pedal.';
+      }
+    } else {
+      final params = {...ref.read(currentParametersProvider)};
+      params[moduleId] = {...?params[moduleId], algId: value};
+      ref.read(currentParametersProvider.notifier).state = params;
+    }
+  } catch (error) {
+    if (samePreset()) {
+      ref.read(presetLoadStatusProvider.notifier).state = 'edit failed: $error';
+    }
+  } finally {
+    busy?.state = false;
   }
-
-  if (!ref.context.mounted ||
-      (cfw &&
-          (service.connectionEpoch != epoch ||
-              ref.read(currentPresetProvider) != preset ||
-              ref.read(currentSelectedEffectsProvider)[moduleId] != effect))) {
-    return;
-  }
-  final params = {...ref.read(currentParametersProvider)};
-
-  params[moduleId] = {...?params[moduleId], algId: value};
-  ref.read(currentParametersProvider.notifier).state = params;
-  ref.read(presetModifiedProvider.notifier).state = true;
 }
 
 /// Saves the current live edits to User slot [slot] (1–50) with [name]
@@ -650,6 +751,33 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
         slot,
         normalized,
         persistBackup: storage.journalCfw,
+        verifyEdits: (live) {
+          final effects = ref.read(currentSelectedEffectsProvider);
+          final parameters = ref.read(currentParametersProvider);
+          for (final model in cfwStudioModels.values) {
+            final module = model.module;
+            final editorMatches = effects[module] == model.definition.id;
+            final pedalMatches = live.modelAt(module) == model.wireId;
+            if (!editorMatches && !pedalMatches) continue;
+            if (editorMatches != pedalMatches) {
+              throw StateError(
+                '${model.definition.name} did not match pedal readback. Reload the preset before saving.',
+              );
+            }
+            for (final parameter in model.definition.params) {
+              final id = parameter.algId;
+              final expected = parameters[module]?[id];
+              final actual = live.parameterAt(module, id);
+              if (expected == null ||
+                  !actual.isFinite ||
+                  (actual - expected).abs() > 0.001) {
+                throw StateError(
+                  '${model.definition.name} ${parameter.name} did not match pedal readback.',
+                );
+              }
+            }
+          }
+        },
         onProgress: (message) => status.state = message,
       );
     } else {

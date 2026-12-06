@@ -121,6 +121,11 @@ class CfwPresetData {
     fields[0x3003]!,
   ).getUint32(module * 4, Endian.little);
 
+  /// Eight float32 slots per module in TLV 3004.
+  double parameterAt(int module, int parameter) => ByteData.sublistView(
+    fields[0x3004]!,
+  ).getFloat32((module * 8 + parameter) * 4, Endian.little);
+
   String? difference(CfwPresetData other) {
     const labels = {
       0x2001: 'preset volume',

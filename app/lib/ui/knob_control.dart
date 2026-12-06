@@ -29,6 +29,7 @@ class KnobControl extends HookWidget {
     required this.label,
     required this.onChanged,
     this.unit,
+    this.displayValue,
     this.resetValue,
     this.isEnabled = true,
     this.size = 120,
@@ -58,6 +59,7 @@ class KnobControl extends HookWidget {
   final num step;
   final String label;
   final String? unit;
+  final String Function(num)? displayValue;
   final ValueChanged<num> onChanged;
   final bool isEnabled;
   final double size;
@@ -353,7 +355,7 @@ class KnobControl extends HookWidget {
               width: size,
               child: Center(
                 child: Text(
-                  '$value${unit ?? ''}',
+                  displayValue?.call(value) ?? '$value${unit ?? ''}',
                   style: metrics.knobValueStyle,
                 ),
               ),
@@ -364,7 +366,7 @@ class KnobControl extends HookWidget {
     // side in a Wrap like the knobs on a hardware unit.
     return SonicTip(
       message:
-          'Click the number or double-click the dial to type. Click the dial before scrolling; leaving it disarms scrolling. Shift-drag for fine adjustment.${resetValue == null ? '' : ' Option-click restores the loaded preset value.'}',
+          '${displayValue == null ? 'Click the number or double-click the dial to type.' : 'Click the number to edit the pedal scale ($min to $max).'} Click the dial before scrolling; leaving it disarms scrolling. Shift-drag for fine adjustment.${resetValue == null ? '' : ' Option-click restores the loaded preset value.'}',
       child: Listener(
         onPointerDown: (_) =>
             optionAtPointerDown.value = HardwareKeyboard.instance.isAltPressed,

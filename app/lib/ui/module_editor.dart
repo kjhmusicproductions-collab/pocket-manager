@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/firmware_profile.dart';
 import '../model/cfw_display_catalog.dart';
+import '../model/cfw_studio_models.dart';
 import '../model/effect_parameter.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
@@ -81,9 +82,13 @@ class ModuleEditor extends ConsumerWidget {
     };
     final values = params[moduleId] ?? const <int, num>{};
     final cfwModels = cfw115 ? cfw115SmartBoxEffects[moduleId] : null;
+    final isStudio = cfwStudioModels.containsKey(fxId);
     final effectIds = {
       ...data.capabilities.availableEffectIds(data.commands, model, moduleId),
       ...?cfwModels,
+      if (cfw115)
+        for (final model in cfwStudioModels.values)
+          if (model.module == moduleId) model.definition.id,
       if (cfw115)
         for (final id in cfw115EffectFrames[moduleId]?.keys ?? const <int>[])
           // Pocket Master's published list only adds Bass 4x10 and the User IRs.
@@ -179,6 +184,14 @@ class ModuleEditor extends ConsumerWidget {
               style: AppText.uiHint,
             ),
           ),
+        if (isStudio)
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
+            child: Text(
+              'Edits Base. Scene overrides are preserved.',
+              style: AppText.uiHint,
+            ),
+          ),
         // Every control — knobs, toggles, dropdowns — flows in ONE horizontal
         // Wrap like a hardware unit's front panel (always a single row that
         // wraps; never separate full-width rows). DLY (module 7) prepends its
@@ -233,6 +246,7 @@ class ModuleEditor extends ConsumerWidget {
                   values[p.algId] ?? p.defaultValue,
                   editingBlocked || (cfw115 && !values.containsKey(p.algId)),
                   values,
+                  def.id,
                 ),
               // Per-module footswitch assignment (None/FS1/FS2). Keyed on the
               // physical slot so the clone-amp editor (id 9) drives the amp's.
@@ -257,10 +271,7 @@ class ModuleEditor extends ConsumerWidget {
               for (final p in def.params) {
                 if (p.algId != 1) continue;
 
-                final syncAlg = p.syncToggleAlgId;
-                final isSynced = syncAlg != null && (values[syncAlg] ?? 0) != 0;
-
-                if (!isSynced) timeParam = p;
+                if (!p.isTempoSynced(values)) timeParam = p;
 
                 break;
               }
@@ -312,6 +323,7 @@ class ModuleEditor extends ConsumerWidget {
     num value,
     bool isLoading,
     Map<int, num> values,
+    int effectId,
   ) {
     final metrics = SonicMetrics.of(context);
 
@@ -348,9 +360,7 @@ class ModuleEditor extends ConsumerWidget {
         );
       case .knob:
       case .eqBand:
-        final syncAlg = param.syncToggleAlgId;
-
-        if (syncAlg != null && (values[syncAlg] ?? 0) != 0) {
+        if (param.isTempoSynced(values)) {
           // Tempo-sync engaged: the pedal reads this slot as a note-division
           // index (0 = 1/1 … 10 = 1/16), so show a division selector instead
           // of the Hz knob.
@@ -391,6 +401,9 @@ class ModuleEditor extends ConsumerWidget {
           step: param.step ?? 1,
           label: param.name,
           unit: param.unit,
+          displayValue: hasStudioDisplayScale(effectId, param.algId)
+              ? (raw) => studioDisplayValue(effectId, param.algId, raw)
+              : null,
           size: metrics.panelKnobSize,
           isEnabled: !isLoading,
           onChanged: (v) => setParameter(ref, moduleId, param.algId, v),

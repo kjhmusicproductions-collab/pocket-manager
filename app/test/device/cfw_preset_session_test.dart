@@ -1,16 +1,38 @@
+import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' show ImageByteFormat;
 
+import 'package:flutter/rendering.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sonicmaster/device/cfw_preset_session.dart';
+import 'package:sonicmaster/device/device_model.dart';
 import 'package:sonicmaster/device/device_service.dart';
+import 'package:sonicmaster/model/cfw_display_catalog.dart';
+import 'package:sonicmaster/model/cfw_studio_models.dart';
+import 'package:sonicmaster/model/preset_ref.dart';
 import 'package:sonicmaster/protocol/cfw_asset_frames.dart';
+import 'package:sonicmaster/protocol/cfw_live_frames.dart';
 import 'package:sonicmaster/protocol/cfw_preset_data.dart';
 import 'package:sonicmaster/protocol/crc16_modbus.dart';
 import 'package:sonicmaster/protocol/preset_name_codec.dart';
 import 'package:sonicmaster/protocol/sysex_chunk_upload.dart';
+import 'package:sonicmaster/state/data_providers.dart';
+import 'package:sonicmaster/state/device_providers.dart';
+import 'package:sonicmaster/state/names_providers.dart';
+import 'package:sonicmaster/state/preset_providers.dart';
+import 'package:sonicmaster/state/preset_storage.dart';
+import 'package:sonicmaster/ui/knob_control.dart';
+import 'package:sonicmaster/ui/module_editor.dart';
+import 'package:sonicmaster/ui/save_preset_dialog.dart';
+import 'package:sonicmaster/ui/sonic_controls.dart';
+import 'package:sonicmaster/ui/tap_tempo_control.dart';
 
 import '../fixtures/preset_state_dumps.dart';
 import '../support/silent_transport.dart';
+import '../support/sonic_host.dart';
 import '../support/test_assets.dart';
 
 const _slot = 1;
@@ -65,6 +87,7 @@ class _Device extends DeviceService {
   _Device() : super(SilentTransport());
 
   final live = CfwAssetFrames.payload(u01StateDump)!;
+  Uint8List scenes = _bothScenes;
   late final original = Uint8List.fromList([
     0xff,
     0xff,
@@ -91,6 +114,9 @@ class _Device extends DeviceService {
   bool get reloaded => commands.length > 2;
 
   @override
+  Future<void> flushWrites() async {}
+
+  @override
   Future<String?> requestPresetIndex({
     Duration timeout = const Duration(seconds: 1),
   }) async => SysexChunkUpload.frame(1, 0, [0x12, 0x43, slot - 1, 0, 0, 0]);
@@ -99,7 +125,7 @@ class _Device extends DeviceService {
   Future<String?> requestStateDump({
     Duration timeout = const Duration(seconds: 1),
   }) async {
-    if (!changedModel) return u01StateDump;
+    if (!changedModel) return _frame(live);
     // The amp at index 3 in tag 3003 has a different model in the edit buffer.
     final model = Uint8List.fromList(live)..[100 + 12] ^= 1;
     return _frame(model);
@@ -132,13 +158,53 @@ class _Device extends DeviceService {
       return _scenes(entry, 1);
     }
     if (kind == .liveScenes && reloaded && loseScenes) return _emptyScenes;
-    return _bothScenes;
+    return scenes;
   }
 
   @override
   Future<bool> sendCfwPresetCommand(String frame) async {
-    commands.add(frame);
+    await sendFrame(frame);
     return !saved || acknowledged;
+  }
+
+  @override
+  Future<void> sendFrame(String frameHex) async {
+    commands.add(frameHex);
+    final payload = CfwAssetFrames.payload(frameHex.toUpperCase())!;
+    final data = ByteData.sublistView(payload);
+    final base = ByteData.sublistView(live);
+    if (payload[1] == 0x47) {
+      final module = data.getUint32(2, Endian.little);
+      final wireId = data.getUint32(10, Endian.little);
+      base.setUint32(100 + 4 * module, wireId, Endian.little);
+      final model = cfwStudioModels.values.singleWhere(
+        (model) => model.wireId == wireId,
+      );
+      for (final parameter in model.definition.params) {
+        base.setFloat32(
+          144 + 4 * (module * 8 + parameter.algId),
+          parameter.defaultValue.toDouble(),
+          Endian.little,
+        );
+      }
+    }
+    if (payload[1] == 0x48) {
+      final module = data.getUint32(2, Endian.little);
+      final parameter = data.getUint32(6, Endian.little);
+      final value = data.getFloat32(10, Endian.little);
+      final offset = 144 + 4 * (module * 8 + parameter);
+      final previous = base.getFloat32(offset, Endian.little);
+      base.setFloat32(offset, value, Endian.little);
+      if (module == 7 &&
+          parameter == 7 &&
+          ((value.toInt() ^ previous.toInt()) & 2) != 0) {
+        base.setFloat32(
+          144 + 4 * (7 * 8 + 1),
+          value >= 2 ? 4 : 400,
+          Endian.little,
+        );
+      }
+    }
   }
 }
 
@@ -150,6 +216,7 @@ void main() {
 
   setUp(() {
     device = _Device();
+    expect(device.original, hasLength(494));
     session = CfwPresetSession(
       device,
       assets.commands,
@@ -273,6 +340,286 @@ void main() {
     },
   );
 
+  test('native Studio wire packets match CFW selector and float fixtures', () {
+    expect(
+      buildCfwEffectFrame(5, 0x010000c0),
+      '8080f0050700010000000e01010407000500000000000000050000000000000c00000000000001f7',
+    );
+    expect(
+      buildCfwEffectFrame(7, 0x0b0000c0),
+      '8080f00f0d00010000000e01010407000700000000000000070000000000000c0000000000000bf7',
+    );
+    expect(
+      buildCfwEffectFrame(8, 0x0c0000c0),
+      '8080f0070b00010000000e01010407000800000000000000080000000000000c0000000000000cf7',
+    );
+    expect(
+      buildCfwParameterFrame(5, 0, -4.5),
+      '8080f0050300010000000e01010408000500000000000000000000000000000000000009000c00f7',
+    );
+    expect(
+      buildCfwParameterFrame(7, 1, 5),
+      '8080f0080a00010000000e0101040800070000000000000001000000000000000000000a000400f7',
+    );
+    expect(
+      buildCfwParameterFrame(8, 2, 62),
+      '8080f00d0100010000000e01010408000800000000000000020000000000000000000007080402f7',
+    );
+  });
+
+  test(
+    'all Studio models and edits survive flash readback with both Scenes',
+    () async {
+      const edited = {5: (0, -4.5), 7: (1, 420), 8: (2, 62)};
+      for (final model in cfwStudioModels.values) {
+        final module = model.module;
+        final (parameter, value) = edited[module]!;
+        await session.selectStudioEffect(
+          const PresetRef(.user, _slot),
+          module,
+          buildCfwEffectFrame(module, model.wireId),
+        );
+        await device.sendFrame(
+          buildCfwParameterFrame(module, parameter, value),
+        );
+      }
+      await save();
+      final flash = CfwPresetData.fromFlash(
+        (await device.requestCfwPresetData(.record, _slot))!,
+      );
+      for (final model in cfwStudioModels.values) {
+        final (parameter, value) = edited[model.module]!;
+        expect(flash.modelAt(model.module), model.wireId);
+        expect(flash.parameterAt(model.module, parameter), value);
+      }
+      expect(device.scenes, _bothScenes);
+      final opcodes = device.commands.map(
+        (f) => CfwAssetFrames.payload(f.toUpperCase())![1],
+      );
+      expect(opcodes, [
+        0x32,
+        0x47,
+        0x48,
+        0x32,
+        0x47,
+        0x48,
+        0x32,
+        0x47,
+        0x48,
+        0x32,
+        0x4a,
+        0x43,
+      ]);
+    },
+  );
+
+  test(
+    'a Scene on the target block stops a model change before any write',
+    () async {
+      final entry = _bothScenes.sublist(8)..[0] = 7;
+      device.scenes = _scenes(entry, 1);
+      await expectLater(
+        session.selectStudioEffect(
+          const PresetRef(.user, _slot),
+          7,
+          buildCfwEffectFrame(7, 0x0b0000c0),
+        ),
+        throwsA(
+          isA<StateError>().having(
+            (e) => e.message,
+            'message',
+            contains('used by a Scene'),
+          ),
+        ),
+      );
+      expect(device.commands, isEmpty);
+    },
+  );
+
+  test('an unverified Base edit stops before backup and flash write', () async {
+    await expectLater(
+      session.saveInPlace(
+        _slot,
+        _name,
+        persistBackup: (_) async => fail('backup started too soon'),
+        verifyEdits: (_) => throw StateError('Studio Verb readback differs'),
+      ),
+      throwsStateError,
+    );
+    expect(device.saved, isFalse);
+  });
+
+  for (final size in [
+    const Size(1280, 800),
+    const Size(320, 568),
+    const Size(768, 1024),
+    const Size(568, 320),
+  ]) {
+    testWidgets('Studio picker, controls and Save at $size', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      const preset = PresetRef(.user, _slot);
+      final selectedModule = ValueNotifier(5);
+      addTearDown(selectedModule.dispose);
+      late BuildContext editorContext;
+      late WidgetRef editorRef;
+      await pumpSonicHost(
+        tester,
+        size: size,
+        overrides: [
+          dataAssetsProvider.overrideWith((_) => withCfwDisplayCatalog(assets)),
+          deviceServiceProvider.overrideWithValue(device),
+          effectiveDeviceModelProvider.overrideWith(
+            (_) => DeviceModel.pocketMaster,
+          ),
+          firmwareProfileProvider.overrideWith((_) => .pocketMasterCfw),
+          connectionStateProvider.overrideWith((_) => true),
+          detectedCfwVersionProvider.overrideWith((_) => '1.1.5'),
+          currentPresetProvider.overrideWith((_) => preset),
+          presetNamesProvider.overrideWith((_) => {preset: _name}),
+        ],
+        home: Consumer(
+          builder: (context, ref, _) {
+            editorContext = context;
+            editorRef = ref;
+            return ValueListenableBuilder(
+              valueListenable: selectedModule,
+              builder: (_, module, _) => SingleChildScrollView(
+                key: ValueKey(module),
+                child: ModuleEditor(module),
+              ),
+            );
+          },
+        ),
+      );
+      final container = ProviderScope.containerOf(editorContext);
+      applyDecodedDump(
+        editorRef,
+        container.read(dataAssetsProvider).requireValue,
+        u01StateDump,
+      );
+      await tester.pumpAndSettle();
+      for (final model in cfwStudioModels.values) {
+        final id = model.definition.id;
+        final name = model.definition.name;
+        selectedModule.value = model.module;
+        await tester.pumpAndSettle();
+        final picker = find.byType(SonicDropdown<int>).first;
+        expect(picker.hitTestable(), findsOneWidget);
+        await tester.tap(picker);
+        await tester.pumpAndSettle();
+        final option = find.text(name);
+        expect(option, findsOneWidget);
+        await tester.ensureVisible(option);
+        await tester.pumpAndSettle();
+        expect(option.hitTestable(), findsOneWidget);
+        await _capture(tester, '${size.width.toInt()}-menu-$id');
+        final row = find
+            .ancestor(of: option, matching: find.byType(GestureDetector))
+            .first;
+        expect(tester.widget<GestureDetector>(row).onTap, isNotNull);
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(
+          container.read(currentSelectedEffectsProvider)[model.module],
+          id,
+          reason:
+              "${container.read(presetLoadStatusProvider)} ${device.commands.length} packets • busy ${container.read(presetLoadingProvider)}",
+        );
+        expect(
+          find.text('Edits Base. Scene overrides are preserved.'),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+        switch (id) {
+          case 504:
+            final bass = find.byWidgetPredicate(
+              (w) => w is KnobControl && w.label == 'Bass',
+            );
+            final control = tester.widget<KnobControl>(bass);
+            expect(control.step, 0.5);
+            final readout = find.descendant(
+              of: bass,
+              matching: find.text('0 dB'),
+            );
+            await tester.ensureVisible(readout);
+            await tester.tap(readout);
+            await tester.pump(const Duration(milliseconds: 50));
+            await tester.tap(readout);
+            await tester.pumpAndSettle();
+            await tester.enterText(find.byType(EditableText), '-4.5');
+            await tester.testTextInput.receiveAction(TextInputAction.done);
+            await tester.pumpAndSettle();
+            expect(container.read(currentParametersProvider)[5]![0], -4.5);
+            expect(find.text('-4.5 dB'), findsOneWidget);
+          case 751:
+            expect(find.byType(TapTempoControl), findsOneWidget);
+            final mode = find.byWidgetPredicate(
+              (w) =>
+                  w is SonicDropdown<int> &&
+                  w.items.any((i) => i.label == 'Both'),
+            );
+            await tester.ensureVisible(mode);
+            await tester.tap(mode);
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('Both'));
+            await tester.pumpAndSettle();
+            expect(container.read(currentParametersProvider)[7]![1], 4);
+            expect(find.byType(TapTempoControl), findsNothing);
+            expect(find.text('1/4'), findsOneWidget);
+            final division = find.byWidgetPredicate(
+              (w) =>
+                  w is SonicDropdown<int> &&
+                  w.items.any((i) => i.label == '1/4D'),
+            );
+            await tester.ensureVisible(division);
+            await tester.tap(division);
+            await tester.pumpAndSettle();
+            await tester.ensureVisible(find.text('1/4D'));
+            await tester.pumpAndSettle();
+            await tester.tap(find.text('1/4D'));
+            await tester.pumpAndSettle();
+            expect(container.read(currentParametersProvider)[7]![1], 5);
+          case 851:
+            final decay = find.byWidgetPredicate(
+              (w) => w is KnobControl && w.label == 'Decay',
+            );
+            tester.widget<KnobControl>(decay).onChanged(62);
+            await tester.pumpAndSettle();
+            expect(container.read(currentParametersProvider)[8]![2], 62);
+        }
+        await _capture(tester, '${size.width.toInt()}-studio-$id');
+      }
+      expect(find.text('Studio Verb').hitTestable(), findsOneWidget);
+      final saving = showSavePresetDialog(editorContext);
+      await tester.pumpAndSettle();
+      expect(find.text('Save to P01'), findsOneWidget);
+      final button = find.widgetWithText(SonicButton, 'Save');
+      expect(button.hitTestable(), findsOneWidget);
+      await _capture(tester, '${size.width.toInt()}-save');
+      final storage = await container.read(presetStorageProvider.future);
+      await tester.tap(button);
+      for (var tick = 0; tick < 10; tick++) {
+        await tester.pump(const Duration(milliseconds: 150));
+      }
+      expect(find.byType(SavePresetDialog), findsNothing);
+      expect(await saving, isTrue);
+      expect(container.read(presetModifiedProvider), isFalse);
+      expect(storage.read()['cfwRecovery'], hasLength(1));
+      final flash = CfwPresetData.fromFlash(
+        (await device.requestCfwPresetData(.record, 1))!,
+      );
+      expect(flash.parameterAt(5, 0), -4.5);
+      expect(flash.parameterAt(7, 1), 5);
+      expect(flash.parameterAt(8, 2), 62);
+      expect(device.scenes, _bothScenes);
+      tester.view.physicalSize = const Size(1280, 800);
+      await tester.pumpAndSettle();
+      expect(find.text('Studio Verb').hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      await _capture(tester, '${size.width.toInt()}-saved-restored');
+    });
+  }
+
   test('scene reader rejects truncated or corrupted content', () {
     expect(
       () => CfwPresetScenes.decode(_bothScenes.sublist(0, 10)),
@@ -280,5 +627,22 @@ void main() {
     );
     final corrupt = Uint8List.fromList(_bothScenes)..[13] ^= 1;
     expect(() => CfwPresetScenes.decode(corrupt), throwsFormatException);
+  });
+}
+
+Future<void> _capture(WidgetTester tester, String name) async {
+  final evidence = Platform.environment['PM_STUDIO_EVIDENCE'];
+  if (evidence == null) return;
+  await tester.runAsync(() async {
+    final view = tester.binding.renderViews.single;
+    final image = await (view.debugLayer! as OffsetLayer).toImage(
+      Offset.zero & view.size,
+    );
+    try {
+      final data = (await image.toByteData(format: ImageByteFormat.png))!;
+      await File('$evidence/$name.png').writeAsBytes(data.buffer.asUint8List());
+    } finally {
+      image.dispose();
+    }
   });
 }

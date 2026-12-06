@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../device/firmware_profile.dart';
 import '../model/cfw_display_catalog.dart';
+import '../model/cfw_studio_models.dart';
 import '../model/chain_order.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
@@ -434,7 +435,8 @@ class ChainView extends ConsumerWidget {
             isCfwModel:
                 ref.watch(firmwareProfileProvider) ==
                     FirmwareProfile.pocketMasterCfw &&
-                cfwDisplayNames.containsKey(fx),
+                (cfwDisplayNames.containsKey(fx) ||
+                    cfwStudioModels.containsKey(fx)),
             isOn: isOn,
             isSelected: editId(m) == selectedModule,
             isEnabled: canToggle && !isLoading && sid != null,

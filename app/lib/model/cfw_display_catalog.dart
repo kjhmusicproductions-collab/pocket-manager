@@ -1,3 +1,4 @@
+import 'cfw_studio_models.dart';
 import 'data_assets.dart';
 import 'effect_definition.dart';
 import 'effect_library.dart';
@@ -58,13 +59,19 @@ String? effectSourceMarker(int effectId, {bool availableOnCfw = false}) =>
       >= 422 && <= 426 => 'User IR · CFW',
       >= 901 && <= 905 => 'User Clone',
       >= 906 && <= 910 => 'User Clone · CFW',
-      _ when availableOnCfw || cfwDisplayNames.containsKey(effectId) => 'CFW',
+      _
+          when availableOnCfw ||
+              cfwDisplayNames.containsKey(effectId) ||
+              cfwStudioModels.containsKey(effectId) =>
+        'CFW',
       _ => null,
     };
 
 DataAssets withCfwDisplayCatalog(DataAssets stock) {
   final effects = EffectLibrary({
     ...stock.effects.effects,
+    for (final model in cfwStudioModels.values)
+      model.definition.id: model.definition,
     for (final entry in cfwDisplayNames.entries)
       entry.key: EffectDefinition(
         id: entry.key,
