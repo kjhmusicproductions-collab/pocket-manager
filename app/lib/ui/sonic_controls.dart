@@ -285,6 +285,7 @@ class SonicButton extends HookWidget {
     this.minWidth = 104,
     this.isAccent = false,
     this.maxLabelLines,
+    this.tint,
   });
 
   final String label;
@@ -293,6 +294,7 @@ class SonicButton extends HookWidget {
   final double minWidth;
   final bool isAccent;
   final int? maxLabelLines;
+  final Color? tint;
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +302,8 @@ class SonicButton extends HookWidget {
     final hovered = useState(false);
     final focused = useState(false);
     final enabled = onPressed != null;
-    final fill = isAccent ? Palette.accent : Palette.surfaceMuted;
+    final accent = tint ?? Palette.accent;
+    final fill = isAccent ? accent : Palette.surfaceMuted;
     return Semantics(
       button: true,
       enabled: enabled,
@@ -349,11 +352,9 @@ class SonicButton extends HookWidget {
                     : null,
                 borderRadius: BorderRadius.circular(9),
                 border: Border.all(
-                  color: focused.value
-                      ? Palette.accent
-                      : isAccent
-                      ? Palette.accent
-                      : Palette.border,
+                  color: focused.value || isAccent
+                      ? accent
+                      : tint?.withValues(alpha: 0.35) ?? Palette.border,
                 ),
               ),
               child: Center(
@@ -367,7 +368,9 @@ class SonicButton extends HookWidget {
                   textAlign: maxLabelLines == null ? null : TextAlign.center,
                   style: AppText.button.copyWith(
                     fontSize: height < 32 ? 12 : 14,
-                    color: isAccent ? Palette.background : Palette.textPrimary,
+                    color: isAccent
+                        ? Palette.background
+                        : tint ?? Palette.textPrimary,
                   ),
                 ),
               ),
@@ -385,10 +388,16 @@ class SonicButton extends HookWidget {
 /// [control] centered (its center on the knob's center), then [label] in the
 /// knob's label style. Used by the module editor and the DLY tap-tempo row.
 class PanelCell extends StatelessWidget {
-  const PanelCell({super.key, required this.control, this.label = ''});
+  const PanelCell({
+    super.key,
+    required this.control,
+    this.label = '',
+    this.labelColor,
+  });
 
   final Widget control;
   final String label;
+  final Color? labelColor;
 
   @override
   Widget build(BuildContext context) {
@@ -407,7 +416,10 @@ class PanelCell extends StatelessWidget {
             height: metrics.panelKnobSize + 4,
             child: Column(mainAxisAlignment: .center, children: [control]),
           ),
-          Text(label.toUpperCase(), style: metrics.knobLabelStyle),
+          Text(
+            label.toUpperCase(),
+            style: metrics.knobLabelStyle.copyWith(color: labelColor),
+          ),
         ],
       ),
     );
@@ -687,6 +699,7 @@ class SonicDropdown<T> extends HookWidget {
     required this.onChanged,
     this.width,
     this.markerFor,
+    this.tint,
     this.isEnabled = true,
     this.height = 40,
   });
@@ -695,6 +708,7 @@ class SonicDropdown<T> extends HookWidget {
   final List<SonicItem<T>> items;
   final ValueChanged<T> onChanged;
   final String? Function(T)? markerFor;
+  final Color? tint;
   final double? width;
   final bool isEnabled;
   final double height;
@@ -740,6 +754,7 @@ class SonicDropdown<T> extends HookWidget {
           value: value,
           width: width,
           markerFor: markerFor,
+          tint: tint,
           onSelected: (v) {
             onChanged(v);
             close();
@@ -749,6 +764,7 @@ class SonicDropdown<T> extends HookWidget {
         child: _DropdownTrigger(
           triggerKey: triggerKey,
           label: label,
+          tint: tint,
           isOpen: isOpen.value,
           width: width,
           isEnabled: isEnabled,
@@ -764,6 +780,7 @@ class _DropdownTrigger extends StatelessWidget {
   const _DropdownTrigger({
     required this.triggerKey,
     required this.label,
+    required this.tint,
     required this.isOpen,
     required this.width,
     required this.isEnabled,
@@ -773,6 +790,7 @@ class _DropdownTrigger extends StatelessWidget {
 
   final GlobalKey triggerKey;
   final String label;
+  final Color? tint;
   final bool isOpen;
   final double? width;
   final bool isEnabled;
@@ -809,7 +827,9 @@ class _DropdownTrigger extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: .ellipsis,
-              style: AppText.controlLabel.copyWith(color: Palette.textPrimary),
+              style: AppText.controlLabel.copyWith(
+                color: tint ?? Palette.textPrimary,
+              ),
             ),
           ),
           const SizedBox(width: 8),
@@ -818,10 +838,10 @@ class _DropdownTrigger extends StatelessWidget {
             duration: MediaQuery.disableAnimationsOf(context)
                 ? Duration.zero
                 : const Duration(milliseconds: 180),
-            child: const Icon(
+            child: Icon(
               Icons.keyboard_arrow_down,
               size: 22,
-              color: Palette.accent,
+              color: tint ?? Palette.accent,
             ),
           ),
         ],
@@ -894,6 +914,7 @@ class _DropdownMenu<T> extends HookWidget {
     required this.value,
     required this.width,
     required this.markerFor,
+    required this.tint,
     required this.onSelected,
     required this.onDismiss,
   });
@@ -904,6 +925,7 @@ class _DropdownMenu<T> extends HookWidget {
   final T? value;
   final double? width;
   final String? Function(T)? markerFor;
+  final Color? tint;
   final ValueChanged<T> onSelected;
   final VoidCallback onDismiss;
 
@@ -1046,6 +1068,7 @@ class _DropdownMenu<T> extends HookWidget {
                             _SonicMenuItem(
                               label: it.label,
                               marker: markerFor?.call(it.value),
+                              tint: tint,
                               isSelected: it.value == value,
                               onTap: () => onSelected(it.value),
                             ),
@@ -1067,6 +1090,7 @@ class _SonicMenuItem extends StatelessWidget {
   const _SonicMenuItem({
     required this.label,
     required this.marker,
+    required this.tint,
     required this.isSelected,
     required this.onTap,
   });
@@ -1080,6 +1104,7 @@ class _SonicMenuItem extends StatelessWidget {
 
   final String label;
   final String? marker;
+  final Color? tint;
   final bool isSelected;
   final VoidCallback onTap;
 
@@ -1090,7 +1115,9 @@ class _SonicMenuItem extends StatelessWidget {
       maxLines: 1,
       overflow: .ellipsis,
       style: AppText.menuItem.copyWith(
-        color: isSelected ? const Color(0xFFF2AC52) : const Color(0xFFD8D3C8),
+        color: isSelected
+            ? tint ?? const Color(0xFFF2AC52)
+            : const Color(0xFFD8D3C8),
       ),
     );
     final source = marker;
@@ -1104,7 +1131,9 @@ class _SonicMenuItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(8),
-            color: isSelected ? const Color(0x24E07405) : Color(0x00000000),
+            color: isSelected
+                ? tint?.withValues(alpha: 0.15) ?? const Color(0x24E07405)
+                : const Color(0x00000000),
           ),
           child: source == null
               ? title
@@ -1136,9 +1165,9 @@ class _SonicMenuItem extends StatelessWidget {
                                       text: tag,
                                       style: TextStyle(
                                         color: switch (tag) {
-                                          'CFW' => const Color(0xFF9EBBBB),
-                                          'User Clone' ||
-                                          'User IR' => Palette.accent,
+                                          'CFW' => Palette.cfw,
+                                          'User Clone' => Palette.clone,
+                                          'User IR' => Palette.ir,
                                           _ => Palette.textMuted,
                                         },
                                       ),

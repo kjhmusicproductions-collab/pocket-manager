@@ -74,6 +74,11 @@ class ModuleEditor extends ConsumerWidget {
       );
     }
 
+    final mediaTint = switch (moduleId) {
+      4 => Palette.ir,
+      9 => Palette.clone,
+      _ => null,
+    };
     final values = params[moduleId] ?? const <int, num>{};
     final cfwModels = cfw115 ? cfw115SmartBoxEffects[moduleId] : null;
     final effectIds = {
@@ -108,7 +113,7 @@ class ModuleEditor extends ConsumerWidget {
                   forceStrutHeight: true,
                 ),
                 style: AppText.moduleTitle.copyWith(
-                  color: Palette.textPrimary,
+                  color: mediaTint ?? Palette.textPrimary,
                   fontWeight: modified ? FontWeight.w800 : FontWeight.w600,
                 ),
               ),
@@ -125,6 +130,7 @@ class ModuleEditor extends ConsumerWidget {
                   child: dropdownIds.length > 1
                       ? SonicDropdown<int>(
                           value: fxId,
+                          tint: mediaTint,
                           markerFor: (id) => effectSourceMarker(
                             id,
                             availableOnCfw: cfwModels?.contains(id) ?? false,
@@ -186,6 +192,7 @@ class ModuleEditor extends ConsumerWidget {
               if (physId == 3 && state != null)
                 PanelCell(
                   label: 'Clone Mode',
+                  labelColor: Palette.clone,
                   control: SonicToggle(
                     value: state.isCloneMode,
                     height: metrics.editorControlHeight,

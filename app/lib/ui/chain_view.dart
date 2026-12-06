@@ -27,7 +27,7 @@ const moduleIconColor = <int, Color>{
   1: Color(0xFF5B8DEF), // FX1 — light blue
   2: Color(0xFFFF4136), // DRV — red
   3: Color(0xFFFF851B), // AMP — orange
-  4: Color(0xFFFFD400), // IR  — yellow
+  4: Palette.ir, // IR
   5: Color(0xFFA6E22E), // EQ  — lime
   6: Color(0xFF3FD6EC), // FX2 — light cyan
   7: Color(
@@ -96,6 +96,7 @@ class ModuleCard extends StatelessWidget {
     this.onSelect,
     this.onToggle,
     this.isCfwModel = false,
+    this.mediaTint,
   });
 
   final int iconId;
@@ -119,11 +120,13 @@ class ModuleCard extends StatelessWidget {
   final VoidCallback? onSelect;
   final VoidCallback? onToggle;
   final bool isCfwModel;
+  final Color? mediaTint;
 
   @override
   Widget build(BuildContext context) {
     final metrics = SonicMetrics.of(context);
 
+    final iconColor = mediaTint ?? moduleIconColor[iconId] ?? Palette.chainIcon;
     final display = Opacity(
       opacity: isOn ? 1 : 0.4,
       child: Column(
@@ -133,9 +136,7 @@ class ModuleCard extends StatelessWidget {
             height: metrics.chainIconSize,
             child: SvgPicture.asset(
               moduleIconAsset[iconId] ?? moduleIconAsset[0]!,
-              theme: SvgTheme(
-                currentColor: moduleIconColor[iconId] ?? Palette.chainIcon,
-              ),
+              theme: SvgTheme(currentColor: iconColor),
               fit: .contain,
             ),
           ),
@@ -148,7 +149,7 @@ class ModuleCard extends StatelessWidget {
             effect ?? '—',
             maxLines: 1,
             overflow: .ellipsis,
-            style: AppText.chainSub,
+            style: AppText.chainSub.copyWith(color: mediaTint),
           ),
         ],
       ),
@@ -174,10 +175,8 @@ class ModuleCard extends StatelessWidget {
             ),
             border: Border.all(
               width: isSelected ? 2 : 1,
-              color: isCfwModel
-                  ? (moduleIconColor[iconId] ?? Palette.info).withValues(
-                      alpha: isSelected ? 0.9 : 0.4,
-                    )
+              color: mediaTint != null || isCfwModel
+                  ? iconColor.withValues(alpha: isSelected ? 0.9 : 0.4)
                   : isSelected
                   ? Palette.accent
                   : Palette.border,
@@ -397,6 +396,15 @@ class ChainView extends ConsumerWidget {
 
     Widget card(String m, double width, {bool draggable = true}) {
       final isOn = state.moduleStates[m] ?? false;
+      final editorId = editId(m);
+      final fx = selected[editorId];
+      final mediaTint = fx == null
+          ? null
+          : switch (editorId) {
+              4 => Palette.ir,
+              9 => Palette.clone,
+              _ => null,
+            };
       final sid = slotId(m);
       final fs = sid == null
           ? FootswitchAssignment.none
@@ -422,10 +430,11 @@ class ChainView extends ConsumerWidget {
             iconId: data?.modules.idOf(m) ?? 0,
             name: m,
             effect: effectName(m),
+            mediaTint: mediaTint,
             isCfwModel:
                 ref.watch(firmwareProfileProvider) ==
                     FirmwareProfile.pocketMasterCfw &&
-                cfwDisplayNames.containsKey(selected[editId(m)]),
+                cfwDisplayNames.containsKey(fx),
             isOn: isOn,
             isSelected: editId(m) == selectedModule,
             isEnabled: canToggle && !isLoading && sid != null,

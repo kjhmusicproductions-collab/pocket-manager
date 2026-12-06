@@ -28,21 +28,17 @@ import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 import 'window_controls.dart';
 
-/// The title bar's "convex plastic" plate: a dark top-to-bottom gradient with a
-/// specular top edge and a black lip. The compact preset drawer's header wears
-/// the same plate, so the open drawer reads as part of the bar.
+/// The shared title bar plate.
 const topBarDecoration = BoxDecoration(
   color: Palette.surface,
   border: Border(bottom: BorderSide(color: Palette.border)),
 );
 
 /// Width of the compact title bar's leading slot. The compact preset drawer
-/// floats its burger into this slot, above its sliding panel, so the button
-/// never moves while the drawer opens or closes.
+/// places its fixed opener here, above the drawer's panel.
 const drawerButtonSlotWidth = 48.0;
 
-/// The SONICMASTER wordmark in the primary text colour: the regular title
-/// bar's logo zone and the compact preset drawer's header.
+/// The Pocket Manager wordmark in the regular title bar.
 class SonicLogo extends StatelessWidget {
   const SonicLogo({super.key});
 

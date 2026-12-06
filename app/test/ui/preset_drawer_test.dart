@@ -12,6 +12,7 @@ import 'package:sonicmaster/ui/app_footer.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/global_settings_dialog.dart';
 import 'package:sonicmaster/ui/preset_drawer.dart';
+import 'package:sonicmaster/ui/preset_manager_dialog.dart';
 import 'package:sonicmaster/ui/preset_rail.dart';
 import 'package:sonicmaster/ui/save_preset_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
@@ -27,12 +28,18 @@ Finder _inDrawer(Finder finder) =>
 /// The drawer's one scroll list.
 Finder get _drawerList => _inDrawer(find.byType(SingleChildScrollView));
 
-/// The drawer's header: it wears the title bar's plate.
-Finder get _drawerHeader => _inDrawer(
-  find.byWidgetPredicate(
-    (w) => w is DecoratedBox && identical(w.decoration, topBarDecoration),
-  ),
-);
+/// The panel's opacity, separate from the full-page backdrop.
+double _panelOpacity(WidgetTester tester) => tester
+    .widget<FadeTransition>(
+      find
+          .descendant(
+            of: find.byKey(const ValueKey('preset-drawer-panel')),
+            matching: find.byType(FadeTransition),
+          )
+          .first,
+    )
+    .opacity
+    .value;
 
 /// The burger's whole hit target.
 Finder get _burger => find
@@ -115,9 +122,8 @@ bool _canFocusSearch(WidgetTester tester) => tester
     .canRequestFocus;
 
 /// Whether the sliding panel takes part in semantics: only while the drawer is
-/// open. Closed, it is off-screen and clipped, so its nodes leave the tree
-/// anyway; only the ExcludeSemantics right above the slide shows that it is
-/// excluded. (find.bySemanticsLabel cannot say: it reads each render object's
+/// open. ExcludeSemantics also hides the panel when it is transparent.
+/// (find.bySemanticsLabel cannot say: it reads each render object's
 /// last node, which an excluded one keeps after a close.)
 bool _isPanelInSemantics(WidgetTester tester) => !tester
     .widget<ExcludeSemantics>(
@@ -151,7 +157,7 @@ void main() {
   // Compact page tests keep the editor empty (selectedEffects: {}): the drawer
   // is under test, not the work area's density.
   group('compact preset drawer', () {
-    testWidgets('closed by default: one burger in the slot, panel off-screen', (
+    testWidgets('closed by default: one burger in the slot, panel hidden', (
       tester,
     ) async {
       final container = await pumpPage(
@@ -168,48 +174,86 @@ void main() {
       // The title bar's icon padding: a 38x46 target in the 48-px bar.
       expect(tester.getSize(_burger), const Size(44, 46));
       expect(container.read(presetDrawerOpenProvider), isFalse);
-      expect(tester.getRect(_drawerHeader).right, lessThanOrEqualTo(0));
+      expect(_panelOpacity(tester), 0);
       semantics.dispose();
     });
 
-    testWidgets('the burger slides it in over the bar; the burger stays put', (
+    testWidgets(
+      'the drawer reveals below the stationary title bar and opener',
+      (tester) async {
+        final container = await pumpPage(
+          tester,
+          size: const Size(852, 393),
+          selectedEffects: const {},
+        );
+
+        final burger = tester.getRect(_burger);
+        final chain = tester.getRect(find.byType(ChainView));
+        final bar = tester.getRect(find.byType(TopBar));
+
+        await tester.tap(_burger);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 80));
+
+        expect(container.read(presetDrawerOpenProvider), isTrue);
+        expect(tester.getRect(_burger), burger);
+        expect(tester.getRect(find.byType(TopBar)), bar);
+        expect(_panelOpacity(tester), inExclusiveRange(0, 1));
+        expect(tester.getRect(_drawerList).left, inExclusiveRange(-20, 0));
+        expect(tester.getRect(_drawerList).top, bar.bottom);
+
+        await tester.pumpAndSettle();
+
+        expect(tester.getRect(_burger), burger);
+        expect(tester.getRect(_drawerList).topLeft, Offset(0, bar.bottom));
+        expect(_panelOpacity(tester), 1);
+        // An overlay: the work area never reflows under it.
+        expect(tester.getRect(find.byType(ChainView)), chain);
+      },
+    );
+
+    testWidgets(
+      'Preset Manager replaces the drawer without background motion',
+      (tester) async {
+        await pumpPage(
+          tester,
+          size: const Size(320, 568),
+          selectedEffects: const {},
+        );
+        await _openDrawer(tester);
+
+        final open = _inDrawer(
+          find.widgetWithText(SonicButton, 'Preset Manager'),
+        );
+        await tester.ensureVisible(open);
+        await tester.tap(open);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 16));
+
+        expect(find.byType(PresetManagerDialog), findsOneWidget);
+        expect(_panelOpacity(tester), 0);
+        expect(_scrimOpacity(tester), 0);
+        expect(_canFocusSearch(tester), isFalse);
+      },
+    );
+
+    testWidgets('reduced motion reveals the drawer immediately', (
       tester,
     ) async {
-      final container = await pumpPage(
+      final dispatcher = tester.binding.platformDispatcher;
+      dispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(dispatcher.clearAccessibilityFeaturesTestValue);
+      await pumpPage(
         tester,
-        size: const Size(852, 393),
+        size: const Size(568, 320),
         selectedEffects: const {},
       );
 
-      final burger = tester.getRect(_burger);
-      final chain = tester.getRect(find.byType(ChainView));
-
       await tester.tap(_burger);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 80));
-
-      expect(container.read(presetDrawerOpenProvider), isTrue);
-      expect(tester.getRect(_burger), burger);
-      expect(
-        tester.getRect(_drawerHeader).left,
-        inExclusiveRange(-railWidth, 0),
-      );
-
-      await tester.pumpAndSettle();
-
-      expect(tester.getRect(_burger), burger);
-      // The header covers the bar's left part, title-bar tall.
-      expect(
-        tester.getRect(_drawerHeader),
-        const Rect.fromLTWH(0, 0, railWidth, 48),
-      );
-      expect(
-        tester.getRect(_inDrawer(find.byType(SonicLogo))).left,
-        greaterThanOrEqualTo(drawerButtonSlotWidth),
-      );
-      expect(tester.getRect(_drawerList).top, 48);
-      // An overlay: the work area never reflows under it.
-      expect(tester.getRect(find.byType(ChainView)), chain);
+      expect(_panelOpacity(tester), 1);
+      expect(tester.getRect(_drawerList).topLeft, const Offset(0, 48));
     });
 
     testWidgets('a scrim tap closes it; the covered actions do not fire', (
@@ -231,7 +275,7 @@ void main() {
 
       expect(container.read(presetDrawerOpenProvider), isFalse);
       expect(find.byType(GlobalSettingsDialog), findsNothing);
-      expect(tester.getRect(_drawerHeader).right, lessThanOrEqualTo(0));
+      expect(_panelOpacity(tester), 0);
     });
 
     testWidgets('the burger closes it', (tester) async {
@@ -246,7 +290,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(presetDrawerOpenProvider), isFalse);
-      expect(tester.getRect(_drawerHeader).right, lessThanOrEqualTo(0));
+      expect(_panelOpacity(tester), 0);
     });
 
     testWidgets('one scrolling list: Master Vol, tabs, search, rows, footer', (
@@ -342,7 +386,7 @@ void main() {
         await _openDrawer(tester);
 
         expect(tester.takeException(), isNull);
-        expect(tester.getSize(_drawerHeader), const Size(railWidth, 48));
+        expect(tester.getRect(_drawerList).top, 48);
 
         await tester.ensureVisible(find.text('by KJH Productions'));
         await tester.pump();
@@ -614,7 +658,7 @@ void main() {
       tester.view.physicalSize = const Size(852, 393);
       await tester.pump();
 
-      expect(tester.getRect(_drawerHeader).right, lessThanOrEqualTo(0));
+      expect(_panelOpacity(tester), 0);
     });
 
     testWidgets('a phone rotation keeps it open, full height', (tester) async {

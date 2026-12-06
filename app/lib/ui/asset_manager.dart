@@ -20,6 +20,7 @@ import '../state/external_links.dart';
 import '../state/file_download.dart';
 import '../state/names_providers.dart';
 import '../state/preset_providers.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'sonic_controls.dart';
 import 'sonic_field.dart';
@@ -78,8 +79,10 @@ class AssetManager extends HookConsumerWidget {
       String label,
       Future<void> Function() task, {
       bool enabled = true,
+      Color? tint,
     }) => SonicButton(
       label: label,
+      tint: tint,
       height: 36,
       onPressed: disabled || !enabled ? null : () => run(task),
     );
@@ -172,6 +175,7 @@ class AssetManager extends HookConsumerWidget {
         builder: (_) => _AssetNameDialog(
           label: '$label ${slot.slot.toString().padLeft(2, '0')}',
           slot: slot,
+          tint: bank == CfwAssetBank.ir ? Palette.ir : Palette.clone,
           file: file,
           capture: bank == CfwAssetBank.clone && file != null
               ? CloneCapture.fromAsset(file)
@@ -242,6 +246,12 @@ class AssetManager extends HookConsumerWidget {
 
     Widget bankColumn(String bank, {required bool expanded}) {
       final kind = bank == 'IR' ? CfwAssetBank.ir : CfwAssetBank.clone;
+      final tint = kind == CfwAssetBank.ir ? Palette.ir : Palette.clone;
+      Widget bankAction(
+        String label,
+        Future<void> Function() task, {
+        bool enabled = true,
+      }) => action(label, task, enabled: enabled, tint: tint);
       final hardwareSlots = cfwReady ? hardware[kind] : null;
       final baseEffectId = kind == CfwAssetBank.ir ? 415 : 900;
 
@@ -258,6 +268,7 @@ class AssetManager extends HookConsumerWidget {
         children: [
           SonicButton(
             label: '$bank · $slots',
+            tint: tint,
             height: 36,
             isAccent: openedBanks.value.contains(bank),
             onPressed: disabled
@@ -280,7 +291,7 @@ class AssetManager extends HookConsumerWidget {
             if (cfwReady) ...[
               Align(
                 alignment: Alignment.centerLeft,
-                child: action(
+                child: bankAction(
                   hardwareSlots == null
                       ? 'Read from pedal'
                       : 'Refresh hardware slots',
@@ -294,6 +305,8 @@ class AssetManager extends HookConsumerWidget {
                 padding: const EdgeInsets.only(bottom: 4),
                 child: SonicButton(
                   label: slotLabel(n),
+                  tint: tint,
+                  isAccent: selectedSlots.value[bank] == n,
                   height: 48,
                   maxLabelLines: 2,
                   onPressed: disabled
@@ -315,7 +328,7 @@ class AssetManager extends HookConsumerWidget {
                     spacing: 8,
                     runSpacing: 8,
                     children: [
-                      action(
+                      bankAction(
                         'Upload file',
                         () => writeSlot(
                           bank,
@@ -325,7 +338,7 @@ class AssetManager extends HookConsumerWidget {
                         ),
                       ),
                       if (library[assetSlotKey(bank, n)] case final original?)
-                        action(
+                        bankAction(
                           'Upload original',
                           () => writeSlot(
                             bank,
@@ -335,7 +348,7 @@ class AssetManager extends HookConsumerWidget {
                             original: original,
                           ),
                         ),
-                      action(
+                      bankAction(
                         'Rename on pedal',
                         () => writeSlot(bank, kind, hardwareSlots[n - 1]),
                         enabled: hardwareSlots[n - 1].occupied,
@@ -353,7 +366,7 @@ class AssetManager extends HookConsumerWidget {
                   spacing: 8,
                   runSpacing: 8,
                   children: [
-                    action(
+                    bankAction(
                       library.containsKey(assetSlotKey(bank, n))
                           ? 'Replace original'
                           : 'Add original',
@@ -361,7 +374,7 @@ class AssetManager extends HookConsumerWidget {
                     ),
                     if (library[assetSlotKey(bank, n)]
                         case final original?) ...[
-                      action('Download original', () async {
+                      bankAction('Download original', () async {
                         await saveBytesFile(
                           fileName: original.name,
                           bytes: original.bytes,
@@ -370,7 +383,7 @@ class AssetManager extends HookConsumerWidget {
                           ],
                         );
                       }),
-                      action('Remove original', () async {
+                      bankAction('Remove original', () async {
                         final key = assetSlotKey(bank, n);
                         final next = Map<String, BundleAsset>.of(
                           ref.read(assetLibraryProvider),
@@ -490,12 +503,14 @@ class _AssetNameDialog extends HookWidget {
   const _AssetNameDialog({
     required this.label,
     required this.slot,
+    required this.tint,
     required this.file,
     required this.capture,
   });
 
   final String label;
   final CfwAssetSlot slot;
+  final Color tint;
   final BundleAsset? file;
   final CloneCapture? capture;
 
@@ -542,6 +557,7 @@ class _AssetNameDialog extends HookWidget {
               selected: selected == option.value,
               child: SonicButton(
                 label: option.label,
+                tint: tint,
                 height: 36,
                 minWidth: 0,
                 isAccent: selected == option.value,
@@ -565,7 +581,10 @@ class _AssetNameDialog extends HookWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text('$verb $label', style: AppText.dialogTitle),
+                  Text(
+                    '$verb $label',
+                    style: AppText.dialogTitle.copyWith(color: tint),
+                  ),
                   if (asset != null) ...[
                     const SizedBox(height: 10),
                     Text(
@@ -637,6 +656,7 @@ class _AssetNameDialog extends HookWidget {
               ),
               SonicButton(
                 label: verb,
+                tint: tint,
                 isAccent: true,
                 onPressed: valid ? submit : null,
               ),

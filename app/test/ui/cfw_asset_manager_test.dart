@@ -11,6 +11,7 @@ import 'package:sonicmaster/protocol/clo_codec.dart';
 import 'package:sonicmaster/state/asset_library.dart';
 import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/names_providers.dart';
+import 'package:sonicmaster/theme/app_colors.dart';
 import 'package:sonicmaster/ui/preset_browser_page.dart';
 import 'package:sonicmaster/ui/preset_manager_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
@@ -95,6 +96,8 @@ void main() {
 
       final irHeader = find.widgetWithText(SonicButton, 'IR · 10');
       final cloneHeader = find.widgetWithText(SonicButton, 'Clone · 10');
+      expect(tester.widget<SonicButton>(irHeader).tint, Palette.ir);
+      expect(tester.widget<SonicButton>(cloneHeader).tint, Palette.clone);
       final irRect = tester.getRect(irHeader);
       final cloneRect = tester.getRect(cloneHeader);
       if (size.width >= 768) {

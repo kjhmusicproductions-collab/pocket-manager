@@ -10,6 +10,7 @@ import '../state/device_providers.dart';
 import '../state/import_exception.dart';
 import '../state/ir_upload.dart';
 import '../state/preset_providers.dart';
+import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'import_dialogs.dart';
 import 'sonic_controls.dart';
@@ -38,11 +39,13 @@ class UserIrActions extends ConsumerWidget {
 
     return PanelCell(
       label: 'IR File',
+      labelColor: Palette.ir,
       control: Row(
         mainAxisSize: .min,
         children: [
           SonicButton(
             label: 'Load…',
+            tint: Palette.ir,
             height: buttonHeight,
             minWidth: 72,
             onPressed: isEnabled ? () => _load(context, ref) : null,
@@ -50,6 +53,7 @@ class UserIrActions extends ConsumerWidget {
           const SizedBox(width: 4),
           SonicButton(
             label: 'Name…',
+            tint: Palette.ir,
             height: buttonHeight,
             minWidth: 72,
             onPressed: isEnabled ? () => _rename(context, ref) : null,
@@ -57,6 +61,7 @@ class UserIrActions extends ConsumerWidget {
           const SizedBox(width: 4),
           SonicButton(
             label: 'Clear',
+            tint: Palette.ir,
             height: buttonHeight,
             minWidth: 72,
             onPressed: isEnabled ? () => _clear(context, ref) : null,

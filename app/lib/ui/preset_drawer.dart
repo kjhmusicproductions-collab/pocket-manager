@@ -17,15 +17,8 @@ import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 import 'top_bar.dart';
 
-/// The compact layout's preset browser: the rail as an overlay drawer over the
-/// whole app, title bar included, above a dimming scrim. Its only burger
-/// floats in the title bar's leading slot above the sliding panel, so the
-/// button never moves while the panel and its logo slide in under it.
-///
-/// It stays mounted for as long as the layout is compact; closed, it sits
-/// off-screen and inert. So the slide has a closed state to animate from, the
-/// burger always exists, and the list keeps its layout (and its scroll offset)
-/// between openings.
+/// A foreground drawer anchored below the compact title bar. The opener
+/// stays pinned while the panel fades and moves a short distance into place.
 class PresetDrawer extends HookConsumerWidget {
   const PresetDrawer({
     super.key,
@@ -44,10 +37,25 @@ class PresetDrawer extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final metrics = SonicMetrics.of(context);
     final isOpen = ref.watch(presetDrawerOpenProvider);
+    final openingManager = useState(false);
+    final duration =
+        openingManager.value || MediaQuery.disableAnimationsOf(context)
+        ? Duration.zero
+        : sonicMotionDuration;
     final scrollController = useScrollController();
     final currentRowKey = useMemoized(() => GlobalKey(), const []);
 
     void close() => ref.read(presetDrawerOpenProvider.notifier).state = false;
+
+    Future<void> openManager() async {
+      openingManager.value = true;
+      close();
+      try {
+        await showPresetManager(context);
+      } finally {
+        if (context.mounted) openingManager.value = false;
+      }
+    }
 
     // Each opening brings the loaded preset's row to about a third of the
     // list's height, unless it is already in full view or not listed (the
@@ -90,19 +98,27 @@ class PresetDrawer extends HookConsumerWidget {
       child: Stack(
         children: [
           Positioned.fill(
-            child: _Scrim(isOpen: isOpen, onTap: close),
+            child: _Scrim(isOpen: isOpen, duration: duration, onTap: close),
           ),
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: railWidth,
-            child: _DrawerPanel(
-              isOpen: isOpen,
-              scrollController: scrollController,
-              currentRowKey: currentRowKey,
-              onPick: onPick,
-              onMasterVolume: onMasterVolume,
+          Positioned.fill(
+            top: metrics.topBarHeight,
+            child: ClipRect(
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: SizedBox(
+                  width: railWidth,
+                  height: double.infinity,
+                  child: _DrawerPanel(
+                    isOpen: isOpen,
+                    duration: duration,
+                    onOpenManager: openManager,
+                    scrollController: scrollController,
+                    currentRowKey: currentRowKey,
+                    onPick: onPick,
+                    onMasterVolume: onMasterVolume,
+                  ),
+                ),
+              ),
             ),
           ),
           Positioned(
@@ -125,11 +141,14 @@ class _DrawerButton extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final isOpen = ref.watch(presetDrawerOpenProvider);
     return Semantics(
       button: true,
       label: 'Presets',
+      expanded: isOpen,
       child: SonicIconButton(
         icon: Icons.menu,
+        color: isOpen ? Palette.accent : null,
         padding: SonicMetrics.of(context).topBarIconPadding,
         onPressed: () {
           final drawer = ref.read(presetDrawerOpenProvider.notifier);
@@ -145,9 +164,14 @@ class _DrawerButton extends ConsumerWidget {
 /// every tap and drag on what it covers (title-bar actions included) and
 /// closes the drawer on a tap.
 class _Scrim extends StatelessWidget {
-  const _Scrim({required this.isOpen, required this.onTap});
+  const _Scrim({
+    required this.isOpen,
+    required this.duration,
+    required this.onTap,
+  });
 
   final bool isOpen;
+  final Duration duration;
   final VoidCallback onTap;
 
   @override
@@ -159,9 +183,7 @@ class _Scrim extends StatelessWidget {
         onTap: onTap,
         child: AnimatedOpacity(
           opacity: isOpen ? 1 : 0,
-          duration: MediaQuery.disableAnimationsOf(context)
-              ? Duration.zero
-              : sonicMotionDuration,
+          duration: duration,
           curve: sonicMotionCurve,
           child: const ColoredBox(color: Palette.scrim),
         ),
@@ -170,12 +192,13 @@ class _Scrim extends StatelessWidget {
   }
 }
 
-/// The sliding panel: a title-bar-styled header over the one-scroll body.
-/// Closed, it sits one panel width off-screen and ignores pointers, focus and
-/// semantics. No drop shadow: closed, it would leak onto the app's left edge.
+/// The panel stays mounted to retain its scroll position. The closed panel
+/// is transparent and excluded from pointer input, focus and semantics.
 class _DrawerPanel extends StatelessWidget {
   const _DrawerPanel({
     required this.isOpen,
+    required this.duration,
+    required this.onOpenManager,
     required this.scrollController,
     required this.currentRowKey,
     required this.onPick,
@@ -183,6 +206,8 @@ class _DrawerPanel extends StatelessWidget {
   });
 
   final bool isOpen;
+  final Duration duration;
+  final VoidCallback onOpenManager;
   final ScrollController scrollController;
   final GlobalKey currentRowKey;
   final ValueChanged<PresetRef> onPick;
@@ -192,83 +217,40 @@ class _DrawerPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     return IgnorePointer(
       ignoring: !isOpen,
-      // Every close path (burger, scrim, pick, Back, a layout flip) drops the
-      // search field's focus, which hides the soft keyboard; closed, the
-      // panel stays out of keyboard traversal.
       child: ExcludeFocus(
         excluding: !isOpen,
         child: ExcludeSemantics(
           excluding: !isOpen,
-          child: AnimatedSlide(
-            offset: isOpen ? Offset.zero : const Offset(-1, 0),
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : sonicMotionDuration,
+          child: AnimatedOpacity(
+            key: const ValueKey('preset-drawer-panel'),
+            opacity: isOpen ? 1 : 0,
+            duration: duration,
             curve: sonicMotionCurve,
-            child: AnimatedContainer(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : sonicMotionDuration,
+            child: AnimatedSlide(
+              offset: isOpen ? Offset.zero : const Offset(-0.08, 0),
+              duration: duration,
               curve: sonicMotionCurve,
-              foregroundDecoration: BoxDecoration(
-                border: railDecoration.border,
-              ),
-              decoration: BoxDecoration(
-                color: railDecoration.color,
-                boxShadow: isOpen
-                    ? const [
-                        BoxShadow(
-                          color: Color(0x66000000),
-                          blurRadius: 24,
-                          offset: Offset(8, 0),
-                        ),
-                      ]
-                    : const [],
-              ),
-              child: Column(
-                crossAxisAlignment: .stretch,
-                children: [
-                  SizedBox(
-                    height: SonicMetrics.of(context).topBarHeight,
-                    child: const _DrawerHeader(),
-                  ),
-                  Expanded(
-                    child: _DrawerBody(
-                      scrollController: scrollController,
-                      currentRowKey: currentRowKey,
-                      onPick: onPick,
-                      onMasterVolume: onMasterVolume,
+              child: DecoratedBox(
+                decoration: railDecoration.copyWith(
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x66000000),
+                      blurRadius: 24,
+                      offset: Offset(8, 0),
                     ),
-                  ),
-                ],
+                  ],
+                ),
+                child: _DrawerBody(
+                  onOpenManager: onOpenManager,
+                  scrollController: scrollController,
+                  currentRowKey: currentRowKey,
+                  onPick: onPick,
+                  onMasterVolume: onMasterVolume,
+                ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// The panel's header: the title bar's plate with an empty burger slot (the
-/// floating burger sits above it) and the logo.
-class _DrawerHeader extends StatelessWidget {
-  const _DrawerHeader();
-
-  @override
-  Widget build(BuildContext context) {
-    return const DecoratedBox(
-      decoration: topBarDecoration,
-      child: Row(
-        children: [
-          SizedBox(width: drawerButtonSlotWidth),
-          Expanded(
-            child: Padding(
-              padding: EdgeInsets.only(left: 4, right: 16),
-              child: SonicLogo(),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -279,12 +261,14 @@ class _DrawerHeader extends StatelessWidget {
 /// footer alone while disconnected).
 class _DrawerBody extends ConsumerWidget {
   const _DrawerBody({
+    required this.onOpenManager,
     required this.scrollController,
     required this.currentRowKey,
     required this.onPick,
     required this.onMasterVolume,
   });
 
+  final VoidCallback onOpenManager;
   final ScrollController scrollController;
   final GlobalKey currentRowKey;
   final ValueChanged<PresetRef> onPick;
@@ -310,11 +294,7 @@ class _DrawerBody extends ConsumerWidget {
                     label: 'Preset Manager',
                     onPressed: ref.watch(presetLoadingProvider)
                         ? null
-                        : () {
-                            ref.read(presetDrawerOpenProvider.notifier).state =
-                                false;
-                            showPresetManager(context);
-                          },
+                        : onOpenManager,
                   ),
                 ),
               if (isConnected)

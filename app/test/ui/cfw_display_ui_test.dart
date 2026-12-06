@@ -64,8 +64,10 @@ void main() {
           final badge = tester.widget<Text>(find.text('$source · CFW').first);
           final parts = (badge.textSpan! as TextSpan).children!
               .cast<TextSpan>();
-          expect(parts.first.style!.color, Palette.accent);
-          expect(parts.last.style!.color, const Color(0xFF9EBBBB));
+          final tint = module.id == 4 ? Palette.ir : Palette.clone;
+          expect(tester.widget<SonicDropdown<int>>(picker).tint, tint);
+          expect(parts.first.style!.color, tint);
+          expect(parts.last.style!.color, Palette.cfw);
           if (module.id == 4) {
             expect(find.text('Bass 4x10'), findsOneWidget);
             expect(find.text('Mark 2x10'), findsNothing);

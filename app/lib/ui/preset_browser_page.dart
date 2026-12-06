@@ -585,8 +585,8 @@ class PresetBrowserPage extends HookConsumerWidget {
                     : const NeverScrollableScrollPhysics(),
                 // The app stays at index 0 in both layouts, so the title bar
                 // and the work area keep their elements when the drawer comes
-                // and goes. Compact: the preset drawer over the whole app,
-                // the title bar included.
+                // and goes. The compact drawer stays below the title bar;
+                // its backdrop still covers the full page.
                 child: Stack(
                   children: [
                     app,

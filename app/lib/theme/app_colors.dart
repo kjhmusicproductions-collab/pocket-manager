@@ -20,6 +20,11 @@ abstract final class Palette {
   /// Primary interactive accent (buttons, cursors, scan spinner, active menu).
   static const Color accent = Color(0xFFE7AF63);
 
+  /// Media identity, shared by the chain, selectors and slot manager.
+  static const Color ir = Color(0xFFA5BAF4);
+  static const Color clone = accent;
+  static const Color cfw = Color(0xFF9EBBBB);
+
   /// Warning / out-of-range red.
   static const Color error = Color(0xFFFF5449);
 
