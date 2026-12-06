@@ -58,6 +58,16 @@ final detectedCfwVersionProvider = StateProvider<String?>((ref) => null);
 /// A user's saved version confirmation, separate from device readback.
 final confirmedCfwVersionProvider = StateProvider<String?>((ref) => null);
 
+/// The connected CFW profile with an explicitly detected or confirmed version.
+final cfw115SessionProvider = Provider<bool>((ref) {
+  final detected = ref.watch(detectedCfwVersionProvider);
+  final confirmed = ref.watch(confirmedCfwVersionProvider);
+  return ref.watch(connectionStateProvider) &&
+      ref.watch(effectiveDeviceModelProvider) == DeviceModel.pocketMaster &&
+      ref.watch(firmwareProfileProvider) == FirmwareProfile.pocketMasterCfw &&
+      (detected ?? confirmed) == '1.1.5';
+});
+
 /// The last BLE device name connected to (for auto-reconnect on a drop).
 final lastBleTargetProvider = StateProvider<String?>((ref) => null);
 

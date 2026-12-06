@@ -1,3 +1,25 @@
+import '../protocol/cfw_asset_frames.dart';
+
+/// Firmware identity from the CFW settings protocol, register 12 2A v1.
+String? cfwVersionFromCapabilities(String replyHex) {
+  final payload = CfwAssetFrames.payload(replyHex);
+  if (payload == null ||
+      payload.length < 25 ||
+      payload[0] != 0x12 ||
+      payload[1] != 0x2a ||
+      payload[2] != 1 ||
+      payload.length < 25 + 2 * payload[24]) {
+    return null;
+  }
+  final tag = String.fromCharCodes(
+    payload.sublist(3, 19).takeWhile((byte) => byte != 0),
+  ).trim();
+  return RegExp(
+    r'^(?:CFW[ -]*)?v?(\d+\.\d+(?:\.\d+)?)$',
+    caseSensitive: false,
+  ).firstMatch(tag)?.group(1);
+}
+
 /// Recognizes only an explicit CFW version string in a device reply. The
 /// stock base version (V1.3.3) and the shared BLE name cannot establish CFW.
 /// The transport can deliver either ordinary bytes or nibble-encoded bytes.

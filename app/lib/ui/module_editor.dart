@@ -6,6 +6,7 @@ import '../model/cfw_display_catalog.dart';
 import '../model/effect_parameter.dart';
 import '../model/footswitch_assignment.dart';
 import '../model/footswitch_state.dart';
+import '../protocol/cfw_live_frames.dart';
 import '../state/data_providers.dart';
 import '../state/device_providers.dart';
 import '../state/names_providers.dart';
@@ -47,7 +48,9 @@ class ModuleEditor extends ConsumerWidget {
     final isLoading = ref.watch(presetLoadingProvider);
     final isConnected = ref.watch(connectionStateProvider);
     final firmware = ref.watch(firmwareProfileProvider);
-    final canEdit = canWriteCompletePreset(firmware);
+    final cfw115 = ref.watch(cfw115SessionProvider);
+    final stock = canWriteCompletePreset(firmware);
+    final canEdit = ref.watch(livePresetControlsProvider);
     final editingBlocked = isLoading || !canEdit;
     final canToggle = isConnected && supportsConnectedLiveControl(firmware);
     final model = ref.watch(effectiveDeviceModelProvider);
@@ -72,11 +75,10 @@ class ModuleEditor extends ConsumerWidget {
     }
 
     final values = params[moduleId] ?? const <int, num>{};
-    final effectIds = data.capabilities.availableEffectIds(
-      data.commands,
-      model,
-      moduleId,
-    );
+    final effectIds = [
+      ...data.capabilities.availableEffectIds(data.commands, model, moduleId),
+      if (cfw115) ...?cfw115EffectFrames[moduleId]?.keys,
+    ]..sort();
     // Keep the current effect in the dropdown even if it isn't in the pickable
     // set — some presets hold legacy/hidden effects (e.g. Fullchor / Flash /
     // Doctor CL) that decode but have no select command; this keeps the value
@@ -154,11 +156,11 @@ class ModuleEditor extends ConsumerWidget {
             ],
           ),
         ),
-        if (firmware == FirmwareProfile.pocketMasterCfw)
+        if (firmware == FirmwareProfile.pocketMasterCfw && !cfw115)
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              'CFW sound data is read-only here. Bypass is available; use the CFW editor for preset and IR/Clone changes.',
+              'Check or confirm CFW 1.1.5 in Settings to edit supported controls.',
               style: AppText.uiHint,
             ),
           ),
@@ -167,7 +169,7 @@ class ModuleEditor extends ConsumerWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
-              'CFW model identified. Parameter readback is not verified yet; open the CFW editor to adjust this model.',
+              'This CFW model’s parameter controls are pending.',
               style: AppText.uiHint,
             ),
           ),
@@ -194,7 +196,11 @@ class ModuleEditor extends ConsumerWidget {
                 ),
               // User-IR slots (module 4, fxId 416–420): load a WAV into the
               // slot, rename it, or clear it.
-              if (moduleId == 4 && fxId != null && fxId >= 416 && fxId <= 420)
+              if (stock &&
+                  moduleId == 4 &&
+                  fxId != null &&
+                  fxId >= 416 &&
+                  fxId <= 420)
                 UserIrActions(
                   slot: fxId - 416,
                   isEnabled: isConnected && !editingBlocked,
@@ -202,7 +208,11 @@ class ModuleEditor extends ConsumerWidget {
                 ),
               // User-Profile clone slots (module 9, fxId 901–905): convert a
               // .nam natively and load it into the selected slot.
-              if (moduleId == 9 && fxId != null && fxId >= 901 && fxId <= 905)
+              if (stock &&
+                  moduleId == 9 &&
+                  fxId != null &&
+                  fxId >= 901 &&
+                  fxId <= 905)
                 UserProfileActions(
                   slot: fxId - 901,
                   isEnabled: isConnected && !editingBlocked,
@@ -214,7 +224,7 @@ class ModuleEditor extends ConsumerWidget {
                   ref,
                   p,
                   values[p.algId] ?? p.defaultValue,
-                  editingBlocked,
+                  editingBlocked || (cfw115 && !values.containsKey(p.algId)),
                   values,
                 ),
               // Per-module footswitch assignment (None/FS1/FS2). Keyed on the
@@ -224,7 +234,7 @@ class ModuleEditor extends ConsumerWidget {
                   moduleId: physId,
                   fs1Mask: state.footswitchFs1Mask,
                   fs2Mask: state.footswitchFs2Mask,
-                  isEnabled: !editingBlocked,
+                  isEnabled: !editingBlocked && stock,
                   onChanged: (a) => setModuleFootswitch(ref, physId, a),
                 ),
             ];
@@ -252,7 +262,10 @@ class ModuleEditor extends ConsumerWidget {
             return Padding(
               key: knobRowKey,
               padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: timeParam != null && !editingBlocked
+              child:
+                  timeParam != null &&
+                      !editingBlocked &&
+                      (!cfw115 || values.containsKey(1))
                   ? TapTempoControl(
                       timeMin: (timeParam.min ?? 20).round(),
                       timeMax: (timeParam.max ?? 1000).round(),

@@ -53,6 +53,8 @@ class PresetManagerDialog extends HookConsumerWidget {
     final storageAsync = ref.watch(presetStorageProvider);
     final status = ref.watch(presetLoadStatusProvider);
     final connected = ref.watch(connectionStateProvider);
+    final hardwareLoading = ref.watch(presetLoadingProvider);
+    final blocked = busy.value || hardwareLoading;
     final firmware = ref.watch(firmwareProfileProvider);
     final stockWrites = canWriteCompletePreset(firmware);
     final dirty = ref.watch(presetModifiedProvider);
@@ -95,7 +97,7 @@ class PresetManagerDialog extends HookConsumerWidget {
     }) => SonicButton(
       label: label,
       isAccent: accent,
-      onPressed: !busy.value && enabled ? () => run(operation) : null,
+      onPressed: !blocked && enabled ? () => run(operation) : null,
     );
     final sections = <Widget>[];
     if (tab.value == 'Hardware') {
@@ -114,12 +116,18 @@ class PresetManagerDialog extends HookConsumerWidget {
         if (!stockWrites) ...[
           const SizedBox(height: 8),
           Text(
-            '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot yet export its scenes or ten IR/Clone slots.',
+            '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot export CFW scenes or audio stored on the pedal.',
             style: AppText.uiHint.copyWith(color: Palette.info),
           ),
         ],
         const SizedBox(height: 12),
-        AssetManager(locked: busy.value),
+        AssetManager(
+          locked: busy.value,
+          onStatus: (text, {isError = false}) {
+            message.value = text;
+            failed.value = isError;
+          },
+        ),
         const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
@@ -139,7 +147,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                   label:
                       'Import preset JSON into current edits. Save to write a User slot.',
                   onPressed:
-                      !busy.value &&
+                      !blocked &&
                           stockWrites &&
                           connected &&
                           current != null &&
@@ -151,7 +159,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                   icon: Icons.file_download_outlined,
                   caption: 'Export',
                   label: 'Export the current preset or the active setlist',
-                  onPressed: !busy.value
+                  onPressed: !blocked
                       ? () => run(() => showPresetExportDialog(context))
                       : null,
                 ),
@@ -159,7 +167,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                   icon: Icons.inventory_2_outlined,
                   caption: 'Backup',
                   label: 'Backup all User presets and original IR/NAM files',
-                  onPressed: !busy.value && stockWrites
+                  onPressed: !blocked && stockWrites
                       ? () => run(() => showPresetBackupDialog(context))
                       : null,
                 ),
@@ -183,7 +191,7 @@ class PresetManagerDialog extends HookConsumerWidget {
           SonicDropdown<int>(
             value: target.value,
             width: 220,
-            isEnabled: !busy.value,
+            isEnabled: !blocked,
             items: [
               for (var n = 1; n <= 50; n++)
                 (value: n, label: PresetRef(.user, n).label),
@@ -466,7 +474,7 @@ class PresetManagerDialog extends HookConsumerWidget {
       ]);
     }
     return PopScope(
-      canPop: !busy.value,
+      canPop: !blocked,
       child: SonicDialog(
         maxWidth: 720,
         isScrollable: false,
@@ -506,18 +514,21 @@ class PresetManagerDialog extends HookConsumerWidget {
               const SizedBox(height: 12),
               Tooltip(
                 message: message.value ?? readError ?? status ?? '',
-                child: Text(
-                  message.value ??
-                      readError ??
-                      (busy.value
-                          ? status ?? 'Working…'
-                          : 'Hardware writes are complete only after readback verification.'),
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.uiHint.copyWith(
-                    color: failed.value || readError != null
-                        ? Palette.error
-                        : Palette.textMuted,
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    message.value ??
+                        readError ??
+                        (busy.value
+                            ? status ?? 'Working…'
+                            : 'Hardware writes are complete only after readback verification.'),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.uiHint.copyWith(
+                      color: failed.value || readError != null
+                          ? Palette.error
+                          : Palette.textMuted,
+                    ),
                   ),
                 ),
               ),
@@ -531,7 +542,7 @@ class PresetManagerDialog extends HookConsumerWidget {
                     label: tab.value == 'Recovery'
                         ? 'Back to Hardware'
                         : 'Recovery / Restore',
-                    onPressed: busy.value
+                    onPressed: blocked
                         ? null
                         : () {
                             tab.value = tab.value == 'Recovery'
@@ -544,8 +555,8 @@ class PresetManagerDialog extends HookConsumerWidget {
                   ),
                   const Spacer(),
                   SonicButton(
-                    label: busy.value ? 'Working…' : 'Close',
-                    onPressed: busy.value ? null : () => Navigator.pop(context),
+                    label: blocked ? 'Working…' : 'Close',
+                    onPressed: blocked ? null : () => Navigator.pop(context),
                   ),
                 ],
               ),

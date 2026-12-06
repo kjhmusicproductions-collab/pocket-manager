@@ -12,6 +12,7 @@ import '../model/footswitch_state.dart';
 import '../model/global_settings.dart';
 import '../model/preset_naming.dart';
 import '../model/preset_ref.dart';
+import '../protocol/cfw_live_frames.dart';
 import '../protocol/footswitch_frame.dart';
 import '../protocol/global_setting_writer.dart';
 import '../protocol/global_settings_decoder.dart';
@@ -60,6 +61,17 @@ final presetLoadingProvider = StateProvider<bool>((ref) => false);
 
 /// True once the current preset has unsaved edits (the `*` marker).
 final presetModifiedProvider = StateProvider<bool>((ref) => false);
+
+final livePresetControlsProvider = Provider<bool>(
+  (ref) =>
+      canWriteCompletePreset(ref.watch(firmwareProfileProvider)) ||
+      ref.watch(cfw115SessionProvider),
+);
+
+bool _canEditLivePreset(WidgetRef ref) {
+  if (ref.read(livePresetControlsProvider)) return true;
+  return _canEditPreset(ref);
+}
 
 bool _canEditPreset(WidgetRef ref) {
   final firmware = ref.read(firmwareProfileProvider);
@@ -404,14 +416,17 @@ Future<void> refreshCloneNames(WidgetRef ref) async {
 /// Changes [moduleId]'s effect to [effectId] (`0407`), then re-reads state
 /// (the new effect has different params).
 Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
-  if (!_canEditPreset(ref)) return;
+  if (!_canEditLivePreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
 
   if (data == null) return;
 
-  final frame = data.commands.effectType(moduleId, effectId);
+  final cfw = ref.read(cfw115SessionProvider);
+  final frame =
+      (cfw ? (cfw115EffectFrames[moduleId]?[effectId]) : null) ??
+      data.commands.effectType(moduleId, effectId);
 
   if (frame == null) return;
 
@@ -518,29 +533,50 @@ Future<void> setParameter(
   int algId,
   num value,
 ) async {
-  if (!_canEditPreset(ref)) return;
+  if (!_canEditLivePreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
 
   if (data == null) return;
 
-  final frame = data.commands.parameterCommand(
-    moduleId,
-    algId,
-    formatParamValueKey(value),
-  );
+  final key = formatParamValueKey(value);
+  final cfw = ref.read(cfw115SessionProvider);
+  if (cfw) {
+    final effect = ref.read(currentSelectedEffectsProvider)[moduleId];
+    if (effect == null ||
+        data.effects.byId(effect)?.params.any((p) => p.algId == algId) !=
+            true ||
+        ref.read(currentParametersProvider)[moduleId]?.containsKey(algId) !=
+            true) {
+      return;
+    }
+  }
+  final frame =
+      (cfw ? cfw115ParameterFrames[(moduleId, algId, key)] : null) ??
+      data.commands.parameterCommand(moduleId, algId, key);
 
   if (frame == null) return; // value not in the command table
 
+  final service = ref.read(deviceServiceProvider);
+  final epoch = service.connectionEpoch;
+  final preset = ref.read(currentPresetProvider);
+  final effect = ref.read(currentSelectedEffectsProvider)[moduleId];
   try {
-    await ref.read(deviceServiceProvider).sendFrame(frame);
+    await service.sendFrame(frame);
   } catch (e) {
     ref.read(presetLoadStatusProvider.notifier).state = 'edit failed: $e';
 
     return;
   }
 
+  if (!ref.context.mounted ||
+      (cfw &&
+          (service.connectionEpoch != epoch ||
+              ref.read(currentPresetProvider) != preset ||
+              ref.read(currentSelectedEffectsProvider)[moduleId] != effect))) {
+    return;
+  }
   final params = {...ref.read(currentParametersProvider)};
 
   params[moduleId] = {...?params[moduleId], algId: value};
@@ -619,7 +655,7 @@ final globalVolumeProvider = StateProvider<int>((ref) => 75);
 /// Sets the current preset's volume (`0402`, 0–100), optimistically updating the
 /// decoded state and marking the preset modified. No-op mid-load.
 Future<void> setPresetVolume(WidgetRef ref, int value) async {
-  if (!_canEditPreset(ref)) return;
+  if (!_canEditLivePreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;
@@ -658,7 +694,7 @@ const presetBpmMax = 260;
 /// marking the preset modified. Unlike volume, BPM has no captured command —
 /// the frame is synthesized (`0402` field 2, 16-bit LE). No-op mid-load.
 Future<void> setPresetBpm(WidgetRef ref, int value) async {
-  if (!_canEditPreset(ref)) return;
+  if (!_canEditLivePreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final bpm = value.clamp(presetBpmMin, presetBpmMax);
@@ -912,6 +948,26 @@ GlobalSettings _withUnreadable(GlobalSettings decoded, GlobalSettings? prev) =>
         expFsTarget2: prev.expFsTarget2,
       );
 
+/// Actively query the firmware independently of the stock global dump.
+Future<String?> refreshCfwVersion(WidgetRef ref) async {
+  if (!ref.read(connectionStateProvider)) return null;
+  final device = ref.read(deviceServiceProvider);
+  final epoch = device.connectionEpoch;
+  final version = await device.requestCfwVersion();
+  if (!ref.context.mounted ||
+      !ref.read(connectionStateProvider) ||
+      ref.read(deviceServiceProvider) != device ||
+      device.connectionEpoch != epoch) {
+    return null;
+  }
+  if (version != null) {
+    ref.read(detectedCfwVersionProvider.notifier).state = version;
+    ref.read(firmwareProfileProvider.notifier).state =
+        FirmwareProfile.pocketMasterCfw;
+  }
+  return version;
+}
+
 /// Reads + decodes the device-global settings into [globalSettingsProvider] and
 /// syncs [globalVolumeProvider] so the master slider reflects the real value.
 /// Best-effort; leaves providers unchanged on a missing/malformed dump. Holds
@@ -931,7 +987,7 @@ Future<void> refreshGlobalSettings(WidgetRef ref) async {
     if (dump == null) return;
 
     final cfwVersion = cfwVersionMarker(dump);
-    if (cfwVersion != null) {
+    if (cfwVersion != null && ref.read(detectedCfwVersionProvider) == null) {
       ref.read(detectedCfwVersionProvider.notifier).state = cfwVersion;
       ref.read(firmwareProfileProvider.notifier).state =
           FirmwareProfile.pocketMasterCfw;
@@ -1173,7 +1229,7 @@ Future<void> factoryReset(WidgetRef ref) async {
 /// is needed for the decoded state to be correct. `isCloneMode` is flipped
 /// optimistically first so the toggle responds immediately. No-op mid-load.
 Future<void> setAmpMode(WidgetRef ref, bool isClone) async {
-  if (!_canEditPreset(ref)) return;
+  if (!_canEditLivePreset(ref)) return;
   if (ref.read(presetLoadingProvider)) return; // don't edit mid-load
 
   final data = ref.read(dataAssetsProvider).valueOrNull;

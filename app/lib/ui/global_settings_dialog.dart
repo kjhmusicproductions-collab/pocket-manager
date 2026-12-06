@@ -1,7 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_hooks/flutter_hooks.dart';
+import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../device/device_model.dart';
 import '../device/firmware_profile.dart';
@@ -558,7 +559,7 @@ class _DeviceModelSelector extends ConsumerWidget {
   }
 }
 
-class _FirmwareProfileSelector extends ConsumerWidget {
+class _FirmwareProfileSelector extends HookConsumerWidget {
   const _FirmwareProfileSelector();
 
   @override
@@ -568,13 +569,37 @@ class _FirmwareProfileSelector extends ConsumerWidget {
     final confirmedVersion = ref.watch(confirmedCfwVersionProvider);
     final preset = ref.watch(currentPresetStateProvider);
     final effects = ref.watch(currentSelectedEffectsProvider);
+    final connected = ref.watch(connectionStateProvider);
+    final cfw115 = ref.watch(cfw115SessionProvider);
+    final checking = useState(false);
+    final checkResult = useState<String?>(null);
+    Future<void> checkVersion() async {
+      if (checking.value) return;
+      checking.value = true;
+      checkResult.value = null;
+      try {
+        final version = await refreshCfwVersion(ref);
+        if (context.mounted && version == null) {
+          checkResult.value =
+              'No CFW version reply. Check the pedal’s About screen.';
+        }
+      } catch (_) {
+        if (context.mounted)
+          checkResult.value = 'Firmware check failed. Reconnect and try again.';
+      } finally {
+        if (context.mounted) checking.value = false;
+      }
+    }
+
     final help = switch (profile) {
       FirmwareProfile.unconfirmed =>
-        'Confirm firmware before writing User presets.',
+        'Check the connected pedal or confirm its firmware.',
       FirmwareProfile.stock133 =>
         'User slot writes are backed up and verified.',
       FirmwareProfile.pocketMasterCfw =>
-        'Live Bypass and Setlist Range are available. Use the CFW editor to save, rename, reorder or restore presets and scenes.',
+        cfw115
+            ? 'Live edits and IR / Clone tools are available. Full preset and scene commits use the CFW editor.'
+            : 'Check the connected pedal or confirm CFW 1.1.5 to enable its editing tools.',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -590,24 +615,38 @@ class _FirmwareProfileSelector extends ConsumerWidget {
             (value: FirmwareProfile.stock133, label: 'Stock 1.3.3'),
             (value: FirmwareProfile.pocketMasterCfw, label: 'CFW 1.1.x'),
           ],
-          onChanged: (value) async {
-            try {
-              await ref
-                  .read(connectionPrefsProvider)
-                  .saveFirmwareProfile(value);
-              if (context.mounted) {
-                ref.read(firmwareProfileProvider.notifier).state = value;
-              }
-            } catch (error) {
-              if (context.mounted) {
-                ref.read(presetLoadStatusProvider.notifier).state =
-                    'Could not save firmware choice: $error';
-              }
-            }
-          },
+          disabledValues: detectedVersion == null
+              ? const {}
+              : const {FirmwareProfile.stock133},
+          onChanged: checking.value
+              ? null
+              : (value) async {
+                  if (connected && value == FirmwareProfile.unconfirmed) {
+                    await checkVersion();
+                    return;
+                  }
+                  try {
+                    await ref
+                        .read(connectionPrefsProvider)
+                        .saveFirmwareProfile(value);
+                    if (context.mounted) {
+                      ref.read(firmwareProfileProvider.notifier).state = value;
+                    }
+                  } catch (error) {
+                    if (context.mounted) {
+                      ref.read(presetLoadStatusProvider.notifier).state =
+                          'Could not save firmware choice: $error';
+                    }
+                  }
+                },
         ),
         const SizedBox(height: 8),
-        Text(help, style: AppText.uiHint),
+        Text(
+          checking.value
+              ? 'Checking pedal firmware…'
+              : checkResult.value ?? help,
+          style: AppText.uiHint,
+        ),
         if (profile == FirmwareProfile.pocketMasterCfw) ...[
           const SizedBox(height: 8),
           Text(
@@ -631,8 +670,10 @@ class _FirmwareProfileSelector extends ConsumerWidget {
                     await ref
                         .read(connectionPrefsProvider)
                         .saveConfirmedCfwVersion('1.1.5');
-                    ref.read(confirmedCfwVersionProvider.notifier).state =
-                        '1.1.5';
+                    if (context.mounted) {
+                      ref.read(confirmedCfwVersionProvider.notifier).state =
+                          '1.1.5';
+                    }
                   } catch (error) {
                     ref.read(presetLoadStatusProvider.notifier).state =
                         'Could not save firmware version: $error';

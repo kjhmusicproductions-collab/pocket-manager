@@ -81,6 +81,16 @@ Future<bool> connectAndSync(
     await ref.read(deviceServiceProvider).enterEditSession();
   }
 
+  if (ref.read(effectiveDeviceModelProvider) == DeviceModel.pocketMaster) {
+    try {
+      await refreshCfwVersion(ref);
+    } catch (_) {
+      // A stock or older CFW pedal may omit the CFW version reply.
+    }
+    if (!ref.context.mounted || !ref.read(connectionStateProvider)) {
+      return false;
+    }
+  }
   await refreshGlobalSettings(ref);
   unawaited(refreshNames(ref));
 

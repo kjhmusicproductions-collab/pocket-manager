@@ -4,8 +4,8 @@ import 'effect_library.dart';
 import 'effect_signatures.dart';
 
 /// Display identifiers observed in the public CFW editor's data tables,
-/// checked 2026-12-04. These add labels only, with no parameter schema or
-/// selection/write commands. Keep stock data isolated from this extension.
+/// checked 2026-12-04. This catalog supplies names and signatures. CFW 1.1.5 live command
+/// overrides are separate, and new parameter schemas are not inferred.
 const cfwDisplayNames = <int, String>{
   717: 'Float',
   718: 'Shake',
@@ -30,7 +30,7 @@ DataAssets withCfwDisplayCatalog(DataAssets stock) {
       entry.key: EffectDefinition(
         id: entry.key,
         name: entry.value,
-        descriptionEn: 'CFW model · read-only identification',
+        descriptionEn: '',
         params: const [],
       ),
   });

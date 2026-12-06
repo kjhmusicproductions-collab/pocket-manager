@@ -46,7 +46,7 @@ Future<void> uploadIr(
       slot < 0 ||
       slot >= 5) {
     throw ImportException(
-      'This IR upload protocol is verified only for Stock 1.3.3 slots 1–5. Use the CFW editor for its ten IR slots.',
+      'This IR upload protocol is verified only for Stock 1.3.3 slots 1–5. For CFW 1.1.5, open Preset Manager → IR & Clone slots.',
     );
   }
   final status = ref.read(presetLoadStatusProvider.notifier);
@@ -161,7 +161,7 @@ Future<void> _runIrCommand(
 }) async {
   if (!canWriteStockAssetSlots(ref.read(firmwareProfileProvider))) {
     ref.read(presetLoadStatusProvider.notifier).state =
-        'CFW IR slots use a different, unverified write format. No command was sent.';
+        'For CFW 1.1.5 IR slots, open Preset Manager → IR & Clone slots.';
     return;
   }
   if (ref.read(presetLoadingProvider)) return;

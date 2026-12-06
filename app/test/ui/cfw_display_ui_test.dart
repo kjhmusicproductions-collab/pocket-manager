@@ -52,7 +52,7 @@ void main() {
       expect(find.text('Float'), findsWidgets);
       expect(find.byType(KnobControl), findsNothing);
       expect(
-        find.textContaining('Parameter readback is not verified'),
+        find.textContaining('parameter controls are pending'),
         findsOneWidget,
       );
     });

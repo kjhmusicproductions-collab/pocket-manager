@@ -80,9 +80,13 @@ Future<void> main() async {
 
   await initTransports(); // no-op; package transports init lazily on connect
 
-  final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
-
-  final localStorage = PresetStorage(await SharedPreferences.getInstance());
+  if (kIsWeb && const bool.fromEnvironment('POCKET_MANAGER_PREVIEW')) {
+    // GitHub Pages project sites under one owner share a browser origin.
+    SharedPreferences.setPrefix('pocket-manager-preview.');
+  }
+  final preferences = await SharedPreferences.getInstance();
+  final prefs = ConnectionPrefs(preferences);
+  final localStorage = PresetStorage(preferences);
   List<int>? storedSetlist;
   var useStoredSetlist = false;
   var hideUnusedPresets = false;
