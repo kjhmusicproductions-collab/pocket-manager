@@ -44,4 +44,4 @@ Run `flutter pub deps` / inspect `Cargo.lock` for the exact resolved versions.
 
 ## Added UI font — Inter
 
-Inter copyright Rasmus Andersson, licensed under SIL Open Font License 1.1. Official source: https://github.com/google/fonts/tree/main/ofl/inter. The exact license is bundled at app/assets/fonts/INTER_OFL.txt. Management text uses Inter; existing hardware parameter displays retain Oswald. No third-party plugin graphics or logos are included in the original Pocket Manager butler symbol.
+Inter copyright Rasmus Andersson, licensed under SIL Open Font License 1.1. Official source: https://github.com/google/fonts/tree/main/ofl/inter. The exact license is bundled at app/assets/fonts/INTER_OFL.txt. Management text uses Inter; existing hardware parameter displays retain Oswald. No third-party plugin graphics or logos are included in the original Pocket Manager signal-path mark.

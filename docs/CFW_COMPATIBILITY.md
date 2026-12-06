@@ -1,4 +1,4 @@
-# Pocket Master CFW compatibility · TEST 1.0.0 preview
+# Pocket Master CFW compatibility · Pocket Manager V1.0.0
 
 Device reported by the user on 2026-12-04: Pocket Master standard CFW 1.1.5 (upgraded from 1.1.2). The public manual also labels standard CFW 1.1.5 stable. A separate NAM CFW 1.0 runs its audio engine at 48 kHz; it is a different firmware and removes Drive, FX1, FX2 and most existing effects. A listed capability is documentation evidence, **not** proof that this exact device/firmware supports the same wire format. No CFW firmware image or personal preset is included here. Pocket Manager recognizes an explicit `CFW x.y.z` marker if one appears in a readback; the existing stock base version or shared USB/BLE name alone cannot establish CFW 1.1.5. The app offers a separately labeled, persisted user confirmation for the version shown in Settings → About; actual automatic detection on this device requires its readback for validation.
 
@@ -6,11 +6,11 @@ Device reported by the user on 2026-12-04: Pocket Master standard CFW 1.1.5 (upg
 | --- | --- | --- |
 | Preset selection, connected Setlist redirect and live bypass | Uses only the existing selection and single-module on/off commands; the user's prior Loop/Bypass failure still needs a new 1.1.5 check | Software Verified; physical CFW test required |
 | Complete Save, Rename, Reorder, Restore, effect/parameter edit | Paused on CFW because the stock decoder omits scenes, extra models and settings | CFW protocol research required |
-| 10 IR + 10 Clone media slots | Displayed as a CFW capability; stock five-slot upload/rename/clear packets are blocked before transport | Documentation only; CFW bank read/write requires physical capture and round-trip proof |
+| 10 IR + 10 Clone media slots | In-app organization, import and export of local originals for all ten slots per bank. CFW hardware operations remain in the CFW editor; stock packets are blocked before transport | Documentation only; CFW bank read/write requires physical capture and round-trip proof |
 | TONE3000 | Opens its site for manual WAV/NAM discovery/download, then directs the user to the CFW editor while Pocket Manager is disconnected | Software Verified for links; download/upload remains external |
 | iPhone/iPad BLE | Device picker explains the CFW manual's Bluefy route. Feature detection still decides whether the browser exposes Bluetooth. | Requires physical iOS/iPadOS test |
 | Smart Gain | Compares processed USB audio with one reference or a typed LUFS target, suggests a calibrated Preset Volume, and verifies a user-approved live change by readback | Software verified; physical recording and CFW write pending |
-| Performance controls | CFW Stock MIDI map opt-in per connection. Settings sends Preset/Stomp/Scene mode commands; preset picker sends Base, Scene 1, Scene 2, FS1 and FS2 | Commands are sent without confirmed mode/scene readback. Physical testing pending. |
+| Performance controls | CFW Stock MIDI map opt-in per connection. Settings and the preset picker send Preset/Stomp/Scene mode commands; the picker also sends Base, Scene 1, Scene 2, FS1 and FS2 | Commands are sent without confirmed mode/scene readback. Physical testing pending. |
 | Standalone Setlist loop / Smart Gain | No CFW command or setting found that installs either behavior into the pedal | Hardware/Firmware support unverified; app cannot provide standalone behavior |
 
 ## Safe path for CFW media
