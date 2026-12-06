@@ -48,7 +48,7 @@ jobs:
       - name: Static and full regression checks
         working-directory: app
         run: |
-          node --test tools/deploy_pages.test.cjs
+          node --test tools/*.test.cjs
           flutter pub get
           flutter analyze lib test web
           flutter test

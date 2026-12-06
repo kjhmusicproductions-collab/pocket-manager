@@ -1,0 +1,151 @@
+const assert = require('node:assert/strict');
+const { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = require('node:fs');
+const { tmpdir } = require('node:os');
+const { join } = require('node:path');
+const test = require('node:test');
+const vm = require('node:vm');
+const { prepareWebLaunch } = require('./prepare_web_launch.cjs');
+
+const web = join(__dirname, '..', 'web');
+const launchScript = readFileSync(join(web, 'app-launch.js'), 'utf8');
+const base = 'https://example.test/pocket-manager-preview/';
+const macSafari = 'Mozilla/5.0 (Macintosh) Version/26.0 Safari/605.1.15';
+const macChrome = 'Mozilla/5.0 (Macintosh) Chrome/154.0 Safari/537.36';
+
+async function launch({
+  userAgent = macChrome, maxTouchPoints = 0, standalone = false,
+  current = '', latest = '', query = '', offline = false,
+} = {}) {
+  const calls = { scripts: [], fetch: [], navigations: [], history: [] };
+  const events = new Map();
+  const location = {
+    href: `${base}${query}`,
+    replace: (url) => calls.navigations.push(url.href),
+  };
+  const window = {
+    location,
+    addEventListener: (type, callback) => events.set(type, callback),
+    history: { replaceState: (_, __, url) => calls.history.push(url.href) },
+    matchMedia: () => ({ matches: standalone }),
+  };
+  const document = {
+    baseURI: base,
+    currentScript: { dataset: { bootstrap: 'flutter_bootstrap.js?v=build' } },
+    querySelector: () => ({ content: current }),
+    body: { append: ({ src }) => calls.scripts.push(src) },
+    createElement: () => ({}),
+  };
+  class DOMParser {
+    parseFromString() {
+      return { querySelector: () => ({ content: latest }) };
+    }
+  }
+  const fetch = async (url, { cache }) => {
+    calls.fetch.push({ url: url.href, cache });
+    if (offline) throw new Error('offline');
+    return { ok: true, text: async () => '' };
+  };
+  vm.runInNewContext(launchScript, {
+    window, document, navigator: { userAgent, maxTouchPoints }, fetch,
+    Date, URL, DOMParser, AbortController, setTimeout, clearTimeout,
+  });
+  await new Promise(setImmediate);
+  return { calls, events, location, app: window.pocketManagerLaunch };
+}
+
+test('updated shell replaces a stale initial URL before Flutter starts', async () => {
+  const { calls } = await launch({ current: 'old-revision', latest: 'new-revision', query: '?build=13#editor' });
+  const [requested] = calls.fetch;
+  assert.equal(requested.cache, 'no-store');
+  assert.equal(calls.navigations[0], requested.url);
+  assert.equal(new URL(requested.url).searchParams.get('build'), '13');
+  assert.equal(new URL(requested.url).hash, '#editor');
+  assert.deepEqual(calls.scripts, []);
+});
+
+test('matching, offline, dev and retried launches each start Flutter once', async () => {
+  const bootstrap = base + 'flutter_bootstrap.js?v=build';
+  for (const input of [
+    { current: 'same', latest: 'same' }, { current: 'same', offline: true }, {},
+    { current: 'old-revision', latest: 'new-revision', query: '?keep=1&pm-launch=attempt#preset' },
+  ]) {
+    const { calls } = await launch(input);
+    assert.deepEqual(calls.scripts, [bootstrap]);
+    assert.deepEqual(calls.navigations, []);
+    if (input.query) {
+      assert.deepEqual(calls.history, [base + '?keep=1#preset']);
+      assert.deepEqual(calls.fetch, []);
+    }
+  }
+});
+
+test('Safari chooses the Chrome handoff for macOS and desktop-style iPad', async () => {
+  const mac = await launch({ userAgent: macSafari });
+  assert.equal(mac.app.action(), 'chrome');
+  mac.app.openChrome();
+  assert.equal(mac.location.href, 'google-chrome://' + base);
+  const ipad = await launch({ userAgent: macSafari, maxTouchPoints: 5 });
+  assert.equal(ipad.app.action(), 'iosChrome');
+  ipad.app.openChrome();
+  assert.equal(ipad.location.href, 'googlechromes://example.test/pocket-manager-preview/');
+  assert.equal(ipad.app.url(), base);
+  const edge = await launch({ userAgent: macChrome + ' Edg/154.0' });
+  assert.equal(edge.app.action(), '');
+});
+
+test('Chrome install is opt-in, handles cancel or unavailable, and hides when installed', async () => {
+  const { app, events } = await launch();
+  assert.equal(app.action(), 'install');
+  assert.equal(await app.install(), 'unavailable');
+  let asked = 0;
+  let prevented = 0;
+  const capture = (outcome) => events.get('beforeinstallprompt')({
+    preventDefault() { prevented++; },
+    prompt() { asked++; },
+    userChoice: Promise.resolve({ outcome }),
+  });
+  capture('dismissed');
+  assert.equal(asked, 0);
+  assert.equal(await app.install(), 'dismissed');
+  assert.equal(app.action(), 'install');
+  capture('accepted');
+  assert.equal(await app.install(), 'accepted');
+  assert.equal(asked, 2);
+  assert.equal(prevented, 2);
+  assert.equal(app.action(), '');
+  assert.equal((await launch({ standalone: true })).app.action(), '');
+  const ios = await launch({ userAgent: 'Mozilla/5.0 (iPhone) CriOS/154 Mobile Safari/604.1' });
+  assert.equal(ios.app.action(), 'iosInstall');
+});
+
+test('build fingerprints executable inputs and all install icons without changing the app identity', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'pm-launch-test-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const manifestSource = JSON.parse(readFileSync(join(web, 'manifest.json')));
+  const build = (code) => {
+    cpSync(web, directory, { recursive: true, filter: (path) => !path.includes('dsp_level_worker') });
+    writeFileSync(join(directory, 'main.dart.js'), code);
+    writeFileSync(join(directory, 'flutter_bootstrap.js'), '{"mainJsPath":"main.dart.js"}');
+    prepareWebLaunch(directory);
+    return {
+      index: readFileSync(join(directory, 'index.html'), 'utf8'),
+      bootstrap: readFileSync(join(directory, 'flutter_bootstrap.js'), 'utf8'),
+      manifest: JSON.parse(readFileSync(join(directory, 'manifest.json'))),
+    };
+  };
+  const a = build('old code');
+  const b = build('new code');
+  assert.notEqual(a.index.match(/launch-revision" content="(\w+)"/)[1],
+    b.index.match(/launch-revision" content="(\w+)"/)[1]);
+  assert.notEqual(a.bootstrap, b.bootstrap);
+  assert.match(b.index, /href="manifest.json"/);
+  assert.equal(b.manifest.start_url, manifestSource.start_url);
+  assert.equal(b.manifest.scope, manifestSource.scope);
+  for (const [i, icon] of b.manifest.icons.entries()) {
+    const original = manifestSource.icons[i].src;
+    assert.notEqual(icon.src, original);
+    assert.deepEqual(readFileSync(join(directory, icon.src)), readFileSync(join(web, original)));
+  }
+  assert.match(b.index, /apple-touch-icon-\w+\.png/);
+  assert.match(b.index, /favicon-\w+\.png/);
+});

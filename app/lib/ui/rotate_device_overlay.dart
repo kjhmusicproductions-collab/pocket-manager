@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/mobile_screen.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'browser_launch_button.dart';
 import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 
@@ -142,6 +143,7 @@ class _RotatePrompt extends StatelessWidget {
                         ),
                       ),
                     ],
+                    const BrowserLaunchButton(inlineHelp: true),
                   ],
                 ),
               ),

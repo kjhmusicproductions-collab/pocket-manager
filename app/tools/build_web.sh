@@ -33,6 +33,8 @@ flutter build web --no-tree-shake-icons \
   --dart-define="POCKET_MANAGER_VERSION=${product_version%+*}" \
   --dart-define="POCKET_MANAGER_BUILD=${product_version##*+}" "$@"
 
+node tools/prepare_web_launch.cjs build/web
+
 # Keep the upstream permission/copyright notice with the compiled distribution.
 cp ../LICENSE build/web/LICENSE.txt
 

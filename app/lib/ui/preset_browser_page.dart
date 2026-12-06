@@ -21,6 +21,7 @@ import '../state/reconnect.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'app_footer.dart';
+import 'browser_launch_button.dart';
 import 'chain_view.dart';
 import 'connection_controls.dart';
 import 'dev_console_page.dart';
@@ -185,6 +186,10 @@ class PresetBrowserPage extends HookConsumerWidget {
     final isConnected = ref.watch(connectionStateProvider);
     final prefs = ref.watch(connectionPrefsProvider);
     final quickStartDismissed = useState(prefs.quickStartDismissed);
+    final showQuickStart =
+        !isConnected &&
+        !quickStartDismissed.value &&
+        prefs.autoConnectProfile == null;
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
     final operationStatus = ref.watch(presetLoadStatusProvider);
@@ -357,11 +362,7 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                     crossAxisAlignment:
                                                         .stretch,
                                                     children: [
-                                                      if (!isConnected &&
-                                                          !quickStartDismissed
-                                                              .value &&
-                                                          prefs.autoConnectProfile ==
-                                                              null)
+                                                      if (showQuickStart)
                                                         Center(
                                                           child: ConstrainedBox(
                                                             constraints:
@@ -503,6 +504,9 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                           ),
                                                         ),
                                                       ],
+                                                      if (!isConnected &&
+                                                          !showQuickStart)
+                                                        const BrowserLaunchButton(),
                                                     ],
                                                   ),
                                                 ),
