@@ -18,7 +18,7 @@ import 'sonic_metrics.dart';
 import 'top_bar.dart';
 
 /// A foreground drawer anchored below the compact title bar. The opener
-/// stays pinned while the panel fades and moves a short distance into place.
+/// stays pinned while the panel reveals itself below the toolbar.
 class PresetDrawer extends HookConsumerWidget {
   const PresetDrawer({
     super.key,
@@ -51,7 +51,7 @@ class PresetDrawer extends HookConsumerWidget {
       openingManager.value = true;
       close();
       try {
-        await showPresetManager(context);
+        await showPresetManager(context, immediate: true);
       } finally {
         if (context.mounted) openingManager.value = false;
       }
@@ -193,7 +193,7 @@ class _Scrim extends StatelessWidget {
 }
 
 /// The panel stays mounted to retain its scroll position. The closed panel
-/// is transparent and excluded from pointer input, focus and semantics.
+/// is clipped and excluded from pointer input, focus and semantics.
 class _DrawerPanel extends StatelessWidget {
   const _DrawerPanel({
     required this.isOpen,
@@ -221,32 +221,26 @@ class _DrawerPanel extends StatelessWidget {
         excluding: !isOpen,
         child: ExcludeSemantics(
           excluding: !isOpen,
-          child: AnimatedOpacity(
-            key: const ValueKey('preset-drawer-panel'),
-            opacity: isOpen ? 1 : 0,
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: isOpen ? 1 : 0),
             duration: duration,
             curve: sonicMotionCurve,
-            child: AnimatedSlide(
-              offset: isOpen ? Offset.zero : const Offset(-0.08, 0),
-              duration: duration,
-              curve: sonicMotionCurve,
-              child: DecoratedBox(
-                decoration: railDecoration.copyWith(
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x66000000),
-                      blurRadius: 24,
-                      offset: Offset(8, 0),
-                    ),
-                  ],
-                ),
-                child: _DrawerBody(
-                  onOpenManager: onOpenManager,
-                  scrollController: scrollController,
-                  currentRowKey: currentRowKey,
-                  onPick: onPick,
-                  onMasterVolume: onMasterVolume,
-                ),
+            builder: (context, progress, child) => ClipRect(
+              key: const ValueKey('preset-drawer-panel'),
+              clipper: _DrawerReveal(progress),
+              child: Transform.translate(
+                offset: Offset(-12 * (1 - progress), 0),
+                child: child,
+              ),
+            ),
+            child: DecoratedBox(
+              decoration: railDecoration,
+              child: _DrawerBody(
+                onOpenManager: onOpenManager,
+                scrollController: scrollController,
+                currentRowKey: currentRowKey,
+                onPick: onPick,
+                onMasterVolume: onMasterVolume,
               ),
             ),
           ),
@@ -254,6 +248,20 @@ class _DrawerPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+class _DrawerReveal extends CustomClipper<Rect> {
+  const _DrawerReveal(this.progress);
+
+  final double progress;
+
+  @override
+  Rect getClip(Size size) =>
+      Rect.fromLTWH(0, 0, size.width * progress, size.height);
+
+  @override
+  bool shouldReclip(_DrawerReveal oldClipper) =>
+      progress != oldClipper.progress;
 }
 
 /// ONE scroll list: the rail's controls, its preset rows, then its footer,

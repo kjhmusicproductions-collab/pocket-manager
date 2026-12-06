@@ -28,18 +28,14 @@ Finder _inDrawer(Finder finder) =>
 /// The drawer's one scroll list.
 Finder get _drawerList => _inDrawer(find.byType(SingleChildScrollView));
 
-/// The panel's opacity, separate from the full-page backdrop.
-double _panelOpacity(WidgetTester tester) => tester
-    .widget<FadeTransition>(
-      find
-          .descendant(
-            of: find.byKey(const ValueKey('preset-drawer-panel')),
-            matching: find.byType(FadeTransition),
-          )
-          .first,
-    )
-    .opacity
-    .value;
+/// Width visible at the current frame of the reveal.
+Finder get _drawerPanel => find.byKey(const ValueKey('preset-drawer-panel'));
+
+double _drawerVisibleWidth(WidgetTester tester) => tester
+    .widget<ClipRect>(_drawerPanel)
+    .clipper!
+    .getClip(tester.getSize(_drawerPanel))
+    .width;
 
 /// The burger's whole hit target.
 Finder get _burger => find
@@ -122,16 +118,13 @@ bool _canFocusSearch(WidgetTester tester) => tester
     .canRequestFocus;
 
 /// Whether the sliding panel takes part in semantics: only while the drawer is
-/// open. ExcludeSemantics also hides the panel when it is transparent.
+/// open. ExcludeSemantics also hides the panel while it is clipped.
 /// (find.bySemanticsLabel cannot say: it reads each render object's
 /// last node, which an excluded one keeps after a close.)
 bool _isPanelInSemantics(WidgetTester tester) => !tester
     .widget<ExcludeSemantics>(
       find
-          .ancestor(
-            of: _inDrawer(find.byType(AnimatedSlide)),
-            matching: find.byType(ExcludeSemantics),
-          )
+          .ancestor(of: _drawerPanel, matching: find.byType(ExcludeSemantics))
           .first,
     )
     .excluding;
@@ -174,7 +167,7 @@ void main() {
       // The title bar's icon padding: a 38x46 target in the 48-px bar.
       expect(tester.getSize(_burger), const Size(44, 46));
       expect(container.read(presetDrawerOpenProvider), isFalse);
-      expect(_panelOpacity(tester), 0);
+      expect(_drawerVisibleWidth(tester), 0);
       semantics.dispose();
     });
 
@@ -198,7 +191,7 @@ void main() {
         expect(container.read(presetDrawerOpenProvider), isTrue);
         expect(tester.getRect(_burger), burger);
         expect(tester.getRect(find.byType(TopBar)), bar);
-        expect(_panelOpacity(tester), inExclusiveRange(0, 1));
+        expect(_drawerVisibleWidth(tester), inExclusiveRange(0, railWidth));
         expect(tester.getRect(_drawerList).left, inExclusiveRange(-20, 0));
         expect(tester.getRect(_drawerList).top, bar.bottom);
 
@@ -206,7 +199,7 @@ void main() {
 
         expect(tester.getRect(_burger), burger);
         expect(tester.getRect(_drawerList).topLeft, Offset(0, bar.bottom));
-        expect(_panelOpacity(tester), 1);
+        expect(_drawerVisibleWidth(tester), railWidth);
         // An overlay: the work area never reflows under it.
         expect(tester.getRect(find.byType(ChainView)), chain);
       },
@@ -231,7 +224,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 16));
 
         expect(find.byType(PresetManagerDialog), findsOneWidget);
-        expect(_panelOpacity(tester), 0);
+        expect(_drawerVisibleWidth(tester), 0);
         expect(_scrimOpacity(tester), 0);
         expect(_canFocusSearch(tester), isFalse);
       },
@@ -252,7 +245,7 @@ void main() {
 
       await tester.tap(_burger);
       await tester.pump();
-      expect(_panelOpacity(tester), 1);
+      expect(_drawerVisibleWidth(tester), railWidth);
       expect(tester.getRect(_drawerList).topLeft, const Offset(0, 48));
     });
 
@@ -275,7 +268,7 @@ void main() {
 
       expect(container.read(presetDrawerOpenProvider), isFalse);
       expect(find.byType(GlobalSettingsDialog), findsNothing);
-      expect(_panelOpacity(tester), 0);
+      expect(_drawerVisibleWidth(tester), 0);
     });
 
     testWidgets('the burger closes it', (tester) async {
@@ -290,7 +283,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(container.read(presetDrawerOpenProvider), isFalse);
-      expect(_panelOpacity(tester), 0);
+      expect(_drawerVisibleWidth(tester), 0);
     });
 
     testWidgets('one scrolling list: Master Vol, tabs, search, rows, footer', (
@@ -658,7 +651,7 @@ void main() {
       tester.view.physicalSize = const Size(852, 393);
       await tester.pump();
 
-      expect(_panelOpacity(tester), 0);
+      expect(_drawerVisibleWidth(tester), 0);
     });
 
     testWidgets('a phone rotation keeps it open, full height', (tester) async {

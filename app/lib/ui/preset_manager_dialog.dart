@@ -28,8 +28,10 @@ import 'sonic_controls.dart';
 Future<void> showPresetManager(
   BuildContext context, {
   String initialTab = 'Hardware',
+  bool immediate = false,
 }) => showSonicDialog<void>(
   context: context,
+  transitionDuration: immediate ? Duration.zero : null,
   builder: (_) => PresetManagerDialog(initialTab: initialTab),
 );
 

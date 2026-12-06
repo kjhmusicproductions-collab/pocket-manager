@@ -503,6 +503,7 @@ Future<T?> showSonicDialog<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
+  Duration? transitionDuration,
 }) {
   return showGeneralDialog<T>(
     context: context,
@@ -511,7 +512,7 @@ Future<T?> showSonicDialog<T>({
     barrierColor: Palette.scrim,
     transitionDuration: MediaQuery.maybeOf(context)?.disableAnimations == true
         ? Duration.zero
-        : const Duration(milliseconds: 160),
+        : transitionDuration ?? const Duration(milliseconds: 160),
     pageBuilder: (context, _, _) => builder(context),
     transitionBuilder: (context, animation, _, child) =>
         FadeTransition(opacity: animation, child: child),
