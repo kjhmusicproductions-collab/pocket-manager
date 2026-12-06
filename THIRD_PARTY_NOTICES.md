@@ -16,6 +16,13 @@ embedded in the application; the full license text ships alongside it at
 [`app/assets/fonts/OFL.txt`](app/assets/fonts/OFL.txt) and is reproduced in the
 distributed packages.
 
+### Tabler Icons — List Details
+
+Copyright (c) 2020-2026 Paweł Kuna. The Pocket Manager logo adapts the
+[original List Details SVG](https://github.com/tabler/tabler-icons/blob/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/list-details.svg) with Pocket Manager colors and an active preset indicator.
+The full MIT license ships at [`app/assets/images/TABLER_ICONS_LICENSE.txt`](app/assets/images/TABLER_ICONS_LICENSE.txt)
+with the SVG and its raster derivatives.
+
 ## Test fixtures
 
 ### Noto Sans Symbols 2 (font subset)
@@ -44,4 +51,4 @@ Run `flutter pub deps` / inspect `Cargo.lock` for the exact resolved versions.
 
 ## Added UI font — Inter
 
-Inter copyright Rasmus Andersson, licensed under SIL Open Font License 1.1. Official source: https://github.com/google/fonts/tree/main/ofl/inter. The exact license is bundled at app/assets/fonts/INTER_OFL.txt. Management text uses Inter; existing hardware parameter displays retain Oswald. No third-party plugin graphics or logos are included in the original Pocket Manager signal-path mark.
+Inter copyright Rasmus Andersson, licensed under SIL Open Font License 1.1. Official source: https://github.com/google/fonts/tree/main/ofl/inter. The exact license is bundled at app/assets/fonts/INTER_OFL.txt. Management text uses Inter; existing hardware parameter displays retain Oswald.

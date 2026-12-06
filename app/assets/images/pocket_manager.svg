@@ -1,7 +1,14 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="116" fill="#1F211D"/>
-  <path d="M156 346V196c0-30 24-54 54-54h75c38 0 69 31 69 69s-31 69-69 69h-66" fill="none" stroke="#F0BC72" stroke-width="38" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M219 280h39l56 56h43" fill="none" stroke="#F1EADD" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
-  <circle cx="357" cy="336" r="19" fill="#F1EADD"/>
-  <circle cx="257" cy="210" r="17" fill="#C1F45B"/>
+  <!-- Based on Tabler Icons list-details, MIT. Copyright (c) 2020-2026 Paweł Kuna.
+       Source: https://github.com/tabler/tabler-icons/blob/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/list-details.svg
+       Full notice: TABLER_ICONS_LICENSE.txt -->
+  <rect width="512" height="512" rx="108" fill="#2A2825"/>
+  <g transform="translate(52 52) scale(17)" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M3 5a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" fill="#E7AF63" stroke="#E7AF63"/>
+    <path d="M3 15a1 1 0 0 1 1 -1h4a1 1 0 0 1 1 1v4a1 1 0 0 1 -1 1h-4a1 1 0 0 1 -1 -1l0 -4" stroke="#A99D8B"/>
+    <path d="M13 5h8" stroke="#F2EDE2"/>
+    <path d="M13 9h5" stroke="#E7AF63"/>
+    <path d="M13 15h8" stroke="#A99D8B"/>
+    <path d="M13 19h5" stroke="#A99D8B"/>
+  </g>
 </svg>

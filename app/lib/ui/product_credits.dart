@@ -27,7 +27,7 @@ class ProductCredits extends HookWidget {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Barlow and Roboto Mono: SIL OFL. Material icons: Apache 2.0. Independent KJH Productions editor.',
+          'Barlow and Roboto Mono: SIL OFL. Material icons: Apache 2.0. Logo based on Tabler Icons List Details, MIT.',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),

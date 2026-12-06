@@ -15,7 +15,7 @@ KJH Productions' independent editor for SONICAKE Pocket Master / Smart Box, base
 
 ## 1.0.0 workflow improvements
 
-Save comes first in the toolbar; Preset Manager follows, and the gear for global device settings sits at the right. Import/export live inside Preset Manager. Text captions and monospace hover tips explain these actions. The original butler logo is generated from one SVG source; install icons use the same source.
+Save comes first in the toolbar; Preset Manager follows, and the gear for global device settings sits at the right. Import/export live inside Preset Manager. Text captions and monospace hover tips explain these actions. The Pocket Manager logo adapts Tabler Icons List Details, and the install icons use the same SVG source.
 
 Hover a chain block and press Space to enable/bypass it. Text inputs and modal routes are protected from this shortcut. Click a parameter number or double-click its dial to type; Option/Alt-click restores the value captured when the current preset was loaded, rather than the effect factory default. Model changes never reuse unrelated parameter scales. Management text uses the bundled OFL-licensed Inter font; hardware readouts retain their existing metrics. Hover tips do not consume touch drags, and reduced-motion settings stop decorative loading motion.
 
@@ -46,4 +46,4 @@ See [P0 acceptance](docs/p0-acceptance.md), [verification](docs/P0_VERIFICATION.
 
 Original SonicMaster copyright © 2026 Andrii Klaptsov / Skyggedans. [MIT License](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) are preserved. See upstream for the original application's documentation and supported workflows.
 
-[PocketEdit](https://github.com/suckyble/PocketEdit) by suckyble informed UI/workflow research. Its source and graphic assets are not copied: no explicit source license was found in the inspected repository. All new product logic, the grip/insert interaction and original symbol are KJH Productions additions. Hardware-inspired panels and additional audio features remain future work. This is not an official SONICAKE application.
+[PocketEdit](https://github.com/suckyble/PocketEdit) by suckyble informed UI/workflow research. Its source and graphic assets are not copied: no explicit source license was found in the inspected repository. The new product logic and the grip/insert interaction are KJH Productions additions. The logo is based on [Tabler Icons List Details](https://github.com/tabler/tabler-icons/blob/61253b1946364dd4bb187b423eb43ff5b52ed8fd/icons/outline/list-details.svg) under the MIT license. Hardware-inspired panels and additional audio features remain future work. This is not an official SONICAKE application.
