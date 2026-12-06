@@ -5,6 +5,7 @@ import 'package:crypto/crypto.dart';
 
 import '../model/command_library.dart';
 import '../model/preset_archive.dart';
+import '../model/preset_naming.dart';
 import '../protocol/cfw_asset_frames.dart';
 import '../protocol/cfw_preset_data.dart';
 import '../protocol/preset_name_codec.dart';
@@ -73,6 +74,13 @@ class CfwPresetSession {
     required Future<String> Function(Map<String, dynamic>) persistBackup,
     void Function(String)? onProgress,
   }) async {
+    if (name.isEmpty ||
+        name.length > 10 ||
+        normalizedPresetName(codec, name) != name) {
+      throw const FormatException(
+        'Use 1–10 device-supported characters for the preset name.',
+      );
+    }
     String? backup;
     final label = 'P${slot.toString().padLeft(2, '0')}';
     final frame = SavePresetFrame(codec).build(name: name, presetNumber: slot);

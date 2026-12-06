@@ -71,79 +71,95 @@ class SavePresetDialog extends HookConsumerWidget {
       }
     }
 
+    final fields = Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const Text('Save preset', style: AppText.dialogTitle),
+        const SizedBox(height: 12),
+        Row(
+          mainAxisAlignment: .spaceBetween,
+          children: [
+            const Text('Preset name', style: AppText.inputLabel),
+            Text('${nameText.length}/10', style: AppText.inputHint),
+          ],
+        ),
+        const SizedBox(height: 6),
+        IgnorePointer(
+          ignoring: saving.value,
+          child: SonicField(
+            controller: name,
+            autofocus: true,
+            maxLength: 10,
+            hintText: 'Name',
+            style: AppText.input,
+            onSubmitted: (_) {
+              if (compact && MediaQuery.viewInsetsOf(context).bottom > 0) {
+                return;
+              }
+              save();
+            },
+          ),
+        ),
+        if (!valid && nameText.isNotEmpty)
+          Text(
+            'Use up to 10 device-supported characters (A–Z, numbers and punctuation).',
+            style: AppText.inputHint.copyWith(color: Palette.error),
+          ),
+        const SizedBox(height: 12),
+        if (!cfw) ...[
+          const Text('Device User slot', style: AppText.inputLabel),
+          const SizedBox(height: 6),
+          SonicDropdown<int>(
+            value: slot.value,
+            width: 260,
+            items: [
+              for (var n = 1; n <= 50; n++)
+                (value: n, label: PresetRef(.user, n).label),
+            ],
+            isEnabled: !saving.value,
+            onChanged: (v) => slot.value = v,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Will replace ${target.label}: ${names[target] ?? 'name not loaded'}. Factory slots remain read-only.',
+            style: AppText.dialogBody,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'The suggested name is saved to the pedal and used for JSON export. Saving includes a reload and verification.',
+            style: AppText.inputHint,
+          ),
+        ] else ...[
+          Text('Save to ${target.label}', style: AppText.inputLabel),
+          const SizedBox(height: 6),
+          const Text(
+            'Stores the live edit in Base, keeps the existing Scenes and verifies both after reloading.',
+            style: AppText.inputHint,
+          ),
+        ],
+        if (error.value != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            error.value!,
+            style: AppText.dialogBody.copyWith(color: Palette.error),
+          ),
+        ],
+      ],
+    );
     return PopScope(
       canPop: !saving.value,
       child: SonicDialog(
         maxWidth: 440,
+        isScrollable: !cfw,
         child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .stretch,
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Save preset', style: AppText.dialogTitle),
-            const SizedBox(height: 12),
-            Row(
-              mainAxisAlignment: .spaceBetween,
-              children: [
-                const Text('Preset name', style: AppText.inputLabel),
-                Text('${nameText.length}/10', style: AppText.inputHint),
-              ],
-            ),
-            const SizedBox(height: 6),
-            IgnorePointer(
-              ignoring: saving.value,
-              child: SonicField(
-                controller: name,
-                autofocus: true,
-                maxLength: 10,
-                hintText: 'Name',
-                style: AppText.input,
-                onSubmitted: (_) {
-                  if (compact && MediaQuery.viewInsetsOf(context).bottom > 0) {
-                    return;
-                  }
-                  save();
-                },
-              ),
-            ),
-            if (!valid && nameText.isNotEmpty)
-              Text(
-                'Use up to 10 device-supported characters (A–Z, numbers and punctuation).',
-                style: AppText.inputHint.copyWith(color: Palette.error),
-              ),
-            const SizedBox(height: 12),
-            if (!cfw) ...[
-              const Text('Device User slot', style: AppText.inputLabel),
-              const SizedBox(height: 6),
-              SonicDropdown<int>(
-                value: slot.value,
-                width: 260,
-                items: [
-                  for (var n = 1; n <= 50; n++)
-                    (value: n, label: PresetRef(.user, n).label),
-                ],
-                isEnabled: !saving.value,
-                onChanged: (v) => slot.value = v,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Will replace ${target.label}: ${names[target] ?? 'name not loaded'}. Factory slots remain read-only.',
-                style: AppText.dialogBody,
-              ),
-            ] else ...[
-              Text('Save to ${target.label}', style: AppText.inputLabel),
-              const SizedBox(height: 6),
-              const Text(
-                'Stores the live edit in Base, keeps the existing Scenes and verifies both after reloading.',
-                style: AppText.inputHint,
-              ),
-            ],
-            if (error.value != null) ...[
-              const SizedBox(height: 10),
-              Text(
-                error.value!,
-                style: AppText.dialogBody.copyWith(color: Palette.error),
-              ),
-            ],
+            if (cfw)
+              Flexible(child: SingleChildScrollView(child: fields))
+            else
+              fields,
             const SizedBox(height: 18),
             Row(
               mainAxisAlignment: .end,

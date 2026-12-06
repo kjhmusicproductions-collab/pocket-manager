@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:sonicmaster/model/data_assets.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
 import 'package:sonicmaster/state/data_providers.dart';
+import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/names_providers.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/save_preset_dialog.dart';
@@ -100,6 +101,40 @@ void main() {
 
     expect(find.text('Save preset'), findsNothing);
   });
+
+  for (final size in const [Size(1280, 800), Size(768, 1024), Size(568, 320)]) {
+    testWidgets(
+      'CFW Save stays on the current slot and keeps actions visible at $size',
+      (tester) async {
+        const current = PresetRef(.user, 5);
+        final context = await pumpSonicHost(
+          tester,
+          size: size,
+          overrides: [
+            cfw115SessionProvider.overrideWithValue(true),
+            currentPresetProvider.overrideWith((_) => current),
+            presetNamesProvider.overrideWith((_) => {current: 'Stage Lead'}),
+          ],
+        );
+        unawaited(showSavePresetDialog(context));
+        await tester.pumpAndSettle();
+        expect(find.text('Save to P05'), findsOneWidget);
+        expect(find.byType(SonicDropdown<int>), findsNothing);
+        final save = find.widgetWithText(SonicButton, 'Save');
+        expect(save.hitTestable(), findsOneWidget);
+        if (size.height == 320) {
+          await setKeyboard(tester, 160);
+          await tester.pumpAndSettle();
+          expect(save.hitTestable(), findsOneWidget);
+        }
+        tester.view.physicalSize = const Size(1280, 800);
+        await setKeyboard(tester, 0);
+        await tester.pumpAndSettle();
+        expect(save.hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
 
   group('Done / Enter in the real app shell', () {
     // Opens the dialog in SonicMasterApp at [size] (compact below 960x600)

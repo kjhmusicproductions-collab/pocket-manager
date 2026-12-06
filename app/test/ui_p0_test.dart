@@ -160,37 +160,42 @@ void main() {
     await pumpPastAckTimeout(tester);
     expect(tester.takeException(), isNull);
   });
-  testWidgets('CFW profile blocks full Save before a hardware preset write', (
-    tester,
-  ) async {
-    final container = await pumpPage(
-      tester,
-      size: const Size(1280, 800),
-      overrides: [
-        firmwareProfileProvider.overrideWith(
-          (_) => FirmwareProfile.pocketMasterCfw,
+  testWidgets(
+    'Unconfirmed CFW keeps Save locked before a hardware preset write',
+    (tester) async {
+      final container = await pumpPage(
+        tester,
+        size: const Size(1280, 800),
+        overrides: [
+          firmwareProfileProvider.overrideWith(
+            (_) => FirmwareProfile.pocketMasterCfw,
+          ),
+          presetModifiedProvider.overrideWith((_) => true),
+        ],
+      );
+      final save = tester.widget<SonicIconButton>(
+        find
+            .ancestor(
+              of: find.descendant(
+                of: find.byType(TopBar),
+                matching: find.byIcon(Icons.save),
+              ),
+              matching: find.byType(SonicIconButton),
+            )
+            .first,
+      );
+      expect(save.onPressed, isNull);
+      expect(container.read(presetLoadingProvider), isFalse);
+      final grip = tester.widget<Draggable<PresetRef>>(
+        find.ancestor(
+          of: find.byKey(const ValueKey('slot-grip-1')),
+          matching: find.byType(Draggable<PresetRef>),
         ),
-        presetModifiedProvider.overrideWith((_) => true),
-      ],
-    );
-    await tester.tap(
-      find.descendant(
-        of: find.byType(TopBar),
-        matching: find.byIcon(Icons.save),
-      ),
-    );
-    await tester.pump();
-    expect(container.read(presetLoadStatusProvider), contains('CFW'));
-    expect(container.read(presetLoadingProvider), isFalse);
-    final grip = tester.widget<Draggable<PresetRef>>(
-      find.ancestor(
-        of: find.byKey(const ValueKey('slot-grip-1')),
-        matching: find.byType(Draggable<PresetRef>),
-      ),
-    );
-    expect(grip.maxSimultaneousDrags, 0);
-    expect(tester.takeException(), isNull);
-  });
+      );
+      expect(grip.maxSimultaneousDrags, 0);
+      expect(tester.takeException(), isNull);
+    },
+  );
   for (final size in [
     const Size(1280, 800),
     const Size(960, 640),
