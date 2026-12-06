@@ -15,8 +15,8 @@ import 'sonic_metrics.dart';
 /// [SonicToggle] reproduces the BOOST toggle and [SonicDropdown] the MODE
 /// dropdown. All boolean toggles and dropdowns in the app use these.
 
-/// The BOOST toggle: a recessed dark track with an orange fill that fades in
-/// when on and a knob that slides across. [onChanged] null → disabled/dimmed.
+/// A recessed track with a sliding knob and a state-specific fill.
+/// [onChanged] null disables and dims the switch.
 class SonicToggle extends StatelessWidget {
   const SonicToggle({
     super.key,
@@ -86,7 +86,7 @@ class SonicToggle extends StatelessWidget {
                       ),
                     ),
                   ),
-                  // orange fill — fades in when on
+                  // Lit inset fades in when on.
                   Positioned.fill(
                     child: Padding(
                       padding: EdgeInsets.all(m * 0.85),
@@ -98,18 +98,17 @@ class SonicToggle extends StatelessWidget {
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(h / 2),
-                            // Vertical linear gradient (dark top -> light bottom),
-                            // mirroring the off-state track's black gradient
-                            // direction (#14100C -> #211C18) — reads cleaner than
-                            // the old radial hotspot.
+                            border: effectBypass
+                                ? Border.all(color: const Color(0xFFBD8D50))
+                                : null,
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: effectBypass
                                   ? const [
-                                      Color(0xFF3B5A15),
-                                      Color(0xFF7CA82D),
-                                      Palette.effectEnabled,
+                                      Color(0xFF30251A),
+                                      Color(0xFF956C38),
+                                      Palette.accent,
                                     ]
                                   : const [
                                       Color(0xFF9C4A08),

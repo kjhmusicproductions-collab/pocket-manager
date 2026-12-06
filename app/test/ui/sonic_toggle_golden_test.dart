@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sonicmaster/theme/app_colors.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
 
 import '../support/golden_path.dart';
@@ -11,6 +12,59 @@ import '../support/golden_path.dart';
 // The original upstream baseline remains in Git history (931a68f4).
 // Linux uses a separately reviewed exact-pixel fixture; Windows is unverified.
 void main() {
+  testWidgets('effect toggle uses a gold inset and moves on activation', (
+    tester,
+  ) async {
+    var enabled = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: StatefulBuilder(
+            builder: (context, setState) => SonicToggle(
+              effectBypass: true,
+              value: enabled,
+              onChanged: (value) => setState(() => enabled = value),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    final toggle = find.byType(SonicToggle);
+    final fill = find.descendant(
+      of: toggle,
+      matching: find.byType(AnimatedOpacity),
+    );
+    final inset = find.descendant(
+      of: fill,
+      matching: find.byType(DecoratedBox),
+    );
+    final knob = find.descendant(
+      of: toggle,
+      matching: find.byType(AnimatedPositioned),
+    );
+    final offPosition = tester.widget<AnimatedPositioned>(knob).left!;
+    expect(tester.widget<AnimatedOpacity>(fill).opacity, 0);
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    final decoration =
+        tester.widget<DecoratedBox>(inset).decoration as BoxDecoration;
+    final colors = (decoration.gradient as LinearGradient).colors;
+    expect(colors.last, Palette.accent);
+    expect(colors, isNot(contains(Palette.effectEnabled)));
+    expect(tester.widget<AnimatedOpacity>(fill).opacity, 1);
+    expect(
+      tester.widget<AnimatedPositioned>(knob).left,
+      greaterThan(offPosition),
+    );
+
+    await tester.tap(toggle);
+    await tester.pumpAndSettle();
+    expect(tester.widget<AnimatedOpacity>(fill).opacity, 0);
+    expect(tester.widget<AnimatedPositioned>(knob).left, offPosition);
+  });
+
   testWidgets('SonicToggle golden (off + on)', (tester) async {
     await tester.pumpWidget(
       MaterialApp(
