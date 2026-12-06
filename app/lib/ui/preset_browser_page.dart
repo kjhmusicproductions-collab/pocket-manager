@@ -185,6 +185,10 @@ class PresetBrowserPage extends HookConsumerWidget {
     final isConnected = ref.watch(connectionStateProvider);
     final prefs = ref.watch(connectionPrefsProvider);
     final quickStartDismissed = useState(prefs.quickStartDismissed);
+    final showQuickStart =
+        !isConnected &&
+        !quickStartDismissed.value &&
+        prefs.autoConnectProfile == null;
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
     final operationStatus = ref.watch(presetLoadStatusProvider);
@@ -357,11 +361,7 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                     crossAxisAlignment:
                                                         .stretch,
                                                     children: [
-                                                      if (!isConnected &&
-                                                          !quickStartDismissed
-                                                              .value &&
-                                                          prefs.autoConnectProfile ==
-                                                              null)
+                                                      if (showQuickStart)
                                                         Center(
                                                           child: ConstrainedBox(
                                                             constraints:
@@ -501,7 +501,8 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                           ),
                                                         ),
                                                       ],
-                                                      if (!isConnected)
+                                                      if (!isConnected &&
+                                                          !showQuickStart)
                                                         const BrowserLaunchButton(),
                                                     ],
                                                   ),

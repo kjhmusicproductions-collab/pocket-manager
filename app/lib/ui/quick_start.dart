@@ -1,7 +1,9 @@
 import 'package:flutter/widgets.dart';
 
+import '../state/browser_launch.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'browser_launch_button.dart';
 import 'sonic_controls.dart';
 
 Future<void> showQuickStart(BuildContext context) => showSonicDialog<void>(
@@ -55,6 +57,8 @@ class QuickStart extends StatelessWidget {
           spacing: 8,
           runSpacing: 6,
           children: [
+            if (onConnect != null && browserLaunchAction.isNotEmpty)
+              const BrowserLaunchButton(inQuickStart: true),
             SonicButton(label: 'Got it', onPressed: onDismiss),
             if (onConnect != null)
               SonicButton(

@@ -11,10 +11,12 @@ class BrowserLaunchButton extends StatefulWidget {
     super.key,
     this.inSettings = false,
     this.inlineHelp = false,
+    this.inQuickStart = false,
   });
 
   final bool inSettings;
   final bool inlineHelp;
+  final bool inQuickStart;
 
   @override
   State<BrowserLaunchButton> createState() => _BrowserLaunchButtonState();
@@ -30,18 +32,21 @@ class _BrowserLaunchButtonState extends State<BrowserLaunchButton> {
     final recommendChrome = action == 'chrome' || action == 'iosChrome';
     final appleMobile = action == 'iosChrome' || action == 'iosInstall';
     final instructions = recommendChrome
-        ? 'If Chrome doesn’t open, copy the link and paste it into Chrome.'
+        ? '${appleMobile ? 'Use Chrome on a computer to connect a pedal.' : 'Use Chrome to connect over USB or Bluetooth.'} '
+              'If Chrome doesn’t open, copy the link and paste it into Chrome.'
         : appleMobile
         ? 'In Chrome, tap Share → Add to Home Screen.'
         : 'In Chrome, open the ⋮ menu → Cast, save, and share → Install page as app.';
 
     return Padding(
-      padding: const EdgeInsets.only(top: 12),
+      padding: EdgeInsets.only(top: widget.inQuickStart ? 0 : 12),
       child: Column(
         mainAxisSize: .min,
         crossAxisAlignment: widget.inSettings ? .start : .center,
         children: [
-          if (recommendChrome && !widget.inSettings) ...[
+          if (recommendChrome &&
+              !widget.inSettings &&
+              !widget.inQuickStart) ...[
             Text(
               appleMobile
                   ? 'For pedal connections, use Chrome on a computer.'
