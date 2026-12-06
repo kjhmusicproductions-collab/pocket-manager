@@ -9,7 +9,8 @@ Device reported by the user on 2026-12-04: Pocket Master standard CFW 1.1.5 (upg
 | 10 IR + 10 Clone media slots | Displayed as a CFW capability; stock five-slot upload/rename/clear packets are blocked before transport | Documentation only; CFW bank read/write requires physical capture and round-trip proof |
 | TONE3000 | Opens its site for manual WAV/NAM discovery/download, then directs the user to the CFW editor while Pocket Manager is disconnected | Software Verified for links; download/upload remains external |
 | iPhone/iPad BLE | Device picker explains the CFW manual's Bluefy route. Feature detection still decides whether the browser exposes Bluetooth. | Requires physical iOS/iPadOS test |
-| Smart Gain | Captures processed USB audio, computes P01–P10 median LUFS and a peak-limited dB suggestion; CFW has no automatic preset or gate write | Unit/UI verified; real audio and device routing unverified |
+| Smart Gain | Compares processed USB audio with one reference or a typed LUFS target, suggests a calibrated Preset Volume, and verifies a user-approved live change by readback | Software verified; physical recording and CFW write pending |
+| Performance controls | CFW Stock MIDI map opt-in per connection. Settings sends Preset/Stomp/Scene mode commands; preset picker sends Base, Scene 1, Scene 2, FS1 and FS2 | Commands are sent without confirmed mode/scene readback. Physical testing pending. |
 | Standalone Setlist loop / Smart Gain | No CFW command or setting found that installs either behavior into the pedal | Hardware/Firmware support unverified; app cannot provide standalone behavior |
 
 ## Safe path for CFW media
@@ -18,7 +19,7 @@ CFW 1.1 documents the larger banks and a backup that contains its own data and c
 
 ## Smart Gain measurement contract
 
-Select the **processed USB WET input**, keep output routing, master level and audio interface gain fixed, turn backing tracks off, and play the same phrase for each P01–P10 reference and the patch under test. The app uses gated K-weighted LUFS, RMS and sample peak. It recommends at most ±6 dB and reserves 3 dB of sample-peak headroom for increases. A manually played phrase can vary, so the recommendation must be remeasured after applying it in a complete firmware editor. A parameter value is not inferred from LUFS. Noise gate stays untouched: gate threshold requires a separate, repeatable muted-string noise measurement. There is no claim of true-peak or automatic hardware normalization.
+Select the **processed USB WET input**, keep output routing, master level and audio interface gain fixed, turn backing tracks off, and measure one reference or enter a target. Use the same performance or a re-amped DI for each subsequent patch. The app uses gated K-weighted LUFS, RMS and sample peak. It recommends at most ±6 dB and reserves 3 dB of sample-peak headroom for increases. A second take at a different preset volume calibrates the conversion from measured dB to the device level. Nearby preset levels can reuse the calibration in the same session. Audition and remeasure after applying, then save with the appropriate firmware editor. Noise gate stays untouched: gate threshold requires a separate, repeatable muted-string noise measurement. There is no claim of true-peak or automatic hardware normalization.
 
 ## Standalone and mobile feasibility
 

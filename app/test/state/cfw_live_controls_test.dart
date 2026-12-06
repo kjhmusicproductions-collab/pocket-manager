@@ -128,8 +128,9 @@ void main() {
         ),
       ],
     );
-    expect(find.text('Setlist Range · Off'), findsOneWidget);
-    await tester.tap(find.text('Setlist Range · Off'));
+    final range = find.bySemanticsLabel('Setlist Range off · turn on');
+    expect(range, findsOneWidget);
+    await tester.tap(range);
     await tester.pumpAndSettle();
     expect(container.read(useSetlistProvider), isTrue);
     expect(

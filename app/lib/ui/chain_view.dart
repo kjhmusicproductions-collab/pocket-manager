@@ -80,7 +80,7 @@ double chainCardWidth(
 }
 
 /// One effect card in the signal chain: SVG icon, module name, effect name,
-/// and an amber [LedButton] at the bottom-center for on/off. Pure presentation.
+/// and a green [LedButton] at the bottom-center for on/off. Pure presentation.
 class ModuleCard extends StatelessWidget {
   const ModuleCard({
     super.key,
@@ -131,20 +131,13 @@ class ModuleCard extends StatelessWidget {
         children: [
           SizedBox(
             height: metrics.chainIconSize,
-            child: iconId == 8
-                ? Icon(
-                    Icons.waves_outlined,
-                    size: metrics.chainIconSize,
-                    color: moduleIconColor[8],
-                  )
-                : SvgPicture.asset(
-                    moduleIconAsset[iconId] ?? moduleIconAsset[0]!,
-                    theme: SvgTheme(
-                      currentColor:
-                          moduleIconColor[iconId] ?? Palette.chainIcon,
-                    ),
-                    fit: .contain,
-                  ),
+            child: SvgPicture.asset(
+              moduleIconAsset[iconId] ?? moduleIconAsset[0]!,
+              theme: SvgTheme(
+                currentColor: moduleIconColor[iconId] ?? Palette.chainIcon,
+              ),
+              fit: .contain,
+            ),
           ),
           SizedBox(height: metrics.chainIconGap),
           Text(

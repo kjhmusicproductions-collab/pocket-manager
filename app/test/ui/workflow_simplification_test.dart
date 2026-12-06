@@ -23,6 +23,8 @@ void main() {
         size.width / 2,
       );
       final controls = [
+        Icons.repeat,
+        Icons.playlist_play_outlined,
         Icons.folder_copy_outlined,
         Icons.chevron_left,
         Icons.chevron_right,
@@ -51,7 +53,7 @@ void main() {
               ),
             )
             .dx,
-        greaterThan(positions[1]),
+        greaterThan(positions[3]),
       );
       expect(
         tester
@@ -62,7 +64,7 @@ void main() {
               ),
             )
             .dx,
-        lessThan(positions[2]),
+        lessThan(positions[4]),
       );
       expect(
         tester.getCenter(find.byIcon(Icons.settings_outlined)).dx,

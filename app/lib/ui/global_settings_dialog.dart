@@ -11,6 +11,7 @@ import '../state/device_providers.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
+import 'cfw_performance_controls.dart';
 import 'knob_control.dart';
 import 'product_credits.dart';
 import 'sonic_controls.dart';
@@ -89,6 +90,7 @@ class GlobalSettingsDialog extends ConsumerWidget {
                     const _DeviceModelSelector(),
                     const SizedBox(height: 16),
                     const _FirmwareProfileSelector(),
+                    const CfwPerformanceControls(settings: true),
                     const SizedBox(height: 20),
                     const ProductCredits(),
                   ],
@@ -258,6 +260,7 @@ class GlobalSettingsDialog extends ConsumerWidget {
                       const _DeviceModelSelector(),
                       const SizedBox(height: 16),
                       const _FirmwareProfileSelector(),
+                      const CfwPerformanceControls(settings: true),
                       const SizedBox(height: 20),
                       const ProductCredits(),
                     ],
@@ -607,7 +610,8 @@ class _FirmwareProfileSelector extends ConsumerWidget {
                 : 'Device version not read. Confirm the number shown on the pedal under Settings → About.',
             style: AppText.uiHint,
           ),
-          if (detectedVersion == null && confirmedVersion != '1.1.5')
+          if (detectedVersion == null && confirmedVersion != '1.1.5') ...[
+            const SizedBox(height: 10),
             Align(
               alignment: Alignment.centerLeft,
               child: SonicButton(
@@ -628,6 +632,8 @@ class _FirmwareProfileSelector extends ConsumerWidget {
                 },
               ),
             ),
+            const SizedBox(height: 6),
+          ],
         ],
         if (profile == FirmwareProfile.pocketMasterCfw &&
             preset?.isCloneMode == true &&

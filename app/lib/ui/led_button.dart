@@ -22,6 +22,7 @@ class LedButton extends HookWidget {
   Widget build(BuildContext context) {
     final pressed = useState(false);
     final hover = useState(false);
+    const led = Color(0xFF71E3A5);
     return SonicTip(
       message: isOn
           ? 'Effect enabled · click to bypass'
@@ -64,11 +65,11 @@ class LedButton extends HookWidget {
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isOn ? Palette.accent : const Color(0xFF5D5B57),
+                        color: isOn ? led : const Color(0xFF535753),
                         boxShadow: isOn
                             ? [
                                 BoxShadow(
-                                  color: Palette.accent.withValues(alpha: 0.45),
+                                  color: led.withValues(alpha: 0.55),
                                   blurRadius: 8,
                                 ),
                               ]
@@ -93,8 +94,8 @@ class LedButton extends HookWidget {
                           color: hover.value
                               ? Palette.textPrimary
                               : (isOn
-                                    ? const Color(0xFF55595A)
-                                    : const Color(0xFF777B7C)),
+                                    ? const Color(0xFFB0B7B4)
+                                    : const Color(0xFF626663)),
                           width: isOn ? 1.5 : 1.0,
                         ),
                         gradient: LinearGradient(
@@ -102,14 +103,14 @@ class LedButton extends HookWidget {
                           end: Alignment.bottomRight,
                           colors: isOn
                               ? const [
-                                  Color(0xFF888B8A),
-                                  Color(0xFF5A5E5F),
-                                  Color(0xFF909493),
-                                ]
-                              : const [
                                   Color(0xFFD3D5D2),
                                   Color(0xFF8A9091),
                                   Color(0xFFE0E0D8),
+                                ]
+                              : const [
+                                  Color(0xFF888B8A),
+                                  Color(0xFF5A5E5F),
+                                  Color(0xFF909493),
                                 ],
                         ),
                         boxShadow: isOn
@@ -136,17 +137,17 @@ class LedButton extends HookWidget {
                             shape: BoxShape.circle,
                             border: Border.all(
                               color: isOn
-                                  ? const Color(0xFF999D9C)
-                                  : const Color(0xFFEBECE8),
+                                  ? const Color(0xFFEBECE8)
+                                  : const Color(0xFF999D9C),
                             ),
                             gradient: LinearGradient(
                               begin: Alignment.topCenter,
                               end: Alignment.bottomCenter,
                               colors: isOn
-                                  ? const [Color(0xFF6B706F), Color(0xFF858A89)]
+                                  ? const [Color(0xFFCFD2CE), Color(0xFF969C9B)]
                                   : const [
-                                      Color(0xFFCFD2CE),
-                                      Color(0xFF969C9B),
+                                      Color(0xFF626765),
+                                      Color(0xFF777C79),
                                     ],
                             ),
                           ),

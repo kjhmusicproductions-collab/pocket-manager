@@ -20,7 +20,9 @@ import 'connection_controls.dart';
 import 'fullscreen_button.dart';
 import 'global_settings_dialog.dart';
 import 'preset_manager_dialog.dart';
+import 'preset_quick_picker.dart';
 import 'preset_rail.dart';
+import 'preset_range_dialog.dart';
 import 'save_preset_dialog.dart';
 import 'slot_exchange_dialog.dart';
 import 'sonic_controls.dart';
@@ -111,6 +113,7 @@ class TopBar extends HookConsumerWidget {
       icon: Icons.save,
       label: 'Save current preset · Option-click for Save As',
       size: isCompact ? 22 : 16,
+      targetSize: isCompact ? 44 : 32,
       padding: isCompact ? metrics.topBarIconPadding : const EdgeInsets.all(4),
       onPressed: !isConnected || isLoading || current == null
           ? null
@@ -130,6 +133,7 @@ class TopBar extends HookConsumerWidget {
     final manager = SonicIconButton(
       icon: Icons.folder_copy_outlined,
       label: 'Preset Manager',
+      targetSize: isCompact ? 44 : 34,
       padding: metrics.topBarIconPadding,
       onPressed: isLoading ? null : () => showPresetManager(context),
     );
@@ -144,6 +148,18 @@ class TopBar extends HookConsumerWidget {
                 ? null
                 : () => _stepPreset(context, ref, previous: true),
             onNext: isLoading ? null : () => _stepPreset(context, ref),
+            onPick: isLoading
+                ? null
+                : () async {
+                    final preset = await showPresetQuickPicker(context);
+                    if (preset == null ||
+                        !context.mounted ||
+                        !ref.read(connectionStateProvider) ||
+                        preset == ref.read(currentPresetProvider)) {
+                      return;
+                    }
+                    await pickPreset(context, ref, preset);
+                  },
             onRename: isLoading
                 ? null
                 : () => showPresetRenameDialog(
@@ -204,6 +220,8 @@ class TopBar extends HookConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
+                      if (isConnected && (!isCompact || width >= 900))
+                        PresetRangeActions(compact: isCompact),
                       if (!isCompact || width >= 640) ...[
                         manager,
                         const SizedBox(width: 4),
@@ -314,7 +332,7 @@ class _LogoZone extends StatelessWidget {
 
 /// The loaded preset in a recessed well: its slot chip, its decoded name (if
 /// any) and the unsaved-edits marker.
-class _PresetWell extends StatelessWidget {
+class _PresetWell extends HookWidget {
   const _PresetWell({
     required this.slot,
     required this.name,
@@ -324,9 +342,10 @@ class _PresetWell extends StatelessWidget {
     this.onRename,
     this.onPrevious,
     this.onNext,
+    this.onPick,
   });
 
-  final VoidCallback? onRename, onPrevious, onNext;
+  final VoidCallback? onRename, onPrevious, onNext, onPick;
   final Widget? saveButton;
   final String slot;
   final String name;
@@ -339,29 +358,37 @@ class _PresetWell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final focused = useState(false);
+    final hovered = useState(false);
+    final nameText = Text(
+      name,
+      maxLines: 1,
+      overflow: .ellipsis,
+      style: AppText.presetTitle.copyWith(
+        color: Palette.textPrimary,
+        fontSize: isCompact ? 14 : null,
+        fontWeight: isModified ? FontWeight.w800 : FontWeight.w600,
+      ),
+    );
     final nameBox = ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 220),
       child: SonicTip(
-        message: '$slot · $name',
-        child: Text(
-          name,
-          maxLines: 1,
-          overflow: .ellipsis,
-          style: AppText.presetTitle.copyWith(
-            color: Palette.textPrimary,
-            fontSize: isCompact ? 14 : null,
-            fontWeight: isModified ? FontWeight.w800 : FontWeight.w600,
-          ),
-        ),
+        message: '$slot · $name · Choose preset',
+        child: isCompact && MediaQuery.textScalerOf(context).scale(14) <= 14
+            ? FittedBox(
+                alignment: Alignment.centerLeft,
+                fit: BoxFit.scaleDown,
+                child: nameText,
+              )
+            : nameText,
       ),
     );
 
-    return SonicRecess(
-      radius: 8,
-      padding: EdgeInsets.symmetric(
-        horizontal: isCompact ? 4 : 10,
-        vertical: isCompact ? 0 : 6,
-      ),
+    return SonicSurface(
+      key: const ValueKey('current-preset-well'),
+      radius: 12,
+      frosted: true,
+      padding: EdgeInsets.symmetric(horizontal: isCompact ? 3 : 6, vertical: 0),
       child: Row(
         mainAxisSize: .min,
         children: [
@@ -370,25 +397,69 @@ class _PresetWell extends StatelessWidget {
               icon: Icons.chevron_left,
               size: 18,
               label: 'Previous preset',
+              targetSize: 32,
               padding: const EdgeInsets.all(2),
               onPressed: onPrevious,
             ),
           Expanded(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: const Color(0x18FFFFFF),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: const Color(0x22FFFFFF)),
-              ),
-              child: Row(
-                children: [
-                  PresetSlotChip(slot),
-                  if (name.isNotEmpty) ...[
-                    const SizedBox(width: 8),
-                    Expanded(child: nameBox),
-                  ],
-                ],
+            child: Semantics(
+              button: true,
+              enabled: onPick != null,
+              label: 'Choose preset · $slot $name',
+              child: FocusableActionDetector(
+                enabled: onPick != null,
+                mouseCursor: onPick != null
+                    ? SystemMouseCursors.click
+                    : SystemMouseCursors.basic,
+                onShowFocusHighlight: (value) => focused.value = value,
+                onShowHoverHighlight: (value) => hovered.value = value,
+                actions: {
+                  ActivateIntent: CallbackAction<ActivateIntent>(
+                    onInvoke: (_) {
+                      onPick?.call();
+                      return null;
+                    },
+                  ),
+                },
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: onPick,
+                  child: Container(
+                    constraints: const BoxConstraints(minHeight: 36),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hovered.value
+                          ? Palette.surfaceMuted
+                          : const Color(0x18FFFFFF),
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: focused.value
+                            ? Palette.accent
+                            : const Color(0x22FFFFFF),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: PresetSlotChip(slot),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(flex: 3, child: nameBox),
+                        const Icon(
+                          Icons.expand_more,
+                          size: 14,
+                          color: Palette.textMuted,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
@@ -397,12 +468,14 @@ class _PresetWell extends StatelessWidget {
               icon: Icons.chevron_right,
               size: 18,
               label: 'Next preset',
+              targetSize: 32,
               padding: const EdgeInsets.all(2),
               onPressed: onNext,
             ),
           SonicIconButton(
             icon: Icons.edit_outlined,
             label: 'Rename current preset',
+            targetSize: isCompact ? 44 : 32,
             size: 16,
             padding: const EdgeInsets.all(4),
             onPressed: onRename,

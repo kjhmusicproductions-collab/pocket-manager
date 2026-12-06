@@ -81,11 +81,13 @@ class MidiCommandTransport implements Transport {
 
   @override
   Future<void> sendFrame(String frameHex) async {
+    final device = _device;
+    if (device == null) throw StateError('MIDI device is disconnected');
     final wire = MidiFraming.toWire(frameHex); // strips the 8080 header
 
     TrafficLog.record('TX', wire);
 
-    _midi.sendData(wire, deviceId: _device?.id);
+    _midi.sendData(wire, deviceId: device.id);
   }
 
   @override
@@ -190,7 +192,7 @@ class UniversalBleTransport implements Transport {
   Future<void> sendFrame(String frameHex) async {
     final id = _deviceId;
 
-    if (id == null) return;
+    if (id == null) throw StateError('Bluetooth device is disconnected');
 
     final wire = BleFraming.toWire(frameHex); // verbatim, keeps 8080
 

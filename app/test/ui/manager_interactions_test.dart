@@ -9,12 +9,14 @@ import 'package:sonicmaster/device/transport.dart';
 import 'package:sonicmaster/model/preset_ref.dart';
 import 'package:sonicmaster/model/preset_setlist.dart';
 import 'package:sonicmaster/protocol/inbound_message.dart';
+import 'package:sonicmaster/state/cfw_performance.dart';
 import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/hardware_sync.dart';
 import 'package:sonicmaster/state/preset_manager.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/knob_control.dart';
+import 'package:sonicmaster/ui/preset_quick_picker.dart';
 import 'package:sonicmaster/ui/slot_exchange_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
 
@@ -70,6 +72,115 @@ class _Service extends DeviceService {
 }
 
 void main() {
+  testWidgets(
+    'Central picker shows the setlist in order and loads the chosen slot',
+    (tester) async {
+      final service = _Service()..reportPresetIndex = false;
+      final container = await pumpPage(
+        tester,
+        size: const Size(1280, 800),
+        overrides: [
+          deviceServiceProvider.overrideWith((_) => service),
+          useSetlistProvider.overrideWith((_) => true),
+          activeSetlistProvider.overrideWith((_) => [7, 1, 10]),
+        ],
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp('Choose preset · P01')));
+      await tester.pumpAndSettle();
+      final picker = find.byType(PresetQuickPicker);
+      final choices = find.descendant(
+        of: picker,
+        matching: find.byType(SonicButton),
+      );
+      expect(tester.widgetList<SonicButton>(choices).map((b) => b.label), [
+        'P07',
+        'P01: Clean',
+        'P10',
+      ]);
+      await tester.tap(find.widgetWithText(SonicButton, 'P10'));
+      await tester.pumpAndSettle();
+      final data = await container.read(dataAssetsProvider.future);
+      expect(service.frames, [data.commands.presetSelect(.user, 10)]);
+      expect(container.read(currentPresetProvider), const PresetRef(.user, 10));
+    },
+  );
+
+  testWidgets(
+    'CFW picker sends one documented Scene command and resets on reconnect',
+    (tester) async {
+      final service = _Service();
+      final container = await pumpPage(
+        tester,
+        size: const Size(768, 1024),
+        overrides: [
+          firmwareProfileProvider.overrideWith(
+            (_) => FirmwareProfile.pocketMasterCfw,
+          ),
+          deviceServiceProvider.overrideWithValue(service),
+        ],
+      );
+      container.read(cfwMidiSetupProvider.notifier).state = (
+        device: service,
+        epoch: service.connectionEpoch,
+        channel: 3,
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp('Choose preset · P01')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SonicButton, 'Scene 1'));
+      await tester.pumpAndSettle();
+      expect(service.frames, ['8080B2527F']);
+      expect(container.read(presetModifiedProvider), isFalse);
+      expect(
+        container.read(presetLoadStatusProvider),
+        contains('Sent Scene 1'),
+      );
+      await tester.tap(find.bySemanticsLabel('Close preset picker'));
+      await tester.pumpAndSettle();
+      service.invalidateConnection();
+      container.read(connectionStateProvider.notifier).state = false;
+      await tester.pump();
+      container.read(connectionStateProvider.notifier).state = true;
+      await tester.pump();
+      expect(container.read(cfwPerformanceChannelProvider), isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'When looping is off the compact picker can search the Factory bank',
+    (tester) async {
+      final container = await pumpPage(
+        tester,
+        size: const Size(568, 320),
+        overrides: [hideUnusedPresetsProvider.overrideWith((_) => true)],
+      );
+      await tester.tap(find.bySemanticsLabel(RegExp('Choose preset · P01')));
+      await tester.pumpAndSettle();
+      final picker = find.byType(PresetQuickPicker);
+      await tester.tap(
+        find.descendant(of: picker, matching: find.text('FACTORY')),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.descendant(of: picker, matching: find.byType(EditableText)),
+        'F50',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.widgetWithText(SonicButton, 'F50').hitTestable(),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Close preset picker').hitTestable(),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await tester.tap(find.bySemanticsLabel('Close preset picker'));
+      await tester.pumpAndSettle();
+      expect(container.read(currentPresetProvider), const PresetRef(.user, 1));
+    },
+  );
+
   test('本體 Next 10→11 導回01、Previous 01→50 導回10，也支援跨 bank 與跳過空槽', () {
     final slots = List.generate(10, (i) => i + 1);
     expect(

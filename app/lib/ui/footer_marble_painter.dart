@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
 
 /// Quiet, deterministic mineral grain for the status/tips strip. It is drawn
-/// beneath an opaque surface so text contrast does not depend on backdrop blur.
+/// as a light scattering texture over the frosted activity surface.
 class FooterMarblePainter extends CustomPainter {
   const FooterMarblePainter();
 
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final pale = Paint()..color = const Color(0x14E8DFD0);
-    final warm = Paint()..color = const Color(0x12D6B17D);
+    final pale = Paint()..color = const Color(0x29E8DFD0);
+    final warm = Paint()..color = const Color(0x23D6B17D);
     final vein = Paint()
-      ..color = const Color(0x10C6B79F)
+      ..color = const Color(0x17C6B79F)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.65;
-    for (var i = 0; i < (size.width / 7).ceil(); i++) {
+    for (var i = 0; i < (size.width / 5).ceil(); i++) {
       final x = ((i * 137) % 997) / 997 * size.width;
       final y = ((i * 271 + 43) % 101) / 101 * size.height;
       canvas.drawCircle(

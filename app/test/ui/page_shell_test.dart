@@ -16,7 +16,6 @@ import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/ui/connection_controls.dart';
 import 'package:sonicmaster/ui/global_settings_dialog.dart';
 import 'package:sonicmaster/ui/preset_rail.dart';
-import 'package:sonicmaster/ui/sonic_controls.dart';
 import 'package:sonicmaster/ui/sonic_metrics.dart';
 import 'package:sonicmaster/ui/top_bar.dart';
 import 'package:sonicmaster/ui/window_controls.dart';
@@ -180,7 +179,7 @@ void main() {
         final presetWell = find
             .ancestor(
               of: _inBar(find.text('P01')),
-              matching: find.byType(SonicRecess),
+              matching: find.byKey(const ValueKey('current-preset-well')),
             )
             .first;
 

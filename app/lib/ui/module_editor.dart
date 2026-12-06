@@ -146,6 +146,7 @@ class ModuleEditor extends ConsumerWidget {
               // enabled — BOOST-style toggle (no label), pinned right
               SonicToggle(
                 value: moduleOn,
+                effectBypass: true,
                 onChanged: isLoading || !canToggle
                     ? null
                     : (v) => toggleModule(ref, physId, v),

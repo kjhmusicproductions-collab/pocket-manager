@@ -1,8 +1,7 @@
 <svg width="120" height="130" viewBox="0 0 120 130" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="reverb">
-  <!-- Isometric 3D wireframe cube -->
-  <path d="M60 22 L98 44 L98 88 L60 110 L22 88 L22 44 Z" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M60 22 L60 66 L98 88" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M22 88 L60 66" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M60 66 L98 44" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
-  <path d="M22 44 L60 66 L60 110" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/>
+  <g fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 48l36-19 36 19v42l-36 18-36-18z"/>
+    <path d="M24 48l36 18 36-18M60 66v42"/>
+    <path d="M42 58l35-19M42 84l18 9 18-9" opacity=".55"/>
+  </g>
 </svg>

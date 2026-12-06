@@ -25,6 +25,66 @@ Uint8List tone(
 
 void main() {
   test(
+    'calibration derives volume from both takes and limits boosts by peak headroom',
+    () {
+      const first = LoudnessMeasurement(
+        lufs: -27,
+        rmsDbfs: -28,
+        samplePeakDbfs: -10,
+        seconds: 8,
+      );
+      const second = LoudnessMeasurement(
+        lufs: -30,
+        rmsDbfs: -31,
+        samplePeakDbfs: -13,
+        seconds: 8,
+      );
+      final slope = measuredVolumeSlope(
+        baseline: first,
+        baselineVolume: 60,
+        calibration: second,
+        calibrationVolume: 50,
+      );
+      expect(slope, closeTo(0.3, 0.001));
+      expect(
+        matchedPresetVolume(
+          volume: 50,
+          audio: second,
+          targetLufs: -28.1,
+          slope: slope,
+          measuredSpan: 10,
+        ),
+        56,
+      );
+      const nearClip = LoudnessMeasurement(
+        lufs: -30,
+        rmsDbfs: -31,
+        samplePeakDbfs: -4,
+        seconds: 8,
+      );
+      expect(
+        matchedPresetVolume(
+          volume: 50,
+          audio: nearClip,
+          targetLufs: -26,
+          slope: slope,
+          measuredSpan: 10,
+        ),
+        53,
+      );
+      expect(
+        () => measuredVolumeSlope(
+          baseline: second,
+          baselineVolume: 60,
+          calibration: first,
+          calibrationVolume: 50,
+        ),
+        throwsStateError,
+      );
+    },
+  );
+
+  test(
     'CFW asset banks are documented but stock upload packets stay blocked',
     () {
       expect(documentedUserAssetSlots(FirmwareProfile.stock133), 5);

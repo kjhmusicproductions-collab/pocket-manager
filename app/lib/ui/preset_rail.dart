@@ -18,7 +18,6 @@ import '../state/product_info.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'knob_control.dart';
-import 'preset_range_dialog.dart';
 import 'slot_exchange_dialog.dart';
 import 'smart_gain_dialog.dart';
 import 'sonic_controls.dart';
@@ -367,45 +366,6 @@ class RailControls extends ConsumerWidget {
             onPressed: !ref.watch(presetLoadingProvider)
                 ? () => showSmartGainDialog(context)
                 : null,
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(8, 8, 8, 0),
-          child: Row(
-            children: [
-              Expanded(
-                child: SonicButton(
-                  label:
-                      !supportsConnectedLiveControl(
-                        ref.watch(firmwareProfileProvider),
-                      )
-                      ? 'Setlist Range · Paused'
-                      : ref.watch(useSetlistProvider)
-                      ? 'Setlist Range · On'
-                      : 'Setlist Range · Off',
-                  isAccent:
-                      ref.watch(useSetlistProvider) &&
-                      supportsConnectedLiveControl(
-                        ref.watch(firmwareProfileProvider),
-                      ),
-                  onPressed:
-                      ref.watch(presetLoadingProvider) ||
-                          !supportsConnectedLiveControl(
-                            ref.watch(firmwareProfileProvider),
-                          )
-                      ? null
-                      : () => setSetlistEnabled(
-                          ref,
-                          !ref.read(useSetlistProvider),
-                        ),
-                ),
-              ),
-              SonicIconButton(
-                icon: Icons.playlist_play_outlined,
-                label: 'Edit setlist range',
-                onPressed: () => showPresetRangeDialog(context),
-              ),
-            ],
           ),
         ),
         const _BankTabs(),

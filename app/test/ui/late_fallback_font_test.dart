@@ -10,7 +10,6 @@ import 'package:sonicmaster/ui/module_editor.dart';
 import 'package:sonicmaster/ui/preset_browser_page.dart';
 import 'package:sonicmaster/ui/preset_fields_panel.dart';
 import 'package:sonicmaster/ui/preset_rail.dart';
-import 'package:sonicmaster/ui/sonic_controls.dart';
 import 'package:sonicmaster/ui/top_bar.dart';
 
 import '../support/page_harness.dart';
@@ -253,7 +252,7 @@ void main() {
         of: find.byType(TopBar),
         matching: find.byType(PresetSlotChip),
       ),
-      matching: find.byType(SonicRecess),
+      matching: find.byKey(const ValueKey('current-preset-well')),
     );
 
     final height = tester.getSize(well).height;

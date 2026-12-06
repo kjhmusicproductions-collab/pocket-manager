@@ -93,6 +93,18 @@ class DeviceService {
     return write;
   }
 
+  /// Standard MIDI CC over the same ordered USB/BLE output queue as SysEx.
+  Future<void> sendControlChange(int channel, int control, int value) {
+    RangeError.checkValueInInterval(channel, 1, 16, 'channel');
+    RangeError.checkValueInInterval(control, 0, 127, 'control');
+    RangeError.checkValueInInterval(value, 0, 127, 'value');
+    final body = [0xB0 | (channel - 1), control, value]
+        .map((byte) => byte.toRadixString(16).padLeft(2, '0'))
+        .join()
+        .toUpperCase();
+    return sendFrame('8080$body');
+  }
+
   /// Wait until edits already queued by sliders have reached the transport.
   Future<void> flushWrites() => _writes;
 

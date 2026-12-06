@@ -242,3 +242,49 @@ int nextMeasuredVolume({
   if (step == 0) step = error > 0 ? 1 : -1;
   return (currentVolume + step).clamp(0, 100);
 }
+
+/// Measures how many dB one unit of Preset Volume changed near these takes.
+double measuredVolumeSlope({
+  required LoudnessMeasurement baseline,
+  required int baselineVolume,
+  required LoudnessMeasurement calibration,
+  required int calibrationVolume,
+}) {
+  final span = calibrationVolume - baselineVolume;
+  final delta =
+      (calibration.lufs ?? double.nan) - (baseline.lufs ?? double.nan);
+  final slope = delta / span;
+  if (span.abs() < 4 ||
+      delta.abs() < 0.8 ||
+      !slope.isFinite ||
+      slope <= 0 ||
+      !baseline.rmsDbfs.isFinite ||
+      !calibration.rmsDbfs.isFinite ||
+      ((calibration.rmsDbfs - baseline.rmsDbfs) - delta).abs() > 2) {
+    throw StateError(
+      'The takes do not show a consistent volume change. Replay the same phrase at levels at least 4 points apart.',
+    );
+  }
+  return slope;
+}
+
+/// Keep estimates near the calibrated region and round towards the current
+/// value so a discrete step does not exceed the requested dB/headroom.
+int matchedPresetVolume({
+  required int volume,
+  required LoudnessMeasurement audio,
+  required double targetLufs,
+  required double slope,
+  required int measuredSpan,
+}) {
+  if (!slope.isFinite || slope <= 0 || measuredSpan <= 0) {
+    throw StateError('A valid Preset Volume calibration is required');
+  }
+  final advice = adviseGain(targetLufs: targetLufs, measured: audio);
+  if (advice.recommendedDb.abs() <= 0.7) return volume;
+  final step = (advice.recommendedDb / slope).clamp(
+    -measuredSpan,
+    measuredSpan,
+  );
+  return (volume + step.truncate()).clamp(0, 100);
+}

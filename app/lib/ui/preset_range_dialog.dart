@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
@@ -18,6 +19,47 @@ Future<void> showPresetRangeDialog(BuildContext context) =>
       context: context,
       builder: (_) => const PresetRangeDialog(),
     );
+
+class PresetRangeActions extends ConsumerWidget {
+  const PresetRangeActions({
+    super.key,
+    this.showToggle = true,
+    this.compact = true,
+  });
+  final bool showToggle;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final active = ref.watch(useSetlistProvider);
+    final busy = ref.watch(presetLoadingProvider);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (showToggle)
+          SonicIconButton(
+            icon: active ? Icons.repeat_on_outlined : Icons.repeat,
+            label: active
+                ? 'Setlist Range on · turn off'
+                : 'Setlist Range off · turn on',
+            color: active ? Palette.accent : null,
+            size: 17,
+            targetSize: compact ? 44 : 32,
+            padding: const EdgeInsets.all(5),
+            onPressed: busy ? null : () => setSetlistEnabled(ref, !active),
+          ),
+        SonicIconButton(
+          icon: Icons.playlist_play_outlined,
+          label: 'Edit or reset Setlist Range',
+          size: 17,
+          targetSize: compact ? 44 : 32,
+          padding: const EdgeInsets.all(5),
+          onPressed: busy ? null : () => showPresetRangeDialog(context),
+        ),
+      ],
+    );
+  }
+}
 
 class PresetRangeDialog extends HookConsumerWidget {
   const PresetRangeDialog({super.key});
@@ -48,7 +90,7 @@ class PresetRangeDialog extends HookConsumerWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            const Text('Preset range', style: AppText.uiTitle),
+            const Text('Setlist Range', style: AppText.uiTitle),
             const SizedBox(height: 16),
             Flexible(
               child: SingleChildScrollView(
@@ -114,6 +156,17 @@ class PresetRangeDialog extends HookConsumerWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
+                SonicIconButton(
+                  icon: Icons.restart_alt,
+                  label: 'Reset to P01–P10 with loop and hide off',
+                  onPressed: busy.value
+                      ? null
+                      : () {
+                          text.text = '1-10';
+                          loop.value = false;
+                          hide.value = false;
+                        },
+                ),
                 SonicButton(
                   label: 'Cancel',
                   onPressed: busy.value ? null : () => Navigator.pop(context),

@@ -23,11 +23,13 @@ class SonicToggle extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.height = 26,
+    this.effectBypass = false,
   });
 
   final bool value;
   final ValueChanged<bool>? onChanged;
   final double height;
+  final bool effectBypass;
 
   @override
   Widget build(BuildContext context) {
@@ -48,85 +50,99 @@ class SonicToggle extends StatelessWidget {
         child: GestureDetector(
           behavior: .opaque,
           onTap: isEnabled ? () => onChanged!(!value) : null,
-          child: SizedBox(
-            width: w,
-            height: h,
-            child: Stack(
-              children: [
-                // recessed track
-                Container(
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(h / 2),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFF14100C), Color(0xFF211C18)],
-                    ),
-                  ),
-                ),
-                // fake the inset top shadow (Flutter has no inset box-shadow)
-                Positioned.fill(
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(h / 2),
-                        gradient: const LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          colors: [Color(0x8C000000), Color(0x00000000)],
-                          stops: [0.0, 0.35],
-                        ),
+          child: Semantics(
+            toggled: value,
+            enabled: isEnabled,
+            label: effectBypass ? 'Effect enabled' : null,
+            child: SizedBox(
+              width: w,
+              height: h,
+              child: Stack(
+                children: [
+                  // recessed track
+                  Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(h / 2),
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFF14100C), Color(0xFF211C18)],
                       ),
                     ),
                   ),
-                ),
-                // orange fill — fades in when on
-                Positioned.fill(
-                  child: Padding(
-                    padding: EdgeInsets.all(m * 0.85),
-                    child: AnimatedOpacity(
-                      duration: MediaQuery.disableAnimationsOf(context)
-                          ? Duration.zero
-                          : const Duration(milliseconds: 160),
-                      opacity: value ? 1 : 0,
+                  // fake the inset top shadow (Flutter has no inset box-shadow)
+                  Positioned.fill(
+                    child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(h / 2),
-                          // Vertical linear gradient (dark top -> light bottom),
-                          // mirroring the off-state track's black gradient
-                          // direction (#14100C -> #211C18) — reads cleaner than
-                          // the old radial hotspot.
                           gradient: const LinearGradient(
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,
-                            colors: [
-                              Color(0xFF9C4A08),
-                              Color(0xFFD5720F),
-                              Color(0xFFF4972A),
-                            ],
-                            stops: [0.0, 0.5, 1.0],
+                            colors: [Color(0x8C000000), Color(0x00000000)],
+                            stops: [0.0, 0.35],
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                // sliding knob
-                AnimatedPositioned(
-                  duration: MediaQuery.disableAnimationsOf(context)
-                      ? Duration.zero
-                      : const Duration(milliseconds: 160),
-                  curve: const Cubic(0.4, 0.15, 0.3, 1),
-                  top: m,
-                  left: value ? m + travel : m,
-                  width: knob,
-                  height: knob,
-                  child: CustomPaint(
-                    size: Size(knob, knob),
-                    painter: _ToggleKnobPainter(s),
+                  // orange fill — fades in when on
+                  Positioned.fill(
+                    child: Padding(
+                      padding: EdgeInsets.all(m * 0.85),
+                      child: AnimatedOpacity(
+                        duration: MediaQuery.disableAnimationsOf(context)
+                            ? Duration.zero
+                            : const Duration(milliseconds: 160),
+                        opacity: value ? 1 : 0,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(h / 2),
+                            // Vertical linear gradient (dark top -> light bottom),
+                            // mirroring the off-state track's black gradient
+                            // direction (#14100C -> #211C18) — reads cleaner than
+                            // the old radial hotspot.
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: effectBypass
+                                  ? const [
+                                      Color(0xFF205139),
+                                      Color(0xFF367D5A),
+                                      Color(0xFF71E3A5),
+                                    ]
+                                  : const [
+                                      Color(0xFF9C4A08),
+                                      Color(0xFFD5720F),
+                                      Color(0xFFF4972A),
+                                    ],
+                              stops: [0.0, 0.5, 1.0],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  // sliding knob
+                  AnimatedPositioned(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 160),
+                    curve: const Cubic(0.4, 0.15, 0.3, 1),
+                    top: m,
+                    left: value ? m + travel : m,
+                    width: knob,
+                    height: knob,
+                    child: Opacity(
+                      opacity: effectBypass && !value ? 0.54 : 1,
+                      child: CustomPaint(
+                        size: Size(knob, knob),
+                        painter: _ToggleKnobPainter(s),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -407,6 +423,7 @@ class SonicDialog extends StatelessWidget {
     this.maxWidth = 460,
     this.padding,
     this.isScrollable = true,
+    this.frosted = false,
   });
 
   final Widget child;
@@ -417,6 +434,7 @@ class SonicDialog extends StatelessWidget {
 
   /// Whether [child] scrolls when the plate is shorter than it.
   final bool isScrollable;
+  final bool frosted;
 
   @override
   Widget build(BuildContext context) {
@@ -440,6 +458,7 @@ class SonicDialog extends StatelessWidget {
             constraints: BoxConstraints(maxWidth: maxWidth),
             child: SonicSurface(
               radius: 16,
+              frosted: frosted,
               padding: EdgeInsets.zero,
               child: isScrollable
                   // Clamping on every platform: no bounce, and the scroll
@@ -1270,6 +1289,7 @@ class SonicIconButton extends HookWidget {
     required this.icon,
     required this.onPressed,
     this.size = 22,
+    this.targetSize = 44,
     this.label,
     this.caption,
     this.color,
@@ -1281,6 +1301,7 @@ class SonicIconButton extends HookWidget {
   final String? caption;
   final VoidCallback? onPressed;
   final double size;
+  final double targetSize;
   final Color? color;
   final EdgeInsetsGeometry padding;
 
@@ -1314,7 +1335,10 @@ class SonicIconButton extends HookWidget {
           child: Opacity(
             opacity: enabled ? 1 : 0.4,
             child: Container(
-              constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+              constraints: BoxConstraints(
+                minWidth: targetSize,
+                minHeight: targetSize,
+              ),
               padding: padding,
               decoration: BoxDecoration(
                 color: hover.value ? Palette.surfaceMuted : null,

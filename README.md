@@ -25,7 +25,7 @@ See [tomorrow's test guide](docs/TESTING_1_0_0.md).
 
 ## Boundaries
 
-No physical device was written during development. Reconnect/power-cycle persistence, firmware 1.3.3, BLE/USB transport behavior, 50-slot backup/restore and interrupted real-hardware recovery require testing. Custom IR/NAM audio binaries are **not embedded**; dependency-name checks are not binary identity checks. Keep the original assets separately. A User slot cannot be physically deleted; Initialize overwrites it. Pocket Control configuration and other Sonicake product protocols are not implemented. Smart Gain now offers measured, read-only LUFS advice; automatic parameter writes remain preview-gated and unavailable for CFW. Firmware is not modified. See [CFW compatibility and Smart Gain boundaries](docs/CFW_COMPATIBILITY.md).
+No physical device was written during development. Reconnect/power-cycle persistence, firmware 1.3.3, BLE/USB transport behavior, 50-slot backup/restore and interrupted real-hardware recovery require testing. Custom IR/NAM audio binaries are **not embedded**; dependency-name checks are not binary identity checks. Keep the original assets separately. A User slot cannot be physically deleted; Initialize overwrites it. Pocket Control configuration and other Sonicake product protocols are not implemented. Smart Gain matches captured audio against a measured or entered loudness target. Calibrated suggestions can be applied to the live Preset Volume with readback before saving. CFW Stomp and Scenes expose live MIDI controls after confirming the pedal’s Stock MIDI map and channel. Firmware is not modified. See [CFW compatibility and Smart Gain boundaries](docs/CFW_COMPATIBILITY.md).
 
 ## Build and verification
 

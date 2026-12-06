@@ -30,8 +30,8 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      expect(find.textContaining('CFW mode'), findsOneWidget);
-      expect(find.text('Analyze current · 8 s'), findsOneWidget);
+      expect(find.textContaining('processed USB input'), findsOneWidget);
+      expect(find.text('Measure current · 8 s'), findsOneWidget);
       expect(find.text('Auto Level'), findsNothing);
       final close = find.widgetWithText(SonicButton, 'Close');
       expect(close.hitTestable(), findsOneWidget);
@@ -60,11 +60,16 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
-      await tester.ensureVisible(
-        find.text('CFW media · 10 IR + 10 Clone slots'),
-      );
+      await tester.ensureVisible(find.text('IR & Clone slots'));
       await tester.pump();
       expect(find.text('Browse TONE3000 ↗'), findsOneWidget);
+      final ir = find.widgetWithText(SonicButton, 'IR · 10');
+      await tester.ensureVisible(ir);
+      await tester.tap(ir);
+      await tester.pumpAndSettle();
+      final tenth = find.text('IR 10 · Name unavailable');
+      await tester.ensureVisible(tenth);
+      expect(tenth.hitTestable(), findsOneWidget);
       final close = find.widgetWithText(SonicButton, 'Close').last;
       expect(close.hitTestable(), findsOneWidget);
       expect(tester.getRect(close).bottom, lessThan(size.height));

@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_hooks/flutter_hooks.dart';
+import '../state/external_links.dart';
 import '../state/product_info.dart';
 
 import '../theme/app_colors.dart';
@@ -30,80 +32,91 @@ class AppFooter extends HookWidget {
           SizedBox(
             height: 46,
             width: double.infinity,
-            child: SonicSurface(
-              key: const Key('activity-glass'),
-              frosted: true,
-              radius: 0,
-              padding: EdgeInsets.zero,
-              child: CustomPaint(
-                key: const Key('activity-marble'),
-                painter: const FooterMarblePainter(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            if (status != null)
-                              SonicIconButton(
-                                icon: Icons.info_outline,
-                                label: 'View full operation details',
-                                size: 16,
-                                onPressed: () => showSonicDialog<void>(
-                                  context: context,
-                                  builder: (_) => _OperationDetails(status!),
+            child: DecoratedBox(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Color(0xFF333638),
+                    Color(0xFF222726),
+                    Color(0xFF35312E),
+                  ],
+                ),
+              ),
+              child: SonicSurface(
+                key: const Key('activity-glass'),
+                frosted: true,
+                radius: 9,
+                padding: EdgeInsets.zero,
+                child: CustomPaint(
+                  key: const Key('activity-marble'),
+                  painter: const FooterMarblePainter(),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              if (status != null)
+                                SonicIconButton(
+                                  icon: Icons.info_outline,
+                                  label: 'View full operation details',
+                                  size: 16,
+                                  onPressed: () => showSonicDialog<void>(
+                                    context: context,
+                                    builder: (_) => _OperationDetails(status!),
+                                  ),
                                 ),
-                              ),
-                            Expanded(
-                              child: Semantics(
-                                liveRegion: true,
-                                child: Text(
-                                  status ?? 'Connect a device to start',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: AppText.uiHint,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: 24),
-                      Expanded(
-                        child: ValueListenableBuilder<String?>(
-                          valueListenable: tips,
-                          builder: (_, tip, _) => Align(
-                            alignment: Alignment.centerRight,
-                            child: tip == null
-                                ? Text(
-                                    'Move over a control for tips',
+                              Expanded(
+                                child: Semantics(
+                                  liveRegion: true,
+                                  child: Text(
+                                    status ?? 'Connect a device to start',
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.right,
-                                    style: AppText.hoverTip.copyWith(
-                                      color: Palette.textMuted,
-                                    ),
-                                  )
-                                : Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                      vertical: 5,
-                                    ),
-                                    child: Text(
-                                      tip,
+                                    style: AppText.uiHint,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 24),
+                        Expanded(
+                          child: ValueListenableBuilder<String?>(
+                            valueListenable: tips,
+                            builder: (_, tip, _) => Align(
+                              alignment: Alignment.centerRight,
+                              child: tip == null
+                                  ? Text(
+                                      'Move over a control for tips',
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
                                       textAlign: TextAlign.right,
                                       style: AppText.hoverTip.copyWith(
                                         color: Palette.textMuted,
                                       ),
+                                    )
+                                  : Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 5,
+                                      ),
+                                      child: Text(
+                                        tip,
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.right,
+                                        style: AppText.hoverTip.copyWith(
+                                          color: Palette.textMuted,
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -126,7 +139,8 @@ class AppFooter extends HookWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    _FeedbackLink(
+                    _FooterAction(
+                      label: 'Feedback',
                       onPressed: () => showSonicDialog<void>(
                         context: context,
                         builder: (_) => const _FeedbackDialog(),
@@ -134,7 +148,18 @@ class AppFooter extends HookWidget {
                     ),
                     Container(width: 1, height: 12, color: Palette.border),
                     const SizedBox(width: 12),
-                    const Text('© 2026 KJH Productions', style: AppText.uiHint),
+                    if (kIsWeb)
+                      _FooterAction(
+                        label: '© 2026 KJH Productions',
+                        url: 'https://kjhproductions.com/',
+                        onPressed: () =>
+                            openExternalPage('https://kjhproductions.com/'),
+                      )
+                    else
+                      const Text(
+                        '© 2026 KJH Productions',
+                        style: AppText.uiHint,
+                      ),
                   ],
                 ),
               ],
@@ -146,16 +171,20 @@ class AppFooter extends HookWidget {
   }
 }
 
-class _FeedbackLink extends HookWidget {
-  const _FeedbackLink({required this.onPressed});
+class _FooterAction extends HookWidget {
+  const _FooterAction({required this.label, required this.onPressed, this.url});
+  final String label;
   final VoidCallback onPressed;
+  final String? url;
   @override
   Widget build(BuildContext context) {
     final focus = useState(false);
     final hover = useState(false);
     return Semantics(
-      button: true,
-      label: 'Feedback',
+      button: url == null,
+      link: url != null,
+      linkUrl: url == null ? null : Uri.parse(url!),
+      label: label,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,
         onShowFocusHighlight: (v) => focus.value = v,
@@ -173,7 +202,7 @@ class _FeedbackLink extends HookWidget {
           onTap: onPressed,
           child: Container(
             constraints: const BoxConstraints(minHeight: 44),
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: EdgeInsets.symmetric(horizontal: url == null ? 12 : 2),
             alignment: Alignment.center,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(8),
@@ -185,7 +214,7 @@ class _FeedbackLink extends HookWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'Feedback',
+                  label,
                   style: AppText.uiHint.copyWith(
                     color: hover.value
                         ? Palette.textPrimary
@@ -207,6 +236,7 @@ class _OperationDetails extends StatelessWidget {
   @override
   Widget build(BuildContext context) => SonicDialog(
     maxWidth: 680,
+    frosted: true,
     isScrollable: false,
     child: SizedBox(
       height: math.min(340, MediaQuery.sizeOf(context).height - 100),
