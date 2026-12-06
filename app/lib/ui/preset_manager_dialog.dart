@@ -104,35 +104,6 @@ class PresetManagerDialog extends HookConsumerWidget {
     final sections = <Widget>[];
     if (tab.value == 'Hardware') {
       sections.addAll([
-        Text(
-          current == null
-              ? 'No hardware preset loaded'
-              : 'Current hardware slot: ${current.label}${dirty ? ' · unsaved edits' : ''}',
-          style: AppText.uiBody,
-        ),
-        const SizedBox(height: 8),
-        const Text(
-          'Save writes the current User slot. Choose a destination below to duplicate or initialize; originals are backed up and verified.',
-          style: AppText.uiHint,
-        ),
-        if (!stockWrites) ...[
-          const SizedBox(height: 8),
-          Text(
-            cfwSave
-                ? 'Use Save on the current CFW User preset. Full backup and restore use the CFW editor.'
-                : '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot export CFW scenes or audio stored on the pedal.',
-            style: AppText.uiHint.copyWith(color: Palette.info),
-          ),
-        ],
-        const SizedBox(height: 12),
-        AssetManager(
-          locked: busy.value,
-          onStatus: (text, {isError = false}) {
-            message.value = text;
-            failed.value = isError;
-          },
-        ),
-        const SizedBox(height: 12),
         DecoratedBox(
           decoration: BoxDecoration(
             color: Palette.background,
@@ -186,6 +157,35 @@ class PresetManagerDialog extends HookConsumerWidget {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          current == null
+              ? 'No hardware preset loaded'
+              : 'Current hardware slot: ${current.label}${dirty ? ' · unsaved edits' : ''}',
+          style: AppText.uiBody,
+        ),
+        const SizedBox(height: 8),
+        const Text(
+          'Save writes the current User slot. Choose a destination below to duplicate or initialize; originals are backed up and verified.',
+          style: AppText.uiHint,
+        ),
+        if (!stockWrites) ...[
+          const SizedBox(height: 8),
+          Text(
+            cfwSave
+                ? 'Use Save on the current CFW User preset. Full backup and restore use the CFW editor.'
+                : '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot export CFW scenes or audio stored on the pedal.',
+            style: AppText.uiHint.copyWith(color: Palette.info),
+          ),
+        ],
+        const SizedBox(height: 12),
+        AssetManager(
+          locked: busy.value,
+          onStatus: (text, {isError = false}) {
+            message.value = text;
+            failed.value = isError;
+          },
         ),
         const SizedBox(height: 14),
         button(

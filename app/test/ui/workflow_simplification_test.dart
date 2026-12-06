@@ -74,6 +74,7 @@ void main() {
     });
   }
   for (final size in const [
+    Size(320, 568),
     Size(568, 320),
     Size(852, 393),
     Size(768, 1024),
@@ -95,7 +96,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Close').hitTestable(), findsOneWidget);
       final range = find.widgetWithText(SonicIconButton, 'Setlist Range');
-      await tester.ensureVisible(range);
+      expect(range.hitTestable(), findsOneWidget);
       await tester.tap(range);
       await tester.pumpAndSettle();
       final rangeDialog = find.byType(PresetRangeDialog);
