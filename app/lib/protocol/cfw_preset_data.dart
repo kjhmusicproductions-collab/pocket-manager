@@ -121,6 +121,14 @@ class CfwPresetData {
     fields[0x3003]!,
   ).getUint32(module * 4, Endian.little);
 
+  bool moduleIsOn(int module) {
+    final bit = module == 9 ? 3 : module;
+    final states = ByteData.sublistView(
+      fields[0x3001]!,
+    ).getUint32(0, Endian.little);
+    return (states & (1 << bit)) != 0;
+  }
+
   /// Eight float32 slots per module in TLV 3004.
   double parameterAt(int module, int parameter) => ByteData.sublistView(
     fields[0x3004]!,
@@ -190,26 +198,77 @@ class CfwPresetScenes {
   final Uint8List raw;
   final Map<int, Uint8List> modules;
 
-  bool get hasOnOff => modules.values.any((entry) => (entry[1] & 0x0a) != 0);
+  static const _onOff = 0x0a;
+  static const _stale = 0x80;
+
+  static bool _switchOnly(Uint8List entry) =>
+      (entry[1] & _onOff) != 0 &&
+      (entry[1] & 0x60) == 0 &&
+      entry[2] == 0 &&
+      entry[3] == 0;
+
+  bool get hasOnOff => modules.values.any((entry) => (entry[1] & _onOff) != 0);
 
   /// CFW 1.1.5 can return an empty flash scene read for presets with on/off
   /// overrides. The live edit-buffer read is authoritative for that case.
   bool matchesStored(CfwPresetScenes stored) =>
-      sameAs(stored) || (stored.modules.isEmpty && hasOnOff);
+      sameSettingsAs(stored) || (stored.modules.isEmpty && hasOnOff);
 
-  bool sameAs(CfwPresetScenes other) =>
+  /// The effect ID and stale bit bind Scene knob values to their model. An
+  /// on/off-only entry switches the block even when those fields differ.
+  bool sameSettingsAs(CfwPresetScenes other) =>
       modules.length == other.modules.length &&
-      modules.entries.every(
-        (entry) => listEquals(entry.value, other.modules[entry.key]),
-      );
+      modules.entries.every((entry) {
+        final before = entry.value;
+        final after = other.modules[entry.key];
+        return listEquals(before, after) ||
+            (after != null &&
+                _switchOnly(before) &&
+                _switchOnly(after) &&
+                ((before[1] ^ after[1]) & ~_stale) == 0);
+      });
+
+  void ensureModelCanChange(int module) {
+    final entry = modules[module];
+    if (entry == null || _switchOnly(entry)) return;
+    final scenes = [
+      if (entry[2] != 0) 'Scene 1',
+      if (entry[3] != 0) 'Scene 2',
+    ].join(' and ');
+    throw StateError(
+      scenes.isEmpty
+          ? 'This block has Scene editing enabled. Keep its model to preserve that setting.'
+          : 'Changing this model would remove the knob settings in $scenes. '
+                'CFW shares one model across Base and both Scenes.',
+    );
+  }
 
   void ensureCanSave(CfwPresetData live, CfwPresetData stored) {
     for (final entry in modules.entries) {
       final values = entry.value;
+      final modelChanged = live.modelAt(entry.key) != stored.modelAt(entry.key);
+      final stale = (values[1] & _stale) != 0;
+      if (_switchOnly(values)) {
+        // The firmware can discard a Scene switch that duplicates Base on
+        // save. Preserve explicit overrides when changing a model.
+        if (modelChanged || stale) {
+          final baseOn = live.moduleIsOn(entry.key);
+          final flags = values[1];
+          final redundantScene1 =
+              (flags & 2) != 0 && ((flags & 4) != 0) == baseOn;
+          final redundantScene2 =
+              (flags & 8) != 0 && ((flags & 16) != 0) == baseOn;
+          if (redundantScene1 || redundantScene2) {
+            throw StateError(
+              'CFW would drop a Scene switch that now matches Base. '
+              'Keep the original model to preserve both Scene settings.',
+            );
+          }
+        }
+        continue;
+      }
       final hasParameters = (values[2] | values[3]) != 0;
-      if ((values[1] & 0x80) != 0 ||
-          (hasParameters &&
-              live.modelAt(entry.key) != stored.modelAt(entry.key))) {
+      if (stale || (hasParameters && modelChanged)) {
         throw StateError(
           'An effect model changed under existing Scenes. Restore its original model before saving.',
         );

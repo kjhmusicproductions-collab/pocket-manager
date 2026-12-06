@@ -74,24 +74,23 @@ class CfwPresetSession {
     if (!ok) throw StateError('$operation was not acknowledged.');
   }
 
-  /// A model change invalidates a Scene entry that was built for that
-  /// module. Check before changing the edit buffer so neither Scene is lost.
+  /// Scene switches are model-independent. Lock the Scene settings across
+  /// selection and Save so an incomplete pedal read cannot hide an override.
   Future<void> selectStudioEffect(
     PresetRef preset,
     int module,
-    String frame,
-  ) async {
+    String frame, {
+    CfwPresetScenes? expectedScenes,
+    void Function(CfwPresetScenes)? rememberScenes,
+  }) async {
     final index = preset.number + (preset.bank == .factory ? 50 : 0);
     await service.flushWrites();
     await _checkSlot(index);
     final scenes = CfwPresetScenes.decode(
       await _read(.liveScenes, preset.number),
     );
-    if (scenes.modules.containsKey(module)) {
-      throw StateError(
-        'This block is used by a Scene. Keep its model to preserve the Scene.',
-      );
-    }
+    _checkSceneBaseline(scenes, expectedScenes);
+    scenes.ensureModelCanChange(module);
     if (preset.bank == .user) {
       final stored = CfwPresetScenes.decode(
         await _read(.storedScenes, preset.number),
@@ -103,12 +102,22 @@ class CfwPresetSession {
     await _checkSlot(index);
     await _ack(buildSysexWriteFrame([0x11, 0x32, 0]), 'Selecting Base');
     await _checkSlot(index);
+    // Keep the snapshot even if selection succeeds but its readback fails.
+    rememberScenes?.call(scenes);
     await _ack(frame, 'Selecting the effect');
     await _checkSlot(index);
-    if (!scenes.sameAs(
+    if (!scenes.sameSettingsAs(
       CfwPresetScenes.decode(await _read(.liveScenes, preset.number)),
     )) {
       throw StateError('The pedal returned different Scenes after selection.');
+    }
+  }
+
+  void _checkSceneBaseline(CfwPresetScenes scenes, CfwPresetScenes? expected) {
+    if (expected != null && !scenes.sameSettingsAs(expected)) {
+      throw StateError(
+        'Scene settings changed after a model edit. Reload the saved preset before editing again.',
+      );
     }
   }
 
@@ -116,6 +125,7 @@ class CfwPresetSession {
     int slot,
     String name, {
     required Future<String> Function(Map<String, dynamic>) persistBackup,
+    CfwPresetScenes? expectedScenes,
     void Function(CfwPresetData)? verifyEdits,
     void Function(String)? onProgress,
   }) async {
@@ -137,6 +147,7 @@ class CfwPresetSession {
       final original = CfwPresetData.fromFlash(record);
       final stored = CfwPresetScenes.decode(await _read(.storedScenes, slot));
       final scenes = CfwPresetScenes.decode(await _read(.liveScenes, slot));
+      _checkSceneBaseline(scenes, expectedScenes);
       if (!scenes.matchesStored(stored)) {
         throw StateError(
           'The live Scenes differ from the stored Scenes. Save scene edits on the pedal first.',
@@ -157,14 +168,19 @@ class CfwPresetSession {
       final live = CfwPresetData.fromLive(dump);
       scenes.ensureCanSave(live, original);
       verifyEdits?.call(live);
-      if (!scenes.sameAs(
+      if (!scenes.sameSettingsAs(
         CfwPresetScenes.decode(await _read(.liveScenes, slot)),
       )) {
         throw StateError('The live Scenes changed while preparing the save.');
       }
 
       backup = await persistBackup(
-        _recovery(slot, original.name!, record, scenes),
+        _recovery(
+          slot,
+          original.name!,
+          record,
+          stored.modules.isNotEmpty ? stored : expectedScenes ?? scenes,
+        ),
       );
       await _checkSlot(slot);
       onProgress?.call('Saving $label on the pedal…');
@@ -195,7 +211,7 @@ class CfwPresetSession {
       await _ack(select, 'Reloading $label');
       await Future<void>.delayed(settle);
       await _checkSlot(slot);
-      if (!scenes.sameAs(
+      if (!scenes.sameSettingsAs(
         CfwPresetScenes.decode(await _read(.liveScenes, slot)),
       )) {
         throw StateError('Scene readback differs after reloading.');

@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' show ImageByteFormat;
@@ -88,6 +89,7 @@ class _Device extends DeviceService {
 
   final live = CfwAssetFrames.payload(u01StateDump)!;
   Uint8List scenes = _bothScenes;
+  Uint8List? scenesAfterModelChange;
   late final original = Uint8List.fromList([
     0xff,
     0xff,
@@ -174,6 +176,7 @@ class _Device extends DeviceService {
     final data = ByteData.sublistView(payload);
     final base = ByteData.sublistView(live);
     if (payload[1] == 0x47) {
+      scenes = scenesAfterModelChange ?? scenes;
       final module = data.getUint32(2, Endian.little);
       final wireId = data.getUint32(10, Endian.little);
       base.setUint32(100 + 4 * module, wireId, Endian.little);
@@ -226,9 +229,10 @@ void main() {
     backups = [];
   });
 
-  Future<void> save() => session.saveInPlace(
+  Future<void> save({CfwPresetScenes? expectedScenes}) => session.saveInPlace(
     _slot,
     _name,
+    expectedScenes: expectedScenes,
     persistBackup: (backup) async {
       expect(device.saved, isFalse);
       backups.add(backup);
@@ -414,27 +418,125 @@ void main() {
   );
 
   test(
-    'a Scene on the target block stops a model change before any write',
+    'switch-only user Scenes survive a Studio model change and save',
     () async {
-      final entry = _bothScenes.sublist(8)..[0] = 7;
-      device.scenes = _scenes(entry, 1);
+      // Both Scenes bypass the delay while Base keeps it on.
+      const switches = [7, 0x0b, 0, 0, 0x0f, 0, 0, 0x0b];
+      final original = _scenes([..._bothScenes.skip(8), ...switches], 2);
+      device.scenes = original;
+      device.storedHasOnOff = false;
+      device.scenesAfterModelChange = _scenes([
+        ..._bothScenes.skip(8),
+        7,
+        0x8b,
+        0,
+        0,
+        0x0f,
+        0,
+        0,
+        0x0b,
+      ], 2);
+      CfwPresetScenes? baseline;
+      await session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+        rememberScenes: (scenes) => baseline = scenes,
+      );
+      expect(baseline!.raw, original);
+      await save(expectedScenes: baseline);
+      final flash = CfwPresetData.fromFlash(
+        (await device.requestCfwPresetData(.record, _slot))!,
+      );
+      expect(flash.modelAt(7), 0x0b0000c0);
+      expect(
+        CfwPresetScenes.decode(device.scenes).sameSettingsAs(baseline!),
+        isTrue,
+      );
+      expect(
+        (backups.single['presets'] as List).single['scenes'],
+        base64Encode(original),
+      );
+    },
+  );
+
+  test(
+    'a dropped switch blocks flash when the pedal returns empty stored Scenes',
+    () async {
+      device.scenes = _scenes([
+        ..._bothScenes.skip(8),
+        7,
+        0x0b,
+        0,
+        0,
+        0x0f,
+        0,
+        0,
+        0x0b,
+      ], 2);
+      device.storedHasOnOff = false;
+      device.scenesAfterModelChange = _bothScenes;
+      CfwPresetScenes? baseline;
       await expectLater(
         session.selectStudioEffect(
           const PresetRef(.user, _slot),
           7,
           buildCfwEffectFrame(7, 0x0b0000c0),
+          rememberScenes: (scenes) => baseline = scenes,
         ),
+        throwsStateError,
+      );
+      expect(baseline, isNotNull);
+      await expectLater(save(expectedScenes: baseline), throwsStateError);
+      expect(device.saved, isFalse);
+      expect(backups, isEmpty);
+    },
+  );
+
+  test(
+    'a switch matching the edited Base cannot be silently folded on save',
+    () async {
+      // Scene 2 explicitly enables Delay, which also happens to be on in Base.
+      device.scenes = _scenes([7, 0x1b, 0, 0, 0x0f, 0, 0, 0x0b], 1);
+      await session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+      );
+      await expectLater(
+        save(),
         throwsA(
           isA<StateError>().having(
             (e) => e.message,
             'message',
-            contains('used by a Scene'),
+            contains('matches Base'),
           ),
         ),
       );
-      expect(device.commands, isEmpty);
+      expect(device.saved, isFalse);
+      expect(backups, isEmpty);
     },
   );
+
+  test('Scene knob overrides stop a model change before any write', () async {
+    final entry = _bothScenes.sublist(8)..[0] = 7;
+    device.scenes = _scenes(entry, 1);
+    await expectLater(
+      session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+      ),
+      throwsA(
+        isA<StateError>().having(
+          (e) => e.message,
+          'message',
+          contains('remove the knob settings in Scene 1 and Scene 2'),
+        ),
+      ),
+    );
+    expect(device.commands, isEmpty);
+  });
 
   test('an unverified Base edit stops before backup and flash write', () async {
     await expectLater(
@@ -457,6 +559,18 @@ void main() {
   ]) {
     testWidgets('Studio picker, controls and Save at $size', (tester) async {
       SharedPreferences.setMockInitialValues({});
+      device.scenes = _scenes([
+        ..._bothScenes.skip(8),
+        7,
+        0x0b,
+        0,
+        0,
+        0x0f,
+        0,
+        0,
+        0x0b,
+      ], 2);
+      device.storedHasOnOff = false;
       const preset = PresetRef(.user, _slot);
       final selectedModule = ValueNotifier(5);
       addTearDown(selectedModule.dispose);
@@ -611,7 +725,7 @@ void main() {
       expect(flash.parameterAt(5, 0), -4.5);
       expect(flash.parameterAt(7, 1), 5);
       expect(flash.parameterAt(8, 2), 62);
-      expect(device.scenes, _bothScenes);
+      expect(CfwPresetScenes.decode(device.scenes).modules.keys, [3, 7]);
       tester.view.physicalSize = const Size(1280, 800);
       await tester.pumpAndSettle();
       expect(find.text('Studio Verb').hitTestable(), findsOneWidget);

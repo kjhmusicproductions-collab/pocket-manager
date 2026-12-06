@@ -37,6 +37,14 @@ import 'preset_workflows.dart';
 /// The last preset successfully loaded onto the device.
 final currentPresetProvider = StateProvider<PresetRef?>((ref) => null);
 
+/// The pedal can report no stored Scene data for presets with on/off overrides.
+final _studioSceneBaselineProvider = StateProvider<CfwPresetScenes?>((ref) {
+  ref.watch(currentPresetProvider);
+  ref.watch(connectionStateProvider);
+  ref.watch(deviceServiceProvider);
+  return null;
+});
+
 /// The decoded state (modules/order/volume) of the current preset, if fetched.
 final currentPresetStateProvider = StateProvider<DecodedPresetState?>(
   (ref) => null,
@@ -486,12 +494,19 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
     final epoch = service.connectionEpoch;
     final busy = ref.read(presetLoadingProvider.notifier)..state = true;
     final status = ref.read(presetLoadStatusProvider.notifier);
+    final sceneBaseline = ref.read(_studioSceneBaselineProvider.notifier);
     try {
       await CfwPresetSession(
         service,
         data.commands,
         PresetNameCodec(data.characters),
-      ).selectStudioEffect(preset, moduleId, frame);
+      ).selectStudioEffect(
+        preset,
+        moduleId,
+        frame,
+        expectedScenes: sceneBaseline.state,
+        rememberScenes: (scenes) => sceneBaseline.state ??= scenes,
+      );
       if (!ref.context.mounted ||
           service.connectionEpoch != epoch ||
           ref.read(currentPresetProvider) != preset ||
@@ -751,6 +766,7 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
         slot,
         normalized,
         persistBackup: storage.journalCfw,
+        expectedScenes: ref.read(_studioSceneBaselineProvider),
         verifyEdits: (live) {
           final effects = ref.read(currentSelectedEffectsProvider);
           final parameters = ref.read(currentParametersProvider);
@@ -792,6 +808,7 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
     }
     if (!ref.context.mounted) return false;
     final saved = PresetRef(.user, slot);
+    if (cfw) ref.read(_studioSceneBaselineProvider.notifier).state = null;
     ref.read(currentPresetProvider.notifier).state = saved;
     ref.read(presetNamesProvider.notifier).state = {
       ...ref.read(presetNamesProvider),
