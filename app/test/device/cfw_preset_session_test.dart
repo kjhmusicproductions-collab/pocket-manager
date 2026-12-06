@@ -133,6 +133,26 @@ class _Device extends DeviceService {
   int missedPostSaveReads = 0;
   int slot = _slot;
 
+  void seedDelay(int model, {required int time, int? modeSlot, int mode = 0}) {
+    // Flash adds a 20-byte prefix in place of the live command's two bytes.
+    for (final (bytes, prefix) in [(live, 0), (original, 18)]) {
+      final data = ByteData.sublistView(bytes)
+        ..setUint32(prefix + 100 + 4 * 7, model, Endian.little)
+        ..setFloat32(
+          prefix + 144 + 4 * (7 * 8 + 1),
+          time.toDouble(),
+          Endian.little,
+        );
+      if (modeSlot != null) {
+        data.setFloat32(
+          prefix + 144 + 4 * (7 * 8 + modeSlot),
+          mode.toDouble(),
+          Endian.little,
+        );
+      }
+    }
+  }
+
   bool get saved => commands.any((wire) {
     final bytes = CfwAssetFrames.payload(wire.toUpperCase());
     return bytes != null && bytes[1] == 0x4a;
@@ -663,10 +683,236 @@ void main() {
   });
 
   test(
+    'both free-running Scene Time overrides survive in milliseconds',
+    () async {
+      const values = [35.0, 490.0, 620.0, 71.0];
+      device.scenes = _scenes(
+        _delaySceneEntry(scene1: 0x03, scene2: 0x06, values: values),
+        1,
+      );
+      device.storedSceneSnapshot = device.scenes;
+      CfwStudioSceneEdit? edit;
+      await session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+        rememberEdit: (draft) => edit = draft,
+      );
+      await save(sceneEdit: edit);
+      expect(
+        CfwPresetScenes.decode(device.storedSceneSnapshot!).modules[7],
+        _delaySceneEntry(
+          scene1: 0x03,
+          scene2: 0x06,
+          model: 0x0b0000c0,
+          values: values,
+        ),
+      );
+      final flash = CfwPresetData.fromFlash(
+        (await device.requestCfwPresetData(.record, _slot))!,
+      );
+      expect(flash.parameterAt(7, 1), 400);
+      expect(flash.parameterAt(7, 7), 0);
+    },
+  );
+
+  test('stock Delay Sync keeps dotted and triplet notes per Scene', () async {
+    device.seedDelay(0x0b00000b, time: 4, modeSlot: 3, mode: 1);
+    device.scenes = _scenes(
+      _delaySceneEntry(scene1: 2, scene2: 2, values: const [8, 9]),
+      1,
+    );
+    final originalScenes = device.scenes;
+    device.storedSceneSnapshot = originalScenes;
+    CfwStudioSceneEdit? edit;
+    await session.selectStudioEffect(
+      const PresetRef(.user, _slot),
+      7,
+      buildCfwEffectFrame(7, 0x0b0000c0),
+      rememberEdit: (draft) => edit = draft,
+    );
+    expect(
+      device.commands.indexOf(buildCfwParameterFrame(7, 7, 2)),
+      lessThan(device.commands.indexOf(buildCfwParameterFrame(7, 1, 4))),
+    );
+    await save(sceneEdit: edit);
+    expect(
+      CfwPresetScenes.decode(device.storedSceneSnapshot!).modules[7],
+      _delaySceneEntry(
+        scene1: 2,
+        scene2: 2,
+        model: 0x0b0000c0,
+        values: const [8, 9],
+      ),
+    );
+    final flash = CfwPresetData.fromFlash(
+      (await device.requestCfwPresetData(.record, _slot))!,
+    );
+    expect(flash.parameterAt(7, 1), 4);
+    expect(flash.parameterAt(7, 7), 2);
+    expect(
+      (backups.single['presets'] as List).single['scenes'],
+      base64Encode(originalScenes),
+    );
+  });
+
+  test(
+    'Sweep Delay Sync maps to Studio slot 7 while each Scene keeps its unit',
+    () async {
+      device.seedDelay(0x0b000006, time: 5, modeSlot: 6, mode: 1);
+      device.scenes = _scenes(
+        _delaySceneEntry(
+          model: 0x0b000006,
+          scene1: 0x42,
+          scene2: 2,
+          values: const [775, 0, 6],
+        ),
+        1,
+      );
+      device.storedSceneSnapshot = device.scenes;
+      CfwStudioSceneEdit? edit;
+      await session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+        rememberEdit: (draft) => edit = draft,
+      );
+      // Both scenes have different time units, and the moved Sync field is
+      // after Time in the Scene 1 wire mask.
+      expect(
+        CfwPresetScenes.decode(device.scenes).modules[7],
+        _delaySceneEntry(
+          model: 0x0b0000c0,
+          scene1: 0x82,
+          scene2: 2,
+          values: const [775, 0, 6],
+        ),
+      );
+      await save(sceneEdit: edit);
+      expect(
+        CfwPresetScenes.decode(device.storedSceneSnapshot!).modules[7],
+        _delaySceneEntry(
+          model: 0x0b0000c0,
+          scene1: 0x82,
+          scene2: 2,
+          values: const [775, 0, 6],
+        ),
+      );
+    },
+  );
+
+  test(
+    'native pending Sync keeps the quarter note and inherited millisecond Scene',
+    () async {
+      device.seedDelay(0x0b0000c5, time: 600, modeSlot: 7, mode: 3);
+      device.scenes = _scenes(
+        _delaySceneEntry(
+          model: 0x0b0000c5,
+          scene1: 0x80,
+          scene2: 2,
+          values: const [1, 8],
+        ),
+        1,
+      );
+      device.storedSceneSnapshot = device.scenes;
+      CfwStudioSceneEdit? edit;
+      await session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+        rememberEdit: (draft) => edit = draft,
+      );
+      await save(sceneEdit: edit);
+      final flash = CfwPresetData.fromFlash(
+        (await device.requestCfwPresetData(.record, _slot))!,
+      );
+      expect(flash.parameterAt(7, 1), 4);
+      expect(flash.parameterAt(7, 7), 3);
+      expect(
+        CfwPresetScenes.decode(device.storedSceneSnapshot!).modules[7],
+        _delaySceneEntry(
+          model: 0x0b0000c0,
+          scene1: 0x82,
+          scene2: 2,
+          values: const [600, 1, 8],
+        ),
+      );
+    },
+  );
+
+  test(
+    'a Scene above the Studio Delay ms limit stops before model change',
+    () async {
+      device.seedDelay(0x0b0000c5, time: 600, modeSlot: 7, mode: 0);
+      device.scenes = _scenes(
+        _delaySceneEntry(
+          model: 0x0b0000c5,
+          scene1: 0,
+          scene2: 2,
+          values: const [1800],
+        ),
+        1,
+      );
+      await expectLater(
+        session.selectStudioEffect(
+          const PresetRef(.user, _slot),
+          7,
+          buildCfwEffectFrame(7, 0x0b0000c0),
+          rememberEdit: (_) =>
+              fail('out-of-range Time must stop the migration'),
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('Scene 2 Delay Time'),
+          ),
+        ),
+      );
+      expect(
+        device.commands.map(
+          (wire) => CfwAssetFrames.payload(wire.toUpperCase())![1],
+        ),
+        [0x32],
+      );
+    },
+  );
+
+  test(
+    'changing Base Sync cannot save incompatible inherited Scene Time',
+    () async {
+      device.scenes = _scenes(
+        _delaySceneEntry(scene1: 2, scene2: 2, values: const [490, 770]),
+        1,
+      );
+      device.storedSceneSnapshot = device.scenes;
+      CfwStudioSceneEdit? edit;
+      await session.selectStudioEffect(
+        const PresetRef(.user, _slot),
+        7,
+        buildCfwEffectFrame(7, 0x0b0000c0),
+        rememberEdit: (draft) => edit = draft,
+      );
+      await device.sendFrame(buildCfwParameterFrame(7, 7, 2));
+      await expectLater(
+        save(sceneEdit: edit),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('Scene 1 Delay Time'),
+          ),
+        ),
+      );
+      expect(device.saved, isFalse);
+    },
+  );
+
+  test(
     'unsupported Scene Delay controls stop before selecting Studio Delay',
     () async {
       device.scenes = _scenes(
-        _delaySceneEntry(scene1: 0x03, scene2: 0, values: const [30, 490]),
+        _delaySceneEntry(scene1: 0x11, scene2: 0, values: const [30, 1]),
         1,
       );
       await expectLater(
@@ -865,7 +1111,7 @@ void main() {
             expect(container.read(currentParametersProvider)[7]![2], 30);
             expect(
               container.read(presetLoadStatusProvider),
-              contains('Scene Mix and Feedback preserved'),
+              contains('Scene Mix, Feedback, Time and Sync preserved'),
             );
             expect(find.byType(TapTempoControl), findsOneWidget);
             final mode = find.byWidgetPredicate(

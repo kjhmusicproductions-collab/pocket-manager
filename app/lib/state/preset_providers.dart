@@ -526,7 +526,7 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
         status.state = 'Could not verify the effect selection on the pedal.';
       } else {
         status.state = migrated
-            ? 'Studio Delay selected. Scene Mix and Feedback preserved.'
+            ? 'Studio Delay selected. Scene Mix, Feedback, Time and Sync preserved.'
             : 'Selected ${data.effects.byId(effectId)?.name ?? 'effect'}';
       }
     } catch (error) {

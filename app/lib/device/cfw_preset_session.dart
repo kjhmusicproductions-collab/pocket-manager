@@ -84,7 +84,7 @@ class CfwPresetSession {
   }
 
   /// Changes the Base model and verifies the entire Scene section. A
-  /// Studio Delay transfer changes only its verified Mix/Feedback overrides.
+  /// Studio Delay transfer changes only its verified shared Delay overrides.
   Future<bool> selectStudioEffect(
     PresetRef preset,
     int module,
@@ -133,7 +133,7 @@ class CfwPresetSession {
     if (migration != null) {
       for (final write in migration.baseWrites) {
         await _checkSlot(index);
-        await _ack(write, 'Copying Base Delay levels');
+        await _ack(write, 'Copying Base Delay settings');
       }
       migration.verifyBase(await _readBase());
       await _checkSlot(index);

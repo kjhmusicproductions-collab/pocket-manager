@@ -157,6 +157,8 @@ class CfwPresetData {
 class CfwPresetScenes {
   CfwPresetScenes._(this.raw, this.modules);
 
+  static const _maxSize = 616;
+
   factory CfwPresetScenes.decode(Uint8List bytes) {
     const invalid = FormatException('Incomplete or invalid CFW scene data');
     if (bytes.length < 8) throw invalid;
@@ -166,7 +168,7 @@ class CfwPresetScenes {
     if (data.getUint16(0, Endian.little) != 0x4353 ||
         (body != 1 && body != 2) ||
         length < 8 ||
-        length > 616 ||
+        length > _maxSize ||
         length > bytes.length ||
         data.getUint16(6, Endian.little) !=
             Crc16Modbus.ofBytes(bytes.sublist(8, length))) {
@@ -235,15 +237,21 @@ class CfwPresetScenes {
 
   CfwPresetScenes replaceModule(Uint8List entry) {
     final previous = modules[entry[0]];
-    if (previous == null || previous.length != entry.length) {
-      throw const FormatException('Scene entry size changed');
-    }
+    if (previous == null) throw const FormatException('Scene entry is missing');
     final offset = previous.offsetInBytes - raw.offsetInBytes;
-    final updated = Uint8List.fromList(raw)
-      ..setRange(offset, offset + entry.length, entry);
-    ByteData.sublistView(
-      updated,
-    ).setUint16(6, Crc16Modbus.ofBytes(updated.sublist(8)), Endian.little);
+    final updated = Uint8List.fromList([
+      ...raw.take(offset),
+      ...entry,
+      ...raw.skip(offset + previous.length),
+    ]);
+    if (updated.length > _maxSize) {
+      throw const FormatException(
+        'The pedal has no room to retain these Delay Scene values.',
+      );
+    }
+    ByteData.sublistView(updated)
+      ..setUint16(4, updated.length, Endian.little)
+      ..setUint16(6, Crc16Modbus.ofBytes(updated.sublist(8)), Endian.little);
     return CfwPresetScenes.decode(updated);
   }
 
