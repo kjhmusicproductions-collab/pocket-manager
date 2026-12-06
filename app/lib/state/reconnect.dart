@@ -81,7 +81,8 @@ Future<bool> connectAndSync(
     await ref.read(deviceServiceProvider).enterEditSession();
   }
 
-  if (ref.read(effectiveDeviceModelProvider) == DeviceModel.pocketMaster) {
+  if (!ref.read(presetLoadingProvider) &&
+      ref.read(effectiveDeviceModelProvider) == DeviceModel.pocketMaster) {
     try {
       await refreshCfwVersion(ref);
     } catch (_) {
