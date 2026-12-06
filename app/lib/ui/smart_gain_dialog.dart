@@ -145,7 +145,7 @@ class SmartGainDialog extends HookConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       const Text(
-                        'Use the pedal’s processed USB input (WET). Keep Master Volume and input gain fixed. Replay the same DI through re-amp, or repeat the same phrase.',
+                        'Choose processed USB input (WET). Keep levels fixed and repeat the same phrase or DI.',
                         style: AppText.uiHint,
                       ),
                       const SizedBox(height: 8),
@@ -195,7 +195,7 @@ class SmartGainDialog extends HookConsumerWidget {
                         )
                       else
                         const Text(
-                          'Measure one reference preset, or enter a target from −60 to 0 LUFS.',
+                          'Capture one reference or enter −60 to 0 LUFS.',
                           style: AppText.uiHint,
                         ),
                       const SizedBox(height: 8),
@@ -332,13 +332,13 @@ class SmartGainDialog extends HookConsumerWidget {
                               if (nextVolume == null &&
                                   advice.recommendedDb.abs() > 0.7)
                                 Text(
-                                  'On the pedal, ${first.value!.volume >= 10 ? 'lower' : 'raise'} Preset Volume by 5–10 points from ${first.value!.volume}. Replay the same performance with the same tone and scene.',
+                                  'On the pedal, ${first.value!.volume >= 10 ? 'lower' : 'raise'} Preset Volume by 5–10 from ${first.value!.volume}. Repeat the same phrase and scene.',
                                   style: AppText.uiHint,
                                 ),
                               if (calibration != null &&
                                   calibration.second.preset != preset)
                                 Text(
-                                  'Using the volume calibration from ${calibration.second.preset.label}. Remeasure after applying to check the result.',
+                                  'Calibration: ${calibration.second.preset.label}. Remeasure after applying.',
                                   style: AppText.uiHint,
                                 ),
                               if (nextVolume != null &&
@@ -346,7 +346,7 @@ class SmartGainDialog extends HookConsumerWidget {
                                 Text(
                                   firmware == FirmwareProfile.unconfirmed
                                       ? 'Confirm firmware in Settings to apply, or set the suggested value on the pedal.'
-                                      : 'Apply changes the live preset. Audition or measure again, then save on ${firmware == FirmwareProfile.pocketMasterCfw ? 'the pedal' : 'the pedal or in Pocket Manager'} if it sounds right.',
+                                      : 'Apply is live. Listen, then save ${firmware == FirmwareProfile.pocketMasterCfw ? 'on the pedal' : 'when ready'}.',
                                   style: AppText.uiHint,
                                 ),
                             ],

@@ -27,6 +27,12 @@ class ConnectionPrefs {
   static const _modelOverride = 'device_model_override';
   static const _firmwareProfile = 'firmware_profile';
   static const _confirmedCfwVersion = 'confirmed_cfw_version';
+  static const _quickStartDismissed = 'quick_start_dismissed';
+
+  bool get quickStartDismissed => _prefs.getBool(_quickStartDismissed) == true;
+
+  Future<void> dismissQuickStart() =>
+      _prefs.setBool(_quickStartDismissed, true);
 
   /// The saved profile iff auto-connect is armed; else null. Returns null
   /// defensively for a BLE profile with no stored device name (never

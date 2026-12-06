@@ -22,12 +22,12 @@ class ProductCredits extends HookWidget {
         ),
         const SizedBox(height: 12),
         const Text(
-          'Based on SonicMaster. Copyright © 2026 Andrii Klaptsov (Skyggedans), MIT License. Original license and notices remain included. PocketEdit by suckyble informed workflow research; its unlicensed code and graphics are not bundled.',
+          'SonicMaster © 2026 Andrii Klaptsov (Skyggedans), MIT. Workflow reference: PocketEdit by suckyble.',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),
         const Text(
-          'Barlow and Roboto Mono: SIL OFL. Material icons and folder identity: Apache 2.0. KJH additions include guarded preset management, recovery, app-connected ranges, Master lock and the interface. Independent test build; not an official SONICAKE application.',
+          'Barlow and Roboto Mono: SIL OFL. Material icons and folder symbol: Apache 2.0. Independent KJH Productions test build.',
           style: AppText.uiHint,
         ),
         const SizedBox(height: 12),
@@ -52,11 +52,6 @@ class ProductCredits extends HookWidget {
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 12),
-        const Text(
-          'Pocket Control configuration and standalone range looping are not verified. Smart Gain is coming soon. Hardware audio readback is unavailable; backup originals must be supplied.',
-          style: AppText.uiHint,
         ),
       ],
     );

@@ -14,6 +14,7 @@ import '../theme/app_text.dart';
 import 'cfw_performance_controls.dart';
 import 'knob_control.dart';
 import 'product_credits.dart';
+import 'quick_start.dart';
 import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 
@@ -269,12 +270,19 @@ class GlobalSettingsDialog extends ConsumerWidget {
               ),
             ),
           const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: SonicButton(
-              label: 'Close',
-              onPressed: () => Navigator.pop(context),
-            ),
+          Row(
+            children: [
+              SonicButton(
+                label: 'Quick start',
+                height: 36,
+                onPressed: () => showQuickStart(context),
+              ),
+              const Spacer(),
+              SonicButton(
+                label: 'Close',
+                onPressed: () => Navigator.pop(context),
+              ),
+            ],
           ),
         ],
       ),
@@ -523,7 +531,7 @@ class _DeviceModelSelector extends ConsumerWidget {
         const SizedBox(height: 6),
         if (override == null && detected == DeviceModel.unknown) ...[
           const Text(
-            'Shared transport names cannot confirm the model. Smart Box connections use Pocket Master compatible controls until you choose the actual device.',
+            'Smart Box is a shared connection name. Choose your pedal model to confirm it.',
             style: AppText.uiHint,
           ),
           const SizedBox(height: 8),
@@ -562,11 +570,11 @@ class _FirmwareProfileSelector extends ConsumerWidget {
     final effects = ref.watch(currentSelectedEffectsProvider);
     final help = switch (profile) {
       FirmwareProfile.unconfirmed =>
-        'Connection names cannot identify firmware. Confirm the installed version before writing User presets.',
+        'Confirm firmware before writing User presets.',
       FirmwareProfile.stock133 =>
-        'Stock 1.3.3 preset writes use backup and full readback verification.',
+        'User slot writes are backed up and verified.',
       FirmwareProfile.pocketMasterCfw =>
-        'CFW: this editor reads only the stock preset subset. Live block bypass and app-connected setlist routing are available; Save, rename, reorder and restore remain paused because scenes, extra models and the native preset order are not yet preserved. A/B Chorus, Clone + IR and Global EQ can change the sound. Use the CFW editor for complete backup and editing.',
+        'Live Bypass and Setlist Range are available. Use the CFW editor to save, rename, reorder or restore presets and scenes.',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -607,7 +615,7 @@ class _FirmwareProfileSelector extends ConsumerWidget {
                 ? 'Device reply: CFW $detectedVersion'
                 : confirmedVersion != null
                 ? 'User confirmed: CFW $confirmedVersion · device version not read'
-                : 'Device version not read. Confirm the number shown on the pedal under Settings → About.',
+                : 'Check Settings → About on your pedal, then confirm its version.',
             style: AppText.uiHint,
           ),
           if (detectedVersion == null && confirmedVersion != '1.1.5') ...[

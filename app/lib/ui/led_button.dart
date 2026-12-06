@@ -22,7 +22,7 @@ class LedButton extends HookWidget {
   Widget build(BuildContext context) {
     final pressed = useState(false);
     final hover = useState(false);
-    const led = Color(0xFF71E3A5);
+    const led = Palette.effectEnabled;
     return SonicTip(
       message: isOn
           ? 'Effect enabled · click to bypass'
@@ -65,7 +65,7 @@ class LedButton extends HookWidget {
                       height: 8,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: isOn ? led : const Color(0xFF535753),
+                        color: isOn ? led : Palette.effectBypassed,
                         boxShadow: isOn
                             ? [
                                 BoxShadow(

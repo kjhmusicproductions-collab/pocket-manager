@@ -109,7 +109,7 @@ class SonicToggle extends StatelessWidget {
                                   ? const [
                                       Color(0xFF205139),
                                       Color(0xFF367D5A),
-                                      Color(0xFF71E3A5),
+                                      Palette.effectEnabled,
                                     ]
                                   : const [
                                       Color(0xFF9C4A08),

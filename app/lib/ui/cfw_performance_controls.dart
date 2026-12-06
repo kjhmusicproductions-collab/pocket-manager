@@ -47,7 +47,7 @@ class CfwPerformanceControls extends HookConsumerWidget {
           const SizedBox(height: 6),
           if (settings) ...[
             const Text(
-              'Match the pedal’s CFW Stock MIDI map and channel, then enable controls for this connection. If MIDI CH is All, use channel 1.',
+              'Set the pedal to the CFW Stock MIDI map. Match its channel (All → 1).',
               style: AppText.uiHint,
             ),
             const SizedBox(height: 10),
@@ -106,8 +106,8 @@ class CfwPerformanceControls extends HookConsumerWidget {
           const SizedBox(height: 8),
           Text(
             settings
-                ? 'Scene mode requires scenes saved in the current preset. The pedal shows the active mode.'
-                : 'Scene 1 and Scene 2 toggle back to Base when pressed again. FS1 and FS2 use the pedal’s saved Stomp groups.',
+                ? 'Scene mode needs scenes in the preset. Check the active mode on the pedal.'
+                : 'Press a scene again for Base. FS1 and FS2 toggle saved Stomp groups.',
             style: AppText.uiHint,
           ),
         ],

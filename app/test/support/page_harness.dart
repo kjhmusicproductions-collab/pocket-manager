@@ -69,6 +69,7 @@ Future<ProviderContainer> pumpPage(
   WidgetTester tester, {
   required Size size,
   bool isConnected = true,
+  bool showQuickStart = false,
   PresetRef current = const PresetRef(.user, 1),
   Map<PresetRef, String>? names,
   DecodedPresetState state = loadedPresetState,
@@ -95,6 +96,7 @@ Future<ProviderContainer> pumpPage(
   addTearDown(tester.view.reset);
 
   final prefs = ConnectionPrefs(await SharedPreferences.getInstance());
+  if (!showQuickStart) await prefs.dismissQuickStart();
   final container = ProviderContainer(
     overrides: [
       connectionPrefsProvider.overrideWithValue(prefs),

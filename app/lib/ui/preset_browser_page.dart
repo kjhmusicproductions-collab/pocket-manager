@@ -9,6 +9,7 @@ import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../device/firmware_profile.dart';
 import '../model/preset_ref.dart';
+import '../state/connection_prefs.dart';
 import '../state/data_providers.dart';
 import '../state/device_providers.dart';
 import '../state/edit_providers.dart';
@@ -21,12 +22,14 @@ import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
 import 'app_footer.dart';
 import 'chain_view.dart';
+import 'connection_controls.dart';
 import 'dev_console_page.dart';
 import 'hover_tips.dart';
 import 'module_editor.dart';
 import 'preset_drawer.dart';
 import 'preset_fields_panel.dart';
 import 'preset_rail.dart';
+import 'quick_start.dart';
 import 'sonic_controls.dart';
 import 'sonic_metrics.dart';
 import 'top_bar.dart';
@@ -180,6 +183,8 @@ class PresetBrowserPage extends HookConsumerWidget {
       return () => HardwareKeyboard.instance.removeHandler(shortcut);
     }, const []);
     final isConnected = ref.watch(connectionStateProvider);
+    final prefs = ref.watch(connectionPrefsProvider);
+    final quickStartDismissed = useState(prefs.quickStartDismissed);
     final current = ref.watch(currentPresetProvider);
     final isLoading = ref.watch(presetLoadingProvider);
     final operationStatus = ref.watch(presetLoadStatusProvider);
@@ -352,7 +357,43 @@ class PresetBrowserPage extends HookConsumerWidget {
                                                     crossAxisAlignment:
                                                         .stretch,
                                                     children: [
-                                                      if (emptyMessage != null)
+                                                      if (!isConnected &&
+                                                          !quickStartDismissed
+                                                              .value &&
+                                                          prefs.autoConnectProfile ==
+                                                              null)
+                                                        Center(
+                                                          child: ConstrainedBox(
+                                                            constraints:
+                                                                const BoxConstraints(
+                                                                  maxWidth: 430,
+                                                                ),
+                                                            child: SonicSurface(
+                                                              padding:
+                                                                  EdgeInsets.all(
+                                                                    metrics.isCompact
+                                                                        ? 12
+                                                                        : 20,
+                                                                  ),
+                                                              child: QuickStart(
+                                                                onDismiss: () async {
+                                                                  quickStartDismissed
+                                                                          .value =
+                                                                      true;
+                                                                  await prefs
+                                                                      .dismissQuickStart();
+                                                                },
+                                                                onConnect:
+                                                                    connectAction(
+                                                                      context,
+                                                                      ref,
+                                                                    ),
+                                                              ),
+                                                            ),
+                                                          ),
+                                                        )
+                                                      else if (emptyMessage !=
+                                                          null)
                                                         Text(
                                                           emptyMessage,
                                                           textAlign: .center,
