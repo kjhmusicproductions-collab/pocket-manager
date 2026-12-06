@@ -155,6 +155,35 @@ void main() {
     },
   );
 
+  test(
+    'Clone trim scales both output poles only and preserves the original',
+    () {
+      const profile = CloProfile(
+        biquad: [1, 0, 0, 0, 0],
+        gains: [1, 2, 3, 4],
+        arrayA: [1, .5],
+        arrayB: [.5, .25],
+      );
+      final original = CloCodec.encode(profile);
+      final pedal = CfwAssetFrames.clonePayload(original);
+      final trimmed = CfwAssetFrames.clonePayload(original, trimDb: -8);
+      expect(trimmed, CfwAssetFrames.clonePayload(pedal, trimDb: -8));
+      expect(CfwAssetFrames.clonePayload(trimmed), trimmed);
+      expect(original, CloCodec.encode(profile));
+
+      final data = ByteData.sublistView(trimmed);
+      expect(data.getFloat32(104, Endian.little), closeTo(.398107, .000001));
+      expect(data.getFloat32(108, Endian.little), closeTo(.796214, .000001));
+      expect(trimmed.sublist(112), pedal.sublist(112));
+      for (final invalid in [double.nan, double.infinity, -13.0, .1]) {
+        expect(
+          () => CfwAssetFrames.clonePayload(pedal, trimDb: invalid),
+          throwsFormatException,
+        );
+      }
+    },
+  );
+
   late _Pedal pedal;
   late DeviceService service;
 

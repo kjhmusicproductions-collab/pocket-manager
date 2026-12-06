@@ -20,47 +20,6 @@ Future<void> showPresetRangeDialog(BuildContext context) =>
       builder: (_) => const PresetRangeDialog(),
     );
 
-class PresetRangeActions extends ConsumerWidget {
-  const PresetRangeActions({
-    super.key,
-    this.showToggle = true,
-    this.compact = true,
-  });
-  final bool showToggle;
-  final bool compact;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final active = ref.watch(useSetlistProvider);
-    final busy = ref.watch(presetLoadingProvider);
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showToggle)
-          SonicIconButton(
-            icon: active ? Icons.repeat_on_outlined : Icons.repeat,
-            label: active
-                ? 'Setlist Range on · turn off'
-                : 'Setlist Range off · turn on',
-            color: active ? Palette.accent : null,
-            size: 17,
-            targetSize: compact ? 44 : 32,
-            padding: const EdgeInsets.all(5),
-            onPressed: busy ? null : () => setSetlistEnabled(ref, !active),
-          ),
-        SonicIconButton(
-          icon: Icons.playlist_play_outlined,
-          label: 'Edit or reset Setlist Range',
-          size: 17,
-          targetSize: compact ? 44 : 32,
-          padding: const EdgeInsets.all(5),
-          onPressed: busy ? null : () => showPresetRangeDialog(context),
-        ),
-      ],
-    );
-  }
-}
-
 class PresetRangeDialog extends HookConsumerWidget {
   const PresetRangeDialog({super.key});
   @override

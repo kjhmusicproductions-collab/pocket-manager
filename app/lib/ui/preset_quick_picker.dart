@@ -13,7 +13,6 @@ import '../state/preset_manager.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_text.dart';
 import 'cfw_performance_controls.dart';
-import 'preset_range_dialog.dart';
 import 'sonic_controls.dart';
 import 'sonic_field.dart';
 import 'sonic_metrics.dart';
@@ -90,9 +89,6 @@ class PresetQuickPicker extends HookConsumerWidget {
                     inRange ? 'Setlist presets' : 'Choose preset',
                     style: AppText.dialogTitle,
                   ),
-                ),
-                PresetRangeActions(
-                  showToggle: SonicMetrics.of(context).isCompact,
                 ),
                 SonicIconButton(
                   icon: Icons.close,

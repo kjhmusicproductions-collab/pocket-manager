@@ -129,7 +129,7 @@ class CfwAssetFrames {
 
   /// CFW accepts both the full and pedal-sized CLO. Preserve the original
   /// header and sample bytes when preparing the shorter on-wire variant.
-  static Uint8List clonePayload(Uint8List bytes) {
+  static Uint8List clonePayload(Uint8List bytes, {double trimDb = 0}) {
     final length = bytes.length;
     if (length != CloCodec.totalSize &&
         length != CfwAssetBank.clone.payloadLength) {
@@ -145,9 +145,11 @@ class CfwAssetFrames {
             Crc16Modbus.ofBytes(bytes.sublist(12))) {
       throw const FormatException('Invalid CLO header or checksum');
     }
-    if (length == CfwAssetBank.clone.payloadLength) return bytes;
+    if (length == CfwAssetBank.clone.payloadLength && trimDb == 0) return bytes;
     final trimmed = bytes.sublist(0, CfwAssetBank.clone.payloadLength);
-    ByteData.sublistView(trimmed)
+    final upload = ByteData.sublistView(trimmed);
+    if (trimDb != 0) CloCodec.trimOutput(upload, trimDb);
+    upload
       ..setUint32(4, trimmed.length, Endian.little)
       ..setUint32(20, trimmed.length - 136, Endian.little)
       ..setUint32(132, CloCodec.uploadArrayBTaps, Endian.little)

@@ -23,8 +23,6 @@ void main() {
         size.width / 2,
       );
       final controls = [
-        Icons.repeat,
-        Icons.playlist_play_outlined,
         Icons.folder_copy_outlined,
         Icons.chevron_left,
         Icons.chevron_right,
@@ -45,15 +43,11 @@ void main() {
           .toList();
       expect(positions, orderedEquals([...positions]..sort()));
       expect(
-        tester
-            .getCenter(
-              find.descendant(
-                of: find.byType(TopBar),
-                matching: find.text('WWWWWWWWWW'),
-              ),
-            )
-            .dx,
-        greaterThan(positions[3]),
+        find.descendant(
+          of: find.byType(TopBar),
+          matching: find.byIcon(Icons.playlist_play_outlined),
+        ),
+        findsNothing,
       );
       expect(
         tester
@@ -64,7 +58,18 @@ void main() {
               ),
             )
             .dx,
-        lessThan(positions[4]),
+        greaterThan(positions[1]),
+      );
+      expect(
+        tester
+            .getCenter(
+              find.descendant(
+                of: find.byType(TopBar),
+                matching: find.text('WWWWWWWWWW'),
+              ),
+            )
+            .dx,
+        lessThan(positions[2]),
       );
       expect(
         tester.getCenter(find.byIcon(Icons.settings_outlined)).dx,

@@ -22,7 +22,6 @@ import 'global_settings_dialog.dart';
 import 'preset_manager_dialog.dart';
 import 'preset_quick_picker.dart';
 import 'preset_rail.dart';
-import 'preset_range_dialog.dart';
 import 'save_preset_dialog.dart';
 import 'slot_exchange_dialog.dart';
 import 'sonic_controls.dart';
@@ -226,8 +225,6 @@ class TopBar extends HookConsumerWidget {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      if (isConnected && (!isCompact || width >= 900))
-                        PresetRangeActions(compact: isCompact),
                       if (!isCompact || width >= 640) ...[
                         manager,
                         const SizedBox(width: 4),

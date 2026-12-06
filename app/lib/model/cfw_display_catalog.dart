@@ -4,8 +4,8 @@ import 'effect_library.dart';
 import 'effect_signatures.dart';
 
 /// Display identifiers observed in the public CFW editor's data tables,
-/// checked 2026-12-04. This catalog supplies names and signatures. CFW 1.1.5 live command
-/// overrides are separate, and new parameter schemas are not inferred.
+/// checked against the CFW 1.1.5 public effect library. Live command
+/// mappings are defined separately.
 const cfwDisplayNames = <int, String>{
   717: 'Float',
   718: 'Shake',
@@ -23,16 +23,44 @@ const cfwDisplayNames = <int, String>{
   910: 'User Profile 10',
 };
 
+/// Models already in the shared Smart Box library that the CFW manual
+/// documents on Pocket Master 1.1.5 with the same model IDs and commands.
+const cfw115SmartBoxEffects = <int, Set<int>>{
+  1: {119, 120, 121, 122, 123, 124, 125, 126, 127, 601, 602, 603},
+  3: {
+    323,
+    324,
+    325,
+    326,
+    327,
+    328,
+    329,
+    330,
+    331,
+    332,
+    333,
+    334,
+    335,
+    336,
+    337,
+    338,
+  },
+  4: {421},
+  6: {119, 120, 121, 122, 123, 124, 125, 126, 127, 601, 602, 603},
+  7: {710, 711, 712, 713, 714, 715, 716, 717, 718},
+};
+
 /// Menu markers for known custom slots and CFW models. Built-in stock
 /// models keep their existing names and appearance.
-String? effectSourceMarker(int effectId) => switch (effectId) {
-  >= 416 && <= 420 => 'User IR',
-  >= 422 && <= 426 => 'User IR · CFW',
-  >= 901 && <= 905 => 'User Clone',
-  >= 906 && <= 910 => 'User Clone · CFW',
-  _ when cfwDisplayNames.containsKey(effectId) => 'CFW',
-  _ => null,
-};
+String? effectSourceMarker(int effectId, {bool availableOnCfw = false}) =>
+    switch (effectId) {
+      >= 416 && <= 420 => 'User IR',
+      >= 422 && <= 426 => 'User IR · CFW',
+      >= 901 && <= 905 => 'User Clone',
+      >= 906 && <= 910 => 'User Clone · CFW',
+      _ when availableOnCfw || cfwDisplayNames.containsKey(effectId) => 'CFW',
+      _ => null,
+    };
 
 DataAssets withCfwDisplayCatalog(DataAssets stock) {
   final effects = EffectLibrary({
@@ -42,7 +70,15 @@ DataAssets withCfwDisplayCatalog(DataAssets stock) {
         id: entry.key,
         name: entry.value,
         descriptionEn: '',
-        params: const [],
+        // The CFW effect table defines identical control encodings for
+        // these models and their corresponding stock schema.
+        params:
+            stock.effects.byId(switch (entry.key) {
+              717 || 718 => 701,
+              >= 906 && <= 910 => 901,
+              _ => 401,
+            })?.params ??
+            const [],
       ),
   });
   const extraSignatures = <int, Map<String, int>>{

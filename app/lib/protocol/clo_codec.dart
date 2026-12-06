@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'crc16_modbus.dart';
@@ -94,6 +95,24 @@ class CloCodec {
     return buf;
   }
 
+  /// Adjusts the two saturator output levels in a validated CLO header.
+  /// The caller must recompute the checksum after changing the header.
+  static void trimOutput(ByteData data, double decibels) {
+    if (!decibels.isFinite || decibels < -12 || decibels > 0) {
+      throw const FormatException(
+        'Clone output trim must be between −12 and 0 dB',
+      );
+    }
+    final factor = math.pow(10, decibels / 20);
+    for (var offset = _gainsOffset; offset < _gainsOffset + 8; offset += 4) {
+      data.setFloat32(
+        offset,
+        data.getFloat32(offset, Endian.little) * factor,
+        Endian.little,
+      );
+    }
+  }
+
   /// Decodes a `.clo` container, throwing [FormatException] on a bad magic,
   /// size, or CRC mismatch.
   static CloProfile decode(Uint8List bytes) {
@@ -122,21 +141,37 @@ class CloCodec {
     );
   }
 
-  static void _writeF64s(ByteData data, int offset, List<double> values, int n) {
+  static void _writeF64s(
+    ByteData data,
+    int offset,
+    List<double> values,
+    int n,
+  ) {
     for (final (i, v) in values.take(n).indexed) {
       data.setFloat64(offset + i * 8, v, Endian.little);
     }
   }
 
-  static void _writeF32s(ByteData data, int offset, List<double> values, int n) {
+  static void _writeF32s(
+    ByteData data,
+    int offset,
+    List<double> values,
+    int n,
+  ) {
     for (final (i, v) in values.take(n).indexed) {
       data.setFloat32(offset + i * 4, v, Endian.little);
     }
   }
 
   static List<double> _readF64s(ByteData data, int offset, int n) =>
-      List<double>.generate(n, (i) => data.getFloat64(offset + i * 8, Endian.little));
+      List<double>.generate(
+        n,
+        (i) => data.getFloat64(offset + i * 8, Endian.little),
+      );
 
   static List<double> _readF32s(ByteData data, int offset, int n) =>
-      List<double>.generate(n, (i) => data.getFloat32(offset + i * 4, Endian.little));
+      List<double>.generate(
+        n,
+        (i) => data.getFloat32(offset + i * 4, Endian.little),
+      );
 }

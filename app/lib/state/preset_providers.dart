@@ -276,7 +276,15 @@ Future<void> refreshNames(WidgetRef ref) async {
   }
 
   final service = ref.read(deviceServiceProvider);
+  final epoch = service.connectionEpoch;
+  final firmware = ref.read(firmwareProfileProvider);
   final chars = data.characters;
+
+  bool currentConnection() =>
+      ref.context.mounted &&
+      identical(service, ref.read(deviceServiceProvider)) &&
+      service.connectionEpoch == epoch &&
+      firmware == ref.read(firmwareProfileProvider);
 
   // The preset-names dump is large (~50 USB packets); a single 2s read can time
   // out under connect-time contention, leaving names blank. Retry a few times
@@ -289,6 +297,7 @@ Future<void> refreshNames(WidgetRef ref) async {
         timeout: const Duration(seconds: 4),
       );
 
+      if (!currentConnection()) return;
       if (dump != null) {
         final decoded = decodePresetNames(dump, chars);
 
@@ -302,7 +311,10 @@ Future<void> refreshNames(WidgetRef ref) async {
     }
   }
 
-  final userNames = {...ref.read(userNamesProvider)};
+  // CFW media names come from the ten-slot manager reads. The stock replies
+  // can contain shortened names and cannot replace verified full names.
+  if (!currentConnection() || ref.read(cfw115SessionProvider)) return;
+  final userNames = <int, String>{};
 
   try {
     final dump = await service.requestUserNames(
@@ -338,7 +350,11 @@ Future<void> refreshNames(WidgetRef ref) async {
     // best-effort
   }
 
-  ref.read(userNamesProvider.notifier).state = userNames;
+  if (currentConnection() && !ref.read(cfw115SessionProvider)) {
+    ref
+        .read(userNamesProvider.notifier)
+        .update((latest) => {...latest, ...userNames});
+  }
 }
 
 /// Re-reads just the User-IR slot names (416–420) and updates

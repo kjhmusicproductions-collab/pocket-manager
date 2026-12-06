@@ -22,6 +22,7 @@ import 'package:sonicmaster/state/preset_providers.dart';
 import 'package:sonicmaster/state/preset_storage.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/led_button.dart';
+import 'package:sonicmaster/ui/preset_manager_dialog.dart';
 import 'package:sonicmaster/ui/preset_range_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
 
@@ -157,32 +158,45 @@ void main() {
     expect(service.sent, isEmpty);
   });
 
-  testWidgets('unconfirmed firmware does not disable the setlist shortcut', (
-    tester,
-  ) async {
-    final container = await pumpPage(
-      tester,
-      size: const Size(1280, 800),
-      overrides: [
-        firmwareProfileProvider.overrideWith(
-          (_) => FirmwareProfile.unconfirmed,
-        ),
-      ],
-    );
-    final range = find.bySemanticsLabel('Setlist Range off · turn on');
-    expect(range, findsOneWidget);
-    await tester.tap(range);
-    await tester.pumpAndSettle();
-    expect(container.read(useSetlistProvider), isTrue);
-    expect(
-      (await container.read(presetStorageProvider.future)).read()['useSetlist'],
-      isTrue,
-    );
-    expect(
-      canWriteCompletePreset(container.read(firmwareProfileProvider)),
-      isFalse,
-    );
-  });
+  testWidgets(
+    'unconfirmed firmware can persist loop settings from Preset Manager',
+    (tester) async {
+      final container = await pumpPage(
+        tester,
+        size: const Size(1280, 800),
+        overrides: [
+          firmwareProfileProvider.overrideWith(
+            (_) => FirmwareProfile.unconfirmed,
+          ),
+        ],
+      );
+      showPresetManager(tester.element(find.byType(ChainView)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SonicIconButton, 'Setlist Range'));
+      await tester.pumpAndSettle();
+      final loop = find
+          .descendant(
+            of: find.byType(PresetRangeDialog),
+            matching: find.byType(SonicToggle),
+          )
+          .first;
+      await tester.tap(loop);
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(SonicButton, 'Apply'));
+      await tester.pumpAndSettle();
+      expect(container.read(useSetlistProvider), isTrue);
+      expect(
+        (await container.read(
+          presetStorageProvider.future,
+        )).read()['useSetlist'],
+        isTrue,
+      );
+      expect(
+        canWriteCompletePreset(container.read(firmwareProfileProvider)),
+        isFalse,
+      );
+    },
+  );
 
   testWidgets('unconfirmed firmware still allows connected block bypass', (
     tester,

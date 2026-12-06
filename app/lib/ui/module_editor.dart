@@ -75,10 +75,15 @@ class ModuleEditor extends ConsumerWidget {
     }
 
     final values = params[moduleId] ?? const <int, num>{};
-    final effectIds = [
+    final cfwModels = cfw115 ? cfw115SmartBoxEffects[moduleId] : null;
+    final effectIds = {
       ...data.capabilities.availableEffectIds(data.commands, model, moduleId),
-      if (cfw115) ...?cfw115EffectFrames[moduleId]?.keys,
-    ]..sort();
+      ...?cfwModels,
+      if (cfw115)
+        for (final id in cfw115EffectFrames[moduleId]?.keys ?? const <int>[])
+          // Pocket Master's published list only adds Bass 4x10 and the User IRs.
+          if (moduleId != 4 || id <= 426) id,
+    }.toList()..sort();
     // Keep the current effect in the dropdown even if it isn't in the pickable
     // set — some presets hold legacy/hidden effects (e.g. Fullchor / Flash /
     // Doctor CL) that decode but have no select command; this keeps the value
@@ -120,7 +125,10 @@ class ModuleEditor extends ConsumerWidget {
                   child: dropdownIds.length > 1
                       ? SonicDropdown<int>(
                           value: fxId,
-                          markerFor: effectSourceMarker,
+                          markerFor: (id) => effectSourceMarker(
+                            id,
+                            availableOnCfw: cfwModels?.contains(id) ?? false,
+                          ),
                           height: metrics.editorControlHeight,
                           items: [
                             for (final id in dropdownIds)
@@ -162,15 +170,6 @@ class ModuleEditor extends ConsumerWidget {
             padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Text(
               'Check or confirm CFW 1.1.5 in Settings to edit supported controls.',
-              style: AppText.uiHint,
-            ),
-          ),
-        if (firmware == FirmwareProfile.pocketMasterCfw &&
-            cfwDisplayNames.containsKey(fxId))
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: Text(
-              'This CFW model’s parameter controls are pending.',
               style: AppText.uiHint,
             ),
           ),

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../model/command_library.dart';
 import '../model/effect_library.dart';
 import '../model/preset_ref.dart';
+import 'device_providers.dart';
 
 /// Decoded preset names (`PresetRef -> name`), populated in the background by
 /// `refreshNames`. Empty until first fetched; chips fall back to the slot label.
@@ -10,9 +11,12 @@ final presetNamesProvider = StateProvider<Map<PresetRef, String>>(
   (_) => const {},
 );
 
-/// Decoded User-Profile (fxId 901–905) and User-IR (416–420) names, overriding
-/// the static effect-library names in dropdowns. Empty until first fetched.
-final userNamesProvider = StateProvider<Map<int, String>>((_) => const {});
+/// Live User Clone and IR names for the connected firmware.
+final userNamesProvider = StateProvider<Map<int, String>>((ref) {
+  ref.watch(connectionStateProvider);
+  ref.watch(firmwareProfileProvider);
+  return const {};
+});
 
 /// The preset-browser search query (matches slot label + decoded name).
 final presetSearchProvider = StateProvider<String>((_) => '');

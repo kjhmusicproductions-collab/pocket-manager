@@ -10,6 +10,7 @@ import 'package:sonicmaster/protocol/cfw_asset_frames.dart';
 import 'package:sonicmaster/protocol/clo_codec.dart';
 import 'package:sonicmaster/state/asset_library.dart';
 import 'package:sonicmaster/state/device_providers.dart';
+import 'package:sonicmaster/state/names_providers.dart';
 import 'package:sonicmaster/ui/preset_browser_page.dart';
 import 'package:sonicmaster/ui/preset_manager_dialog.dart';
 import 'package:sonicmaster/ui/sonic_controls.dart';
@@ -75,7 +76,7 @@ void main() {
       tester,
     ) async {
       final service = _Service();
-      await pumpPage(
+      final container = await pumpPage(
         tester,
         size: size,
         overrides: [
@@ -91,6 +92,18 @@ void main() {
         showPresetManager(tester.element(find.byType(PresetBrowserPage))),
       );
       await tester.pumpAndSettle();
+
+      final irHeader = find.widgetWithText(SonicButton, 'IR · 10');
+      final cloneHeader = find.widgetWithText(SonicButton, 'Clone · 10');
+      final irRect = tester.getRect(irHeader);
+      final cloneRect = tester.getRect(cloneHeader);
+      if (size.width >= 768) {
+        expect(irRect.top, cloneRect.top);
+        expect(irRect.right, lessThan(cloneRect.left));
+      } else {
+        expect(irRect.bottom, lessThan(cloneRect.top));
+        expect(find.text('IR 01 · Name unavailable'), findsNothing);
+      }
 
       final bank = find.widgetWithText(SonicButton, 'Clone · 10');
       await tester.ensureVisible(bank);
@@ -122,6 +135,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(service.name, 'British Studio Lead');
+      expect(container.read(userNamesProvider)[910], 'British Studio Lead');
       expect(service.uploaded, isNull);
       expect(find.text('Clone 10 · British Studio Lead'), findsOneWidget);
       expect(
@@ -138,60 +152,77 @@ void main() {
     });
   }
 
-  testWidgets('CFW upload from a retained original confirms overwrite', (
-    tester,
-  ) async {
-    final service = _Service();
-    final source = BundleAsset(
-      name: 'British Studio Lead Capture Extended Export 2026.clo',
-      bytes: CloCodec.encode(
-        const CloProfile(
-          biquad: [1, 0, 0, 0, 0],
-          gains: [1, 1, 1, 1],
-          arrayA: [1],
-          arrayB: [1],
-        ),
-      ),
-    );
-    await pumpPage(
+  for (final trimmed in [false, true]) {
+    testWidgets('CFW upload confirms overwrite with trim set to $trimmed', (
       tester,
-      size: const Size(320, 568),
-      overrides: [
-        deviceServiceProvider.overrideWithValue(service),
-        transportKindProvider.overrideWith((_) => .ble),
-        firmwareProfileProvider.overrideWith(
-          (_) => FirmwareProfile.pocketMasterCfw,
+    ) async {
+      final service = _Service();
+      final source = BundleAsset(
+        name: 'British Studio Lead Capture Extended Export 2026.clo',
+        bytes: CloCodec.encode(
+          const CloProfile(
+            biquad: [1, 0, 0, 0, 0],
+            gains: [1, 1, 1, 1],
+            arrayA: [1],
+            arrayB: [1],
+          ),
         ),
-        confirmedCfwVersionProvider.overrideWith((_) => '1.1.5'),
-        assetLibraryProvider.overrideWith((_) => {'Clone/10': source}),
-      ],
-    );
-    unawaited(
-      showPresetManager(tester.element(find.byType(PresetBrowserPage))),
-    );
-    await tester.pumpAndSettle();
-    for (final label in [
-      'Clone · 10',
-      'Clone 10 · $_name',
-      'Upload original',
-    ]) {
-      final button = find.widgetWithText(SonicButton, label);
-      await tester.ensureVisible(button);
-      await tester.tap(button);
+      );
+      await pumpPage(
+        tester,
+        size: const Size(320, 568),
+        overrides: [
+          deviceServiceProvider.overrideWithValue(service),
+          transportKindProvider.overrideWith((_) => .ble),
+          firmwareProfileProvider.overrideWith(
+            (_) => FirmwareProfile.pocketMasterCfw,
+          ),
+          confirmedCfwVersionProvider.overrideWith((_) => '1.1.5'),
+          assetLibraryProvider.overrideWith((_) => {'Clone/10': source}),
+        ],
+      );
+      unawaited(
+        showPresetManager(tester.element(find.byType(PresetBrowserPage))),
+      );
       await tester.pumpAndSettle();
-    }
-    expect(service.uploaded, isNull);
-    expect(find.textContaining('will replace “$_name”'), findsOneWidget);
-    tester.view.viewInsets = const FakeViewPadding(bottom: 292);
-    await tester.pumpAndSettle();
-    final overwrite = find.widgetWithText(SonicButton, 'Overwrite');
-    expect(overwrite.hitTestable(), findsOneWidget);
-    tester.view.resetViewInsets();
-    await tester.pumpAndSettle();
-    await tester.tap(overwrite);
-    await tester.pumpAndSettle();
-    expect(service.uploaded, CfwAssetFrames.clonePayload(source.bytes));
-    expect(find.textContaining('verified on pedal.'), findsOneWidget);
-    expect(tester.takeException(), isNull);
-  });
+      for (final label in [
+        'Clone · 10',
+        'Clone 10 · $_name',
+        'Upload original',
+      ]) {
+        final button = find.widgetWithText(SonicButton, label);
+        await tester.ensureVisible(button);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+      }
+      expect(service.uploaded, isNull);
+      expect(find.textContaining('will replace “$_name”'), findsOneWidget);
+      expect(find.text('Capture type unknown'), findsOneWidget);
+      if (trimmed) {
+        final lower = find.text('−8 dB');
+        await tester.ensureVisible(lower);
+        await tester.tap(lower);
+        await tester.pumpAndSettle();
+        final boost = find.text('+3 dB');
+        await tester.ensureVisible(boost);
+        await tester.tap(boost);
+        await tester.pumpAndSettle();
+        expect(find.text('Net trim · −5 dB'), findsOneWidget);
+      }
+      tester.view.viewInsets = const FakeViewPadding(bottom: 292);
+      await tester.pumpAndSettle();
+      final overwrite = find.widgetWithText(SonicButton, 'Overwrite');
+      expect(overwrite.hitTestable(), findsOneWidget);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+      await tester.tap(overwrite);
+      await tester.pumpAndSettle();
+      expect(
+        service.uploaded,
+        CfwAssetFrames.clonePayload(source.bytes, trimDb: trimmed ? -5 : 0),
+      );
+      expect(find.textContaining('verified on pedal.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
 }

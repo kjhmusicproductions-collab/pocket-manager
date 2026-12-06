@@ -8,6 +8,7 @@ import 'package:flutter_hooks/flutter_hooks.dart';
 import 'package:hooks_riverpod/hooks_riverpod.dart';
 
 import '../device/firmware_profile.dart';
+import '../model/clone_capture.dart';
 import '../model/preset_bundle.dart';
 import '../protocol/cfw_asset_frames.dart';
 import '../protocol/clo_codec.dart';
@@ -32,8 +33,8 @@ class AssetManager extends HookConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final selectedBank = useState<String?>(null);
-    final selectedSlot = useState<int?>(null);
+    final openedBanks = useState<Set<String>>({});
+    final selectedSlots = useState<Map<String, int>>({});
     final working = useState(false);
     final firmware = ref.watch(firmwareProfileProvider);
     final connected = ref.watch(connectionStateProvider);
@@ -97,6 +98,24 @@ class AssetManager extends HookConsumerWidget {
       }
     }
 
+    void updateBank(CfwAssetBank bank, List<CfwAssetSlot> slots) {
+      hardware[bank] = slots;
+      final namesNotifier = ref.read(userNamesProvider.notifier);
+      final updated = {...namesNotifier.state};
+      for (final slot in slots) {
+        final id = switch (bank) {
+          CfwAssetBank.ir => (slot.slot <= 5 ? 415 : 416) + slot.slot,
+          CfwAssetBank.clone => 900 + slot.slot,
+        };
+        if (slot.occupied && slot.name.isNotEmpty) {
+          updated[id] = slot.name;
+        } else {
+          updated.remove(id);
+        }
+      }
+      namesNotifier.state = Map.unmodifiable(updated);
+    }
+
     Future<void> readBank(CfwAssetBank bank) async {
       checkConnection();
       hardware.remove(bank);
@@ -105,7 +124,7 @@ class AssetManager extends HookConsumerWidget {
       try {
         final result = await service.readCfwAssetSlots(bank);
         checkConnection();
-        hardware[bank] = result;
+        updateBank(bank, result);
         onStatus('Read ${result.length} hardware slots.');
       } finally {
         busy.state = false;
@@ -148,15 +167,19 @@ class AssetManager extends HookConsumerWidget {
       checkConnection();
       final file = upload ? original ?? await pickOriginal(label) : null;
       if (!context.mounted || (upload && file == null)) return;
-      final name = await showSonicDialog<String>(
+      final edit = await showSonicDialog<({String name, double trimDb})>(
         context: context,
         builder: (_) => _AssetNameDialog(
           label: '$label ${slot.slot.toString().padLeft(2, '0')}',
           slot: slot,
           file: file,
+          capture: bank == CfwAssetBank.clone && file != null
+              ? CloneCapture.fromAsset(file)
+              : null,
         ),
       );
-      if (name == null || !context.mounted) return;
+      if (edit == null || !context.mounted) return;
+      final (:name, :trimDb) = edit;
       checkConnection();
       if (ref.read(presetLoadingProvider)) {
         throw StateError('Another hardware operation is in progress.');
@@ -169,16 +192,14 @@ class AssetManager extends HookConsumerWidget {
           final bytes = file.bytes;
           if (bank == CfwAssetBank.ir) {
             audio = CfwAssetFrames.irPayload(WavIr.toDeviceSamples(bytes));
-          } else if (file.name.toLowerCase().endsWith('.nam')) {
-            final profile = await const CloGenerator().fromNam(
-              utf8.decode(bytes),
-            );
-            audio = CloCodec.encode(
-              profile,
-              arrayBTaps: CloCodec.uploadArrayBTaps,
-            );
           } else {
-            audio = CfwAssetFrames.clonePayload(bytes);
+            final cloneBytes = file.name.toLowerCase().endsWith('.nam')
+                ? CloCodec.encode(
+                    await const CloGenerator().fromNam(utf8.decode(bytes)),
+                    arrayBTaps: CloCodec.uploadArrayBTaps,
+                  )
+                : bytes;
+            audio = CfwAssetFrames.clonePayload(cloneBytes, trimDb: trimDb);
           }
         }
         checkConnection();
@@ -193,16 +214,12 @@ class AssetManager extends HookConsumerWidget {
           },
         );
         checkConnection();
-        hardware[bank] = result;
+        updateBank(bank, result);
         onStatus('$label ${slot.slot} · $name verified on pedal.');
       } finally {
         busy.state = false;
       }
     }
-
-    final bank = selectedBank.value;
-    final cfwBank = bank == 'IR' ? CfwAssetBank.ir : CfwAssetBank.clone;
-    final hardwareSlots = cfwReady ? hardware[cfwBank] : null;
 
     Future<void> importLibrary() async {
       final picked = await FilePicker.platform.pickFiles(
@@ -223,91 +240,76 @@ class AssetManager extends HookConsumerWidget {
       );
     }
 
-    return SonicSurface(
-      radius: 12,
-      padding: const EdgeInsets.all(12),
-      child: Column(
+    Widget bankColumn(String bank, {required bool expanded}) {
+      final kind = bank == 'IR' ? CfwAssetBank.ir : CfwAssetBank.clone;
+      final hardwareSlots = cfwReady ? hardware[kind] : null;
+      final baseEffectId = kind == CfwAssetBank.ir ? 415 : 900;
+
+      String slotLabel(int slot) {
+        final name = hardwareSlots != null
+            ? _hardwareName(hardwareSlots[slot - 1])
+            : (stock && connected ? names[baseEffectId + slot] : null) ??
+                  'Name unavailable';
+        return '$bank ${slot.toString().padLeft(2, '0')} · $name';
+      }
+
+      return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text('IR & Clone slots', style: AppText.uiLabel),
-          const SizedBox(height: 6),
-          Text(
-            cfw
-                ? cfwReady
-                      ? 'CFW 1.1.5 · Choose a bank to read the pedal.'
-                      : 'Connect and confirm Pocket Master CFW 1.1.5 for hardware tools.'
-                : stock
-                ? 'Manage original files or update a connected hardware slot.'
-                : 'Keep originals here. Confirm firmware for hardware actions.',
-            style: AppText.uiHint,
+          SonicButton(
+            label: '$bank · $slots',
+            height: 36,
+            isAccent: openedBanks.value.contains(bank),
+            onPressed: disabled
+                ? null
+                : () {
+                    final next = {...openedBanks.value};
+                    if (!next.add(bank) && !expanded) {
+                      next.remove(bank);
+                    }
+                    openedBanks.value = next;
+                    if (next.contains(bank) &&
+                        cfwReady &&
+                        hardwareSlots == null) {
+                      run(() => readBank(kind));
+                    }
+                  },
           ),
-          const SizedBox(height: 6),
-          const Text(
-            'Originals stay in this session. Export the library to keep them.',
-            style: AppText.uiHint,
-          ),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final bank in ['IR', 'Clone'])
-                SonicButton(
-                  label: '$bank · $slots',
-                  height: 36,
-                  isAccent: selectedBank.value == bank,
-                  onPressed: disabled
-                      ? null
-                      : () {
-                          final next = selectedBank.value == bank ? null : bank;
-                          selectedBank.value = next;
-                          selectedSlot.value = null;
-                          if (next != null && cfwReady) {
-                            final kind = next == 'IR'
-                                ? CfwAssetBank.ir
-                                : CfwAssetBank.clone;
-                            run(() => readBank(kind));
-                          }
-                        },
-                ),
-              action('Import library', importLibrary),
-              action('Export library', () async {
-                await saveBytesFile(
-                  fileName: 'pocket-manager-assets.json',
-                  bytes: encodeAssetLibrary(library),
-                  extensions: ['json'],
-                );
-              }, enabled: library.isNotEmpty),
-            ],
-          ),
-          if (bank != null) ...[
-            const SizedBox(height: 10),
-            if (cfwReady)
+          if (expanded || openedBanks.value.contains(bank)) ...[
+            const SizedBox(height: 8),
+            if (cfwReady) ...[
               Align(
                 alignment: Alignment.centerLeft,
                 child: action(
-                  'Refresh hardware slots',
-                  () => readBank(cfwBank),
+                  hardwareSlots == null
+                      ? 'Read from pedal'
+                      : 'Refresh hardware slots',
+                  () => readBank(kind),
                 ),
               ),
-            if (cfwReady) const SizedBox(height: 8),
+              const SizedBox(height: 8),
+            ],
             for (var n = 1; n <= slots; n++) ...[
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: SonicButton(
-                  label:
-                      '$bank ${n.toString().padLeft(2, '0')} · ${hardwareSlots == null ? (stock && connected ? names[(bank == 'IR' ? 415 : 900) + n] : null) ?? 'Name unavailable' : _hardwareName(hardwareSlots[n - 1])}',
-                  height: 38,
+                  label: slotLabel(n),
+                  height: 48,
+                  maxLabelLines: 2,
                   onPressed: disabled
                       ? null
                       : () {
-                          selectedSlot.value = selectedSlot.value == n
-                              ? null
-                              : n;
+                          final next = {...selectedSlots.value};
+                          if (next[bank] == n) {
+                            next.remove(bank);
+                          } else {
+                            next[bank] = n;
+                          }
+                          selectedSlots.value = next;
                         },
                 ),
               ),
-              if (selectedSlot.value == n) ...[
+              if (selectedSlots.value[bank] == n) ...[
                 if (hardwareSlots != null) ...[
                   Wrap(
                     spacing: 8,
@@ -317,7 +319,7 @@ class AssetManager extends HookConsumerWidget {
                         'Upload file',
                         () => writeSlot(
                           bank,
-                          cfwBank,
+                          kind,
                           hardwareSlots[n - 1],
                           upload: true,
                         ),
@@ -327,7 +329,7 @@ class AssetManager extends HookConsumerWidget {
                           'Upload original',
                           () => writeSlot(
                             bank,
-                            cfwBank,
+                            kind,
                             hardwareSlots[n - 1],
                             upload: true,
                             original: original,
@@ -335,7 +337,7 @@ class AssetManager extends HookConsumerWidget {
                         ),
                       action(
                         'Rename on pedal',
-                        () => writeSlot(bank, cfwBank, hardwareSlots[n - 1]),
+                        () => writeSlot(bank, kind, hardwareSlots[n - 1]),
                         enabled: hardwareSlots[n - 1].occupied,
                       ),
                     ],
@@ -401,6 +403,66 @@ class AssetManager extends HookConsumerWidget {
               ],
             ],
           ],
+        ],
+      );
+    }
+
+    return SonicSurface(
+      radius: 12,
+      padding: const EdgeInsets.all(12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text('IR & Clone slots', style: AppText.uiLabel),
+          const SizedBox(height: 6),
+          Text(
+            cfw
+                ? cfwReady
+                      ? 'Choose a bank to read the pedal.'
+                      : 'Connect and confirm Pocket Master CFW 1.1.5 for hardware tools.'
+                : stock
+                ? 'Manage original files or update a connected hardware slot.'
+                : 'Keep originals here. Confirm firmware for hardware actions.',
+            style: AppText.uiHint,
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Originals stay in this session. Export the library to keep them.',
+            style: AppText.uiHint,
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              action('Import library', importLibrary),
+              action('Export library', () async {
+                await saveBytesFile(
+                  fileName: 'pocket-manager-assets.json',
+                  bytes: encodeAssetLibrary(library),
+                  extensions: ['json'],
+                );
+              }, enabled: library.isNotEmpty),
+            ],
+          ),
+          const SizedBox(height: 12),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final wide = constraints.maxWidth >= 488;
+              final ir = bankColumn('IR', expanded: wide);
+              final clone = bankColumn('Clone', expanded: wide);
+              return wide
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: ir),
+                        const SizedBox(width: 12),
+                        Expanded(child: clone),
+                      ],
+                    )
+                  : Column(children: [ir, const SizedBox(height: 8), clone]);
+            },
+          ),
           const SizedBox(height: 8),
           Align(
             alignment: Alignment.centerLeft,
@@ -429,15 +491,21 @@ class _AssetNameDialog extends HookWidget {
     required this.label,
     required this.slot,
     required this.file,
+    required this.capture,
   });
 
   final String label;
   final CfwAssetSlot slot;
   final BundleAsset? file;
+  final CloneCapture? capture;
 
   @override
   Widget build(BuildContext context) {
     final asset = file;
+    final capture = this.capture;
+    final headroom = useState(false);
+    final boost = useState(0);
+    final trimDb = headroom.value ? -8.0 + boost.value : 0.0;
     final stem = asset?.name.replaceFirst(RegExp(r'\.[^.]+$'), '');
     final suggested = stem?.replaceAll(RegExp(r'[^ -~]|["`]'), '').trim();
     final initial = suggested == null
@@ -457,9 +525,32 @@ class _AssetNameDialog extends HookWidget {
     void submit() {
       final submitted = controller.text.trim();
       if (CfwAssetFrames.validName(submitted)) {
-        Navigator.pop(context, submitted);
+        Navigator.pop(context, (name: submitted, trimDb: trimDb));
       }
     }
+
+    Widget choices<T>(
+      T selected,
+      List<SonicItem<T>> options,
+      ValueChanged<T> onChanged,
+    ) => Row(
+      spacing: 6,
+      children: [
+        for (final option in options)
+          Expanded(
+            child: Semantics(
+              selected: selected == option.value,
+              child: SonicButton(
+                label: option.label,
+                height: 36,
+                minWidth: 0,
+                isAccent: selected == option.value,
+                onPressed: () => onChanged(option.value),
+              ),
+            ),
+          ),
+      ],
+    );
 
     return SonicDialog(
       maxWidth: 440,
@@ -497,6 +588,39 @@ class _AssetNameDialog extends HookWidget {
                     '1–30 ASCII characters. Avoid double quotes and backticks.',
                     style: AppText.uiHint,
                   ),
+                  if (capture != null) ...[
+                    const SizedBox(height: 12),
+                    Text(capture.label, style: AppText.uiLabel),
+                    const SizedBox(height: 4),
+                    Text(capture.advice, style: AppText.uiHint),
+                    const SizedBox(height: 12),
+                    const Text('Clone output', style: AppText.uiLabel),
+                    const SizedBox(height: 6),
+                    choices<bool>(headroom.value, const [
+                      (value: false, label: 'As imported'),
+                      (value: true, label: '−8 dB'),
+                    ], (value) => headroom.value = value),
+                    if (headroom.value) ...[
+                      const SizedBox(height: 8),
+                      const Text('Optional boost', style: AppText.uiLabel),
+                      const SizedBox(height: 6),
+                      choices<int>(boost.value, const [
+                        (value: 0, label: 'Off'),
+                        (value: 3, label: '+3 dB'),
+                        (value: 6, label: '+6 dB'),
+                      ], (value) => boost.value = value),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Net trim · −${(-trimDb).toInt()} dB',
+                        style: AppText.uiHint,
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    const Text(
+                      'Use Smart Gain after loading the Clone to measure preset loudness.',
+                      style: AppText.uiHint,
+                    ),
+                  ],
                 ],
               ),
             ),

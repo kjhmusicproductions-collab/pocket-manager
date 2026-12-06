@@ -7,6 +7,7 @@ import 'package:sonicmaster/state/data_providers.dart';
 import 'package:sonicmaster/state/device_providers.dart';
 import 'package:sonicmaster/state/names_providers.dart';
 import 'package:sonicmaster/state/preset_providers.dart';
+import 'package:sonicmaster/theme/app_colors.dart';
 import 'package:sonicmaster/ui/chain_view.dart';
 import 'package:sonicmaster/ui/knob_control.dart';
 import 'package:sonicmaster/ui/module_editor.dart';
@@ -58,8 +59,18 @@ void main() {
           expect(find.text('$source · CFW'), findsNWidgets(5));
           expect(
             find.text('CFW'),
-            module.id == 4 ? findsNWidgets(2) : findsNothing,
+            module.id == 4 ? findsOneWidget : findsNothing,
           );
+          final badge = tester.widget<Text>(find.text('$source · CFW').first);
+          final parts = (badge.textSpan! as TextSpan).children!
+              .cast<TextSpan>();
+          expect(parts.first.style!.color, Palette.accent);
+          expect(parts.last.style!.color, const Color(0xFF9EBBBB));
+          if (module.id == 4) {
+            expect(find.text('Bass 4x10'), findsOneWidget);
+            expect(find.text('Mark 2x10'), findsNothing);
+            expect(find.text('Ampg 4x10'), findsNothing);
+          }
           expect(find.text('Stock'), findsNothing);
           await tester.ensureVisible(find.text('$source · CFW').first);
           await tester.pumpAndSettle();
@@ -108,11 +119,14 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(find.text('DLY · CFW'), findsOneWidget);
       expect(find.text('Float'), findsWidgets);
-      expect(find.byType(KnobControl), findsNothing);
+      expect(find.byType(KnobControl), findsWidgets);
       expect(
-        find.textContaining('parameter controls are pending'),
-        findsOneWidget,
+        tester.widgetList<KnobControl>(find.byType(KnobControl)),
+        everyElement(
+          isA<KnobControl>().having((knob) => knob.isEnabled, 'enabled', false),
+        ),
       );
+      expect(find.textContaining('Check or confirm CFW 1.1.5'), findsOneWidget);
     });
   }
 }

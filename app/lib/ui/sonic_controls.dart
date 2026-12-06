@@ -284,6 +284,7 @@ class SonicButton extends HookWidget {
     this.height = 44,
     this.minWidth = 104,
     this.isAccent = false,
+    this.maxLabelLines,
   });
 
   final String label;
@@ -291,6 +292,7 @@ class SonicButton extends HookWidget {
   final double height;
   final double minWidth;
   final bool isAccent;
+  final int? maxLabelLines;
 
   @override
   Widget build(BuildContext context) {
@@ -358,6 +360,11 @@ class SonicButton extends HookWidget {
                 widthFactor: 1,
                 child: Text(
                   label,
+                  maxLines: maxLabelLines,
+                  overflow: maxLabelLines == null
+                      ? null
+                      : TextOverflow.ellipsis,
+                  textAlign: maxLabelLines == null ? null : TextAlign.center,
                   style: AppText.button.copyWith(
                     fontSize: height < 32 ? 12 : 14,
                     color: isAccent ? Palette.background : Palette.textPrimary,
@@ -1119,8 +1126,26 @@ class _SonicMenuItem extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                               horizontal: markerInset,
                             ),
-                            child: Text(
-                              source,
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  for (final (index, tag)
+                                      in source.split(' · ').indexed) ...[
+                                    if (index > 0) const TextSpan(text: ' · '),
+                                    TextSpan(
+                                      text: tag,
+                                      style: TextStyle(
+                                        color: switch (tag) {
+                                          'CFW' => const Color(0xFF9EBBBB),
+                                          'User Clone' ||
+                                          'User IR' => Palette.accent,
+                                          _ => Palette.textMuted,
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
                               maxLines: 1,
                               overflow: .ellipsis,
                               style: markerStyle,
