@@ -9,6 +9,8 @@ typedef CfwStudioModel = ({
   EffectDefinition definition,
 });
 
+const cfwStudioDelayWireId = 0x0b0000c0;
+
 /// Model IDs, parameter slots, ranges and defaults from the public CFW
 /// cfw_eq_models.json and cfw_fx_models.json. Sync/Trail uses the CFW 0.9.4+
 /// two-bit encoding documented by the FX catalog and editor.
@@ -34,7 +36,7 @@ const cfwStudioModels = <int, CfwStudioModel>{
   ),
   751: (
     module: 7,
-    wireId: 0x0b0000c0,
+    wireId: cfwStudioDelayWireId,
     definition: EffectDefinition(
       id: 751,
       name: 'Studio Delay',

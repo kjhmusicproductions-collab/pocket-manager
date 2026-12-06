@@ -228,6 +228,25 @@ class CfwPresetScenes {
                 ((before[1] ^ after[1]) & ~_stale) == 0);
       });
 
+  bool hasParameterOverrides(int module) {
+    final entry = modules[module];
+    return entry != null && (entry[2] | entry[3]) != 0;
+  }
+
+  CfwPresetScenes replaceModule(Uint8List entry) {
+    final previous = modules[entry[0]];
+    if (previous == null || previous.length != entry.length) {
+      throw const FormatException('Scene entry size changed');
+    }
+    final offset = previous.offsetInBytes - raw.offsetInBytes;
+    final updated = Uint8List.fromList(raw)
+      ..setRange(offset, offset + entry.length, entry);
+    ByteData.sublistView(
+      updated,
+    ).setUint16(6, Crc16Modbus.ofBytes(updated.sublist(8)), Endian.little);
+    return CfwPresetScenes.decode(updated);
+  }
+
   void ensureModelCanChange(int module) {
     final entry = modules[module];
     if (entry == null || _switchOnly(entry)) return;
@@ -243,7 +262,11 @@ class CfwPresetScenes {
     );
   }
 
-  void ensureCanSave(CfwPresetData live, CfwPresetData stored) {
+  void ensureCanSave(
+    CfwPresetData live,
+    CfwPresetData stored, {
+    int? verifiedMigratedModule,
+  }) {
     for (final entry in modules.entries) {
       final values = entry.value;
       final modelChanged = live.modelAt(entry.key) != stored.modelAt(entry.key);
@@ -268,7 +291,10 @@ class CfwPresetScenes {
         continue;
       }
       final hasParameters = (values[2] | values[3]) != 0;
-      if (stale || (hasParameters && modelChanged)) {
+      if (stale ||
+          (hasParameters &&
+              modelChanged &&
+              entry.key != verifiedMigratedModule)) {
         throw StateError(
           'An effect model changed under existing Scenes. Restore its original model before saving.',
         );

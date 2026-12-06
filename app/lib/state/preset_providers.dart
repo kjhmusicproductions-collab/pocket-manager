@@ -38,7 +38,7 @@ import 'preset_workflows.dart';
 final currentPresetProvider = StateProvider<PresetRef?>((ref) => null);
 
 /// The pedal can report no stored Scene data for presets with on/off overrides.
-final _studioSceneBaselineProvider = StateProvider<CfwPresetScenes?>((ref) {
+final _studioSceneEditProvider = StateProvider<CfwStudioSceneEdit?>((ref) {
   ref.watch(currentPresetProvider);
   ref.watch(connectionStateProvider);
   ref.watch(deviceServiceProvider);
@@ -162,6 +162,7 @@ Future<void> loadPreset(WidgetRef ref, PresetRef preset) async {
 
     if (ok) {
       ref.read(currentPresetProvider.notifier).state = preset;
+      ref.read(_studioSceneEditProvider.notifier).state = null;
       ref.read(presetDraftNameProvider.notifier).state = null;
       ref.read(presetOriginalValuesProvider.notifier).state = null;
       ref.read(presetModifiedProvider.notifier).state = false;
@@ -494,19 +495,20 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
     final epoch = service.connectionEpoch;
     final busy = ref.read(presetLoadingProvider.notifier)..state = true;
     final status = ref.read(presetLoadStatusProvider.notifier);
-    final sceneBaseline = ref.read(_studioSceneBaselineProvider.notifier);
+    final sceneEdit = ref.read(_studioSceneEditProvider.notifier);
     try {
-      await CfwPresetSession(
-        service,
-        data.commands,
-        PresetNameCodec(data.characters),
-      ).selectStudioEffect(
-        preset,
-        moduleId,
-        frame,
-        expectedScenes: sceneBaseline.state,
-        rememberScenes: (scenes) => sceneBaseline.state ??= scenes,
-      );
+      final migrated =
+          await CfwPresetSession(
+            service,
+            data.commands,
+            PresetNameCodec(data.characters),
+          ).selectStudioEffect(
+            preset,
+            moduleId,
+            frame,
+            previousEdit: sceneEdit.state,
+            rememberEdit: (edit) => sceneEdit.state = edit,
+          );
       if (!ref.context.mounted ||
           service.connectionEpoch != epoch ||
           ref.read(currentPresetProvider) != preset ||
@@ -523,8 +525,9 @@ Future<void> setEffectType(WidgetRef ref, int moduleId, int effectId) async {
       if (ref.read(currentSelectedEffectsProvider)[moduleId] != effectId) {
         status.state = 'Could not verify the effect selection on the pedal.';
       } else {
-        status.state =
-            'Selected ${data.effects.byId(effectId)?.name ?? 'effect'}';
+        status.state = migrated
+            ? 'Studio Delay selected. Scene Mix and Feedback preserved.'
+            : 'Selected ${data.effects.byId(effectId)?.name ?? 'effect'}';
       }
     } catch (error) {
       if (ref.context.mounted) status.state = '$error';
@@ -766,7 +769,7 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
         slot,
         normalized,
         persistBackup: storage.journalCfw,
-        expectedScenes: ref.read(_studioSceneBaselineProvider),
+        sceneEdit: ref.read(_studioSceneEditProvider),
         verifyEdits: (live) {
           final effects = ref.read(currentSelectedEffectsProvider);
           final parameters = ref.read(currentParametersProvider);
@@ -808,7 +811,7 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
     }
     if (!ref.context.mounted) return false;
     final saved = PresetRef(.user, slot);
-    if (cfw) ref.read(_studioSceneBaselineProvider.notifier).state = null;
+    if (cfw) ref.read(_studioSceneEditProvider.notifier).state = null;
     ref.read(currentPresetProvider.notifier).state = saved;
     ref.read(presetNamesProvider.notifier).state = {
       ...ref.read(presetNamesProvider),
