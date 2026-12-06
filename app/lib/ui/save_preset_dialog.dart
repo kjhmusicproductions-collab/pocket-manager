@@ -6,6 +6,7 @@ import '../model/preset_naming.dart';
 import '../model/preset_ref.dart';
 import '../protocol/preset_name_codec.dart';
 import '../state/data_providers.dart';
+import '../state/device_providers.dart';
 import '../state/names_providers.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
@@ -28,6 +29,7 @@ class SavePresetDialog extends HookConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final current = useMemoized(() => ref.read(currentPresetProvider));
     final names = ref.watch(presetNamesProvider);
+    final cfw = ref.watch(cfw115SessionProvider);
     final data = ref.watch(dataAssetsProvider).valueOrNull;
     final initial = useMemoized(() {
       final selected = ref.read(currentSelectedEffectsProvider);
@@ -109,28 +111,32 @@ class SavePresetDialog extends HookConsumerWidget {
                 style: AppText.inputHint.copyWith(color: Palette.error),
               ),
             const SizedBox(height: 12),
-            const Text('Device User slot', style: AppText.inputLabel),
-            const SizedBox(height: 6),
-            SonicDropdown<int>(
-              value: slot.value,
-              width: 260,
-              items: [
-                for (var n = 1; n <= 50; n++)
-                  (value: n, label: PresetRef(.user, n).label),
-              ],
-              isEnabled: !saving.value,
-              onChanged: (v) => slot.value = v,
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'Will replace ${target.label}: ${names[target] ?? 'name not loaded'}. Factory slots remain read-only.',
-              style: AppText.dialogBody,
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'The suggested name is saved to the pedal and used for JSON export. Saving includes a reload and verification.',
-              style: AppText.inputHint,
-            ),
+            if (!cfw) ...[
+              const Text('Device User slot', style: AppText.inputLabel),
+              const SizedBox(height: 6),
+              SonicDropdown<int>(
+                value: slot.value,
+                width: 260,
+                items: [
+                  for (var n = 1; n <= 50; n++)
+                    (value: n, label: PresetRef(.user, n).label),
+                ],
+                isEnabled: !saving.value,
+                onChanged: (v) => slot.value = v,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Will replace ${target.label}: ${names[target] ?? 'name not loaded'}. Factory slots remain read-only.',
+                style: AppText.dialogBody,
+              ),
+            ] else ...[
+              Text('Save to ${target.label}', style: AppText.inputLabel),
+              const SizedBox(height: 6),
+              const Text(
+                'Stores the live edit in Base, keeps the existing Scenes and verifies both after reloading.',
+                style: AppText.inputHint,
+              ),
+            ],
             if (error.value != null) ...[
               const SizedBox(height: 10),
               Text(

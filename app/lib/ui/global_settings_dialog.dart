@@ -599,8 +599,8 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
         'User slot writes are backed up and verified.',
       FirmwareProfile.pocketMasterCfw =>
         cfw115
-            ? 'Live edits and IR / Clone tools are available. Full preset and scene commits use the CFW editor.'
-            : 'Check the connected pedal or confirm CFW 1.1.5 to enable its editing tools.',
+            ? 'Live edits, Save to current User slot, and IR / Clone tools are available.'
+            : 'Check the connected pedal or confirm its installed firmware below.',
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -613,8 +613,8 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
           isExpanded: true,
           segments: const [
             (value: FirmwareProfile.unconfirmed, label: 'Check'),
-            (value: FirmwareProfile.stock133, label: 'Stock 1.3.3'),
-            (value: FirmwareProfile.pocketMasterCfw, label: 'CFW 1.1.x'),
+            (value: FirmwareProfile.stock133, label: 'Stock'),
+            (value: FirmwareProfile.pocketMasterCfw, label: 'CFW'),
           ],
           disabledValues: detectedVersion == null
               ? const {}
@@ -648,6 +648,10 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
               : checkResult.value ?? help,
           style: AppText.uiHint,
         ),
+        if (profile == FirmwareProfile.stock133) ...[
+          const SizedBox(height: 6),
+          const Text('Selected profile: Stock 1.3.3', style: AppText.uiHint),
+        ],
         if (profile == FirmwareProfile.pocketMasterCfw) ...[
           const SizedBox(height: 8),
           Text(
@@ -655,7 +659,7 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
                 ? 'Device reply: CFW $detectedVersion'
                 : confirmedVersion != null
                 ? 'User confirmed: CFW $confirmedVersion · device version not read'
-                : 'Check Settings → About on your pedal, then confirm its version.',
+                : 'CFW 1.1.5 · Confirm if this matches Settings → About on the pedal.',
             style: AppText.uiHint,
           ),
           if (detectedVersion == null && confirmedVersion != '1.1.5') ...[
@@ -665,7 +669,7 @@ class _FirmwareProfileSelector extends HookConsumerWidget {
               child: SonicButton(
                 height: 36,
                 minWidth: 230,
-                label: 'Confirm CFW 1.1.5',
+                label: 'Confirm installed version',
                 onPressed: () async {
                   try {
                     await ref

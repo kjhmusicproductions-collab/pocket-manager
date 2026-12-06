@@ -63,14 +63,10 @@ void main() {
         isFalse,
       );
       expect(find.text('Backup exported'), findsOneWidget);
-      expect(find.byKey(const Key('activity-marble')), findsOneWidget);
-      final glass = tester.widget<SonicSurface>(
-        find.descendant(
-          of: find.byType(AppFooter),
-          matching: find.byType(SonicSurface),
-        ),
+      final overlay = tester.widget<ColoredBox>(
+        find.byKey(const Key('activity-overlay')),
       );
-      expect(glass.frosted, isTrue);
+      expect(overlay.color.a, lessThan(1));
       await tester.pump(const Duration(milliseconds: 9350));
       expect(tips.value, isNull);
       await mouse.moveTo(const Offset(700, 500));

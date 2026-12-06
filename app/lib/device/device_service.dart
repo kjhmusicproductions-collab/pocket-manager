@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import '../protocol/cfw_asset_frames.dart';
+import '../protocol/cfw_preset_data.dart';
 import '../protocol/inbound_message.dart';
 import '../protocol/sysex_chunk_upload.dart';
 import 'ack_waiter.dart';
@@ -336,6 +337,46 @@ class DeviceService {
     ),
   );
 
+  Future<bool> sendCfwPresetCommand(String frame) async =>
+      (await awaitFirst<int>(
+        inbound,
+        () => sendFrame(frame),
+        _cfwAckStatus,
+        timeout: const Duration(seconds: 2),
+      )) ==
+      0;
+
+  static int? _cfwAckStatus(InboundMessage message) {
+    if (message is AckMessage) return 0;
+    if (message is! DataFrame) return null;
+    final data = CfwAssetFrames.payload(message.hex);
+    return data != null &&
+            data.length >= 2 &&
+            data[0] == 0x14 &&
+            data[1] == 0x08
+        ? (data.length > 2 ? data[2] : 0)
+        : null;
+  }
+
+  Future<Uint8List?> requestCfwPresetData(
+    CfwPresetRead kind,
+    int slot, {
+    Duration timeout = const Duration(seconds: 3),
+  }) {
+    final epoch = connectionEpoch;
+    return _serialized(() async {
+      if (epoch != connectionEpoch) return null;
+      final bytes = await awaitFirst<Uint8List>(
+        inbound,
+        () => sendFrame(kind.request(slot)),
+        (message) =>
+            message is DataFrame ? kind.reply(message.hex, slot) : null,
+        timeout: timeout,
+      );
+      return epoch == connectionEpoch ? bytes : null;
+    });
+  }
+
   Future<String?> requestCfwVersion({
     Duration timeout = const Duration(milliseconds: 1200),
   }) {
@@ -552,19 +593,12 @@ class DeviceService {
     try {
       for (final (i, frame) in frames.indexed) {
         _checkAssetConnection(epoch);
-        final status = await awaitFirst<int>(inbound, () => sendFrame(frame), (
-          message,
-        ) {
-          if (message is AckMessage) return 0;
-          if (message is! DataFrame) return null;
-          final data = CfwAssetFrames.payload(message.hex);
-          return data != null &&
-                  data.length >= 2 &&
-                  data[0] == 0x14 &&
-                  data[1] == 0x08
-              ? (data.length > 2 ? data[2] : 0)
-              : null;
-        }, timeout: ackTimeout);
+        final status = await awaitFirst<int>(
+          inbound,
+          () => sendFrame(frame),
+          _cfwAckStatus,
+          timeout: ackTimeout,
+        );
         _checkAssetConnection(epoch);
         if (status == null) return false;
         if (status != 0) {

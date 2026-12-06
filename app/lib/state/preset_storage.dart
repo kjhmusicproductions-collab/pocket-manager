@@ -71,6 +71,17 @@ class PresetStorage {
     return id;
   }
 
+  Future<String> journalCfw(Map<String, dynamic> backup) async {
+    final id = DateTime.now().microsecondsSinceEpoch.toString();
+    await update((state) {
+      state['cfwRecovery'] = [
+        {'id': id, 'backup': backup},
+        ...?state['cfwRecovery'] as List?,
+      ].take(3).toList();
+    });
+    return id;
+  }
+
   Future<void> addLibrary(Map<String, dynamic> preset) => update((state) {
     final entries = (state['library'] as List).cast<dynamic>();
     state['library'] = [

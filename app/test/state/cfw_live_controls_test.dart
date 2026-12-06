@@ -94,44 +94,43 @@ void main() {
     expect(canWriteStockAssetSlots(FirmwareProfile.unconfirmed), isFalse);
   });
 
-  testWidgets(
-    'CFW 1.1.5 edits live parameters and keeps preset commits blocked',
-    (tester) async {
-      final service = _SpyService();
-      final container = await pumpPage(
-        tester,
-        size: const Size(1280, 800),
-        overrides: [
-          firmwareProfileProvider.overrideWith((_) => .pocketMasterCfw),
-          detectedCfwVersionProvider.overrideWith((_) => '1.1.5'),
-          deviceModelOverrideProvider.overrideWith(
-            (_) => DeviceModel.pocketMaster,
-          ),
-          deviceServiceProvider.overrideWithValue(service),
-        ],
-      );
-      final ref = await _ref(tester, container);
-      await setParameter(ref, 0, 0, 35);
-      await setPresetVolume(ref, 54);
-      await setPresetBpm(ref, 130);
-      final data = container.read(dataAssetsProvider).requireValue;
-      expect(service.sent.take(3), [
-        data.commands.parameterCommand(0, 0, '35'),
-        data.commands.globalCommand('presetVolume', 54),
-        PresetFieldFrame.build(field: PresetFieldFrame.bpmField, value: 130),
-      ]);
-      final changed = setEffectType(ref, 4, 426);
-      await tester.pump(const Duration(milliseconds: 310));
-      await changed;
-      expect(service.sent.last, cfw115EffectFrames[4]![426]);
-      expect(await savePreset(ref, 1, 'Test'), isFalse);
-      final sent = service.sent.length;
-      container.read(detectedCfwVersionProvider.notifier).state = '1.1.4';
-      container.read(confirmedCfwVersionProvider.notifier).state = '1.1.5';
-      await setPresetVolume(ref, 55);
-      expect(service.sent, hasLength(sent));
-    },
-  );
+  testWidgets('CFW 1.1.5 edits live parameters and keeps Save As blocked', (
+    tester,
+  ) async {
+    final service = _SpyService();
+    final container = await pumpPage(
+      tester,
+      size: const Size(1280, 800),
+      overrides: [
+        firmwareProfileProvider.overrideWith((_) => .pocketMasterCfw),
+        detectedCfwVersionProvider.overrideWith((_) => '1.1.5'),
+        deviceModelOverrideProvider.overrideWith(
+          (_) => DeviceModel.pocketMaster,
+        ),
+        deviceServiceProvider.overrideWithValue(service),
+      ],
+    );
+    final ref = await _ref(tester, container);
+    await setParameter(ref, 0, 0, 35);
+    await setPresetVolume(ref, 54);
+    await setPresetBpm(ref, 130);
+    final data = container.read(dataAssetsProvider).requireValue;
+    expect(service.sent.take(3), [
+      data.commands.parameterCommand(0, 0, '35'),
+      data.commands.globalCommand('presetVolume', 54),
+      PresetFieldFrame.build(field: PresetFieldFrame.bpmField, value: 130),
+    ]);
+    final changed = setEffectType(ref, 4, 426);
+    await tester.pump(const Duration(milliseconds: 310));
+    await changed;
+    expect(service.sent.last, cfw115EffectFrames[4]![426]);
+    expect(await savePreset(ref, 2, 'Test'), isFalse);
+    final sent = service.sent.length;
+    container.read(detectedCfwVersionProvider.notifier).state = '1.1.4';
+    container.read(confirmedCfwVersionProvider.notifier).state = '1.1.5';
+    await setPresetVolume(ref, 55);
+    expect(service.sent, hasLength(sent));
+  });
 
   testWidgets('CFW asset writes are rejected before any transport packet', (
     tester,

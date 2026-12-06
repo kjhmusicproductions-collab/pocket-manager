@@ -10,7 +10,6 @@ import '../state/product_info.dart';
 
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
-import 'footer_marble_painter.dart';
 import 'sonic_controls.dart';
 import 'sonic_field.dart';
 
@@ -22,88 +21,64 @@ class AppFooter extends HookWidget {
   Widget build(BuildContext context) {
     final info = useFuture(useMemoized(loadProductInfo));
     return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Palette.surface,
-        border: Border(top: BorderSide(color: Palette.border)),
-      ),
+      decoration: const BoxDecoration(color: Palette.background),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           SizedBox(
             height: 40,
             width: double.infinity,
-            child: SonicSurface(
-              key: const Key('activity-glass'),
-              frosted: true,
-              radius: 0,
-              padding: EdgeInsets.zero,
-              child: CustomPaint(
-                key: const Key('activity-marble'),
-                painter: const FooterMarblePainter(),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                  child: Row(
-                    children: [
-                      if (status != null)
-                        SonicIconButton(
-                          icon: Icons.info_outline,
-                          label: 'View full operation details',
-                          targetSize: 32,
-                          padding: const EdgeInsets.all(5),
-                          size: 14,
-                          color: Palette.textMuted,
-                          onPressed: () => showSonicDialog<void>(
-                            context: context,
-                            builder: (_) => _OperationDetails(status!),
-                          ),
-                        ),
-                      Expanded(
-                        child: Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            status ?? 'Connect a device to start',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppText.uiHint,
-                          ),
+            child: ColoredBox(
+              key: const Key('activity-overlay'),
+              color: MediaQuery.highContrastOf(context)
+                  ? Palette.surface
+                  : Palette.surfaceMuted.withValues(alpha: 0.42),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: Row(
+                  children: [
+                    if (status != null)
+                      SonicIconButton(
+                        icon: Icons.info_outline,
+                        label: 'View full operation details',
+                        targetSize: 32,
+                        padding: const EdgeInsets.all(5),
+                        size: 14,
+                        color: Palette.textMuted,
+                        onPressed: () => showSonicDialog<void>(
+                          context: context,
+                          builder: (_) => _OperationDetails(status!),
                         ),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: ValueListenableBuilder<String?>(
-                          valueListenable: tips,
-                          builder: (_, tip, _) => tip == null
-                              ? const SizedBox.shrink()
-                              : Align(
-                                  alignment: Alignment.centerRight,
-                                  child: DecoratedBox(
-                                    decoration: BoxDecoration(
-                                      color: const Color(0x10FFFFFF),
-                                      borderRadius: BorderRadius.circular(6),
-                                    ),
-                                    child: Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        9,
-                                        4,
-                                        9,
-                                        4,
-                                      ),
-                                      child: Text(
-                                        tip,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.right,
-                                        style: AppText.uiHint.copyWith(
-                                          color: Palette.textPrimary,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
+                    Expanded(
+                      child: Semantics(
+                        liveRegion: true,
+                        child: Text(
+                          status ?? 'Connect a device to start',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppText.uiHint,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: ValueListenableBuilder<String?>(
+                        valueListenable: tips,
+                        builder: (_, tip, _) => tip == null
+                            ? const SizedBox.shrink()
+                            : Text(
+                                tip,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                textAlign: TextAlign.right,
+                                style: AppText.uiHint.copyWith(
+                                  color: Palette.textPrimary,
                                 ),
-                        ),
+                              ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),

@@ -76,7 +76,10 @@ void main() {
       size: size,
       firmware: FirmwareProfile.pocketMasterCfw,
     );
-    final confirmation = find.widgetWithText(SonicButton, 'Confirm CFW 1.1.5');
+    final confirmation = find.widgetWithText(
+      SonicButton,
+      'Confirm installed version',
+    );
     await tester.ensureVisible(confirmation);
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);

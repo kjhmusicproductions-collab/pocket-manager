@@ -6,13 +6,20 @@ Device reported by the user on 2026-12-04: Pocket Master standard CFW 1.1.5 (upg
 | --- | --- | --- |
 | Preset selection, connected Setlist redirect and live bypass | Uses only the existing selection and single-module on/off commands; the user's prior Loop/Bypass failure still needs a new 1.1.5 check | Software Verified; physical CFW test required |
 | Live effect and parameter edits | CFW 1.1.5 only. Shared effect controls, extra model selection, preset volume, BPM and amp mode use the CFW editor's wire commands. Knobs need decoded values. | Software Verified; physical CFW test required |
-| Complete preset Save, Rename, Reorder, Restore | Paused on CFW because the stock decoder omits scenes, extra models and settings | CFW protocol research required |
+| Save current User slot | CFW native save commits its own edit buffer, with a local backup and separate flash and Scene readback | Software Verified; power-cycle test required |
+| Save As, Reorder, Restore in Pocket Manager | Paused on CFW while the full slot workflows are being validated | CFW protocol research required |
 | 10 IR + 10 Clone media slots | Preset Manager reads both ten-slot banks and supports WAV, NAM, CLO upload and hardware rename. Local originals can be imported or exported separately | Software verified against simulated SysEx; physical CFW 1.1.5 test required |
 | TONE3000 | Opens its site for manual discovery/download. Choose the downloaded file in Pocket Manager to upload it to a pedal slot | Manual discovery; physical upload verification pending |
 | iPhone/iPad BLE | Device picker explains the CFW manual's Bluefy route. Feature detection still decides whether the browser exposes Bluetooth. | Requires physical iOS/iPadOS test |
 | Smart Gain | Compares processed USB audio with one reference or a typed LUFS target, suggests a calibrated Preset Volume, and verifies a user-approved live change by readback | Software verified; physical recording and CFW write pending |
 | Performance controls | CFW Stock MIDI map opt-in per connection. Settings and the preset picker send Preset/Stomp/Scene mode commands; the picker also sends Base, Scene 1, Scene 2, FS1 and FS2 | Commands are sent without confirmed mode/scene readback. Physical testing pending. |
 | Standalone Setlist loop / Smart Gain | No CFW command or setting found that installs either behavior into the pedal | Hardware/Firmware support unverified; app cannot provide standalone behavior |
+
+## Saving CFW 1.1.5
+
+Save is limited to the current User slot. The app reads the original flash record and Scene data, selects Base, and creates a one-slot CFW recovery file before issuing the native Save. It checks the name, binary Base settings and Stomp assignments from flash. Reloading the same slot confirms both Scenes including on/off overrides. Changed effect models with Scene parameters are blocked because CFW can remove stale Scene values. Factory slots and cross-slot writes remain outside this workflow.
+
+The last three CFW recovery files are available in **Preset Manager → Recovery** for download. The recovery file carries the original preset record and Scene section. It can be opened in the CFW editor; real restore and power-cycle checks are pending. Native wire commands were checked against the [CFW editor](https://pocketmaster-cfw.guitar-training-generator.com/app/) and the [CFW manual](https://pocketmaster-cfw.guitar-training-generator.com/manual/).
 
 ## Safe path for CFW media
 

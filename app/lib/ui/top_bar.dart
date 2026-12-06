@@ -109,18 +109,24 @@ class TopBar extends HookConsumerWidget {
     final names = ref.watch(presetNamesProvider);
     final isModified = ref.watch(presetModifiedProvider);
 
+    final firmware = ref.watch(firmwareProfileProvider);
+    final cfwSave = ref.watch(cfw115SessionProvider) && current?.bank == .user;
+    final canSave = canWriteCompletePreset(firmware) || cfwSave;
     final save = SonicIconButton(
       icon: Icons.save,
-      label: 'Save current preset · Option-click for Save As',
+      label: firmware == FirmwareProfile.pocketMasterCfw
+          ? 'Save current User preset and Scenes'
+          : 'Save current preset · Option-click for Save As',
       size: isCompact ? 22 : 16,
       targetSize: isCompact ? 44 : 32,
       padding: isCompact ? metrics.topBarIconPadding : const EdgeInsets.all(4),
-      onPressed: !isConnected || isLoading || current == null
+      onPressed: !canSave || !isConnected || isLoading || current == null
           ? null
           : () async {
               final name =
                   ref.read(presetDraftNameProvider) ?? names[current] ?? '';
-              if (current.bank != .user ||
+              if (cfwSave ||
+                  current.bank != .user ||
                   !isModified ||
                   name.isEmpty ||
                   HardwareKeyboard.instance.isAltPressed) {

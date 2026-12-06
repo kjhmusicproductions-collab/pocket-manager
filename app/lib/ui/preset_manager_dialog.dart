@@ -57,6 +57,7 @@ class PresetManagerDialog extends HookConsumerWidget {
     final blocked = busy.value || hardwareLoading;
     final firmware = ref.watch(firmwareProfileProvider);
     final stockWrites = canWriteCompletePreset(firmware);
+    final cfwSave = ref.watch(cfw115SessionProvider);
     final dirty = ref.watch(presetModifiedProvider);
     final current = ref.watch(currentPresetProvider);
     Map<String, dynamic>? stored;
@@ -116,7 +117,9 @@ class PresetManagerDialog extends HookConsumerWidget {
         if (!stockWrites) ...[
           const SizedBox(height: 8),
           Text(
-            '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot export CFW scenes or audio stored on the pedal.',
+            cfwSave
+                ? 'Use Save on the current CFW User preset. Full backup and restore use the CFW editor.'
+                : '${completePresetWriteBlockReason(firmware)} Complete CFW backup is available in its own editor; this app cannot export CFW scenes or audio stored on the pedal.',
             style: AppText.uiHint.copyWith(color: Palette.info),
           ),
         ],
@@ -350,6 +353,7 @@ class PresetManagerDialog extends HookConsumerWidget {
     if (tab.value == 'Recovery') {
       final recovery = (stored?['recovery'] as List?) ?? const [];
       final drafts = (stored?['pendingDrafts'] as Map?) ?? const {};
+      final cfwRecovery = (stored?['cfwRecovery'] as List?) ?? const [];
       sections.addAll([
         const Text(
           'Recovery · last three automatic overwrite backups',
@@ -368,6 +372,23 @@ class PresetManagerDialog extends HookConsumerWidget {
             pendingBundle.value = backup.bundle;
           }
         }),
+        if (cfwRecovery.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          const Text('CFW Save backups', style: AppText.uiLabel),
+          const Text(
+            'Download the original slot and Scenes. Open the file with the CFW editor to recover that slot.',
+            style: AppText.uiHint,
+          ),
+          for (final entry in cfwRecovery)
+            button(
+              'Export ${entry['backup']['presets'][0]['label']} · ${entry['id']}',
+              () => saveBytesFile(
+                fileName: 'PocketManager_CFW_${entry['id']}.smbackup.json',
+                bytes: utf8.encode(jsonEncode(entry['backup'])),
+                extensions: const ['json'],
+              ),
+            ),
+        ],
         if (drafts.isNotEmpty) ...[
           const SizedBox(height: 12),
           const Text(

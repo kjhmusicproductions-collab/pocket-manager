@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../device/cfw_preset_session.dart';
 import '../device/cfw_version_marker.dart';
 import '../device/device_service.dart';
 import '../device/firmware_profile.dart';
@@ -27,6 +28,7 @@ import 'data_providers.dart';
 import 'device_providers.dart';
 import 'edit_providers.dart'; // selectedModuleProvider (reset by setAmpMode)
 import 'names_providers.dart';
+import 'preset_storage.dart';
 import 'preset_workflows.dart';
 
 /// The last preset successfully loaded onto the device.
@@ -593,7 +595,8 @@ Future<void> setParameter(
 /// against loads/edits (the wire ACK carries no correlation id).
 Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
   final firmware = ref.read(firmwareProfileProvider);
-  if (!canWriteCompletePreset(firmware)) {
+  final cfw = ref.read(cfw115SessionProvider);
+  if (!cfw && !canWriteCompletePreset(firmware)) {
     ref.read(presetLoadStatusProvider.notifier).state =
         completePresetWriteBlockReason(firmware);
     return false;
@@ -612,16 +615,38 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
     status.state = 'Use 1–10 supported characters for the device name';
     return false;
   }
-  ref.read(presetLoadingProvider.notifier).state = true;
+  final target = PresetRef(.user, slot);
+  if (cfw && ref.read(currentPresetProvider) != target) {
+    status.state = 'CFW Save is available for the current User slot.';
+    return false;
+  }
+  final busy = ref.read(presetLoadingProvider.notifier)..state = true;
   try {
-    final session = PresetSession(
-      ref.read(deviceServiceProvider),
-      data,
-      ref.read(effectiveDeviceModelProvider),
-    );
-    final expected = await session.capture(normalized);
-    status.state = 'Saving and verifying P${slot.toString().padLeft(2, '0')}…';
-    await writePresetTargets(ref, session, {slot: expected});
+    if (cfw) {
+      final session = CfwPresetSession(
+        ref.read(deviceServiceProvider),
+        data.commands,
+        codec,
+      );
+      final storage = await ref.read(presetStorageProvider.future);
+      if (!ref.context.mounted) return false;
+      await session.saveInPlace(
+        slot,
+        normalized,
+        persistBackup: storage.journalCfw,
+        onProgress: (message) => status.state = message,
+      );
+    } else {
+      final session = PresetSession(
+        ref.read(deviceServiceProvider),
+        data,
+        ref.read(effectiveDeviceModelProvider),
+      );
+      final expected = await session.capture(normalized);
+      status.state = 'Saving and verifying ${target.label}…';
+      await writePresetTargets(ref, session, {slot: expected});
+    }
+    if (!ref.context.mounted) return false;
     final saved = PresetRef(.user, slot);
     ref.read(currentPresetProvider.notifier).state = saved;
     ref.read(presetNamesProvider.notifier).state = {
@@ -633,17 +658,20 @@ Future<bool> savePreset(WidgetRef ref, int slot, String name) async {
     ref.read(presetTabProvider.notifier).state = .user;
     ref.read(presetOriginalValuesProvider.notifier).state = null;
     await refreshDecodedState(ref);
-    status.state = 'Verified "$normalized" in ${saved.label}';
+    status.state = cfw
+        ? 'Verified "$normalized" in ${saved.label} with its Scenes'
+        : 'Verified "$normalized" in ${saved.label}';
     return true;
   } catch (e) {
+    if (!ref.context.mounted) return false;
     ref.read(presetModifiedProvider.notifier).state = true;
     // Selection may have succeeded even if later readback failed: don't leave
     // an earlier slot highlighted as if the session were still synchronized.
-    ref.read(currentPresetProvider.notifier).state = null;
+    if (!cfw) ref.read(currentPresetProvider.notifier).state = null;
     status.state = 'Save could not be verified: $e';
     return false;
   } finally {
-    ref.read(presetLoadingProvider.notifier).state = false;
+    busy.state = false;
   }
 }
 
