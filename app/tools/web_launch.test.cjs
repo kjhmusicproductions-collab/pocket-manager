@@ -187,7 +187,7 @@ test('build fingerprints executable inputs and all install icons without changin
   assert.notEqual(a.index.match(/launch-revision" content="(\w+)"/)[1],
     b.index.match(/launch-revision" content="(\w+)"/)[1]);
   assert.notEqual(a.bootstrap, b.bootstrap);
-  assert.match(b.index, /href="manifest.json"/);
+  assert.match(b.index, /href="manifest\.json\?v=[a-f0-9]{16}"/);
   assert.equal(b.manifest.start_url, manifestSource.start_url);
   assert.equal(b.manifest.scope, manifestSource.scope);
   assert.equal(b.manifest.id, '/pocket-manager/');

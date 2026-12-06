@@ -2,8 +2,8 @@ const { createHash } = require('node:crypto');
 const { copyFileSync, readFileSync, writeFileSync } = require('node:fs');
 const { extname, join } = require('node:path');
 
-// GitHub Pages has a fixed CDN cache policy. Keep the manifest's URL and
-// app identity stable, but give updated code and artwork fresh cache keys.
+// GitHub Pages has a fixed CDN cache policy. Keep the app identity stable
+// while giving changed code, manifest data and artwork fresh cache keys.
 function prepareWebLaunch(directory) {
   const read = (name) => readFileSync(join(directory, name));
   const write = (name, data) => writeFileSync(join(directory, name), data);
@@ -36,6 +36,7 @@ function prepareWebLaunch(directory) {
   write('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 
   const index = sourceIndex
+    .replace('href="manifest.json"', `href="${versioned('manifest.json')}"`)
     .replace('src="app-launch.js"', `src="${versioned('app-launch.js')}"`)
     .replace('data-bootstrap="flutter_bootstrap.js"', `data-bootstrap="${versioned(flutterBootstrap)}"`)
     .replace('href="favicon.png"', `href="${iconPath('favicon.png')}"`)
