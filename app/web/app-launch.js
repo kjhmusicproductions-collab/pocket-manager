@@ -11,6 +11,7 @@
     !/Chrome\/|Chromium\/|CriOS\/|FxiOS\/|Edg|OPR\/|SamsungBrowser\//.test(ua);
   let prompt;
   let installed = false;
+  let installing = false;
 
   window.addEventListener('beforeinstallprompt', (event) => {
     if (chrome && !appleMobile) {
@@ -43,16 +44,26 @@
       }
     },
     async install() {
-      if (!prompt) return 'unavailable';
-      const event = prompt;
-      prompt = undefined;
+      if (installing) return 'pending';
+      installing = true;
       try {
+        // Chrome's Web Install API must run within the original button click.
+        if (typeof navigator.install === 'function') {
+          await navigator.install();
+          installed = true;
+          return 'accepted';
+        }
+        if (!prompt) return 'unavailable';
+        const event = prompt;
+        prompt = undefined;
         await event.prompt();
         const { outcome } = await event.userChoice;
-        installed = outcome === 'accepted';
+        if (outcome === 'accepted') installed = true;
         return outcome;
-      } catch {
-        return 'unavailable';
+      } catch (error) {
+        return error?.name === 'AbortError' ? 'dismissed' : 'unavailable';
+      } finally {
+        installing = false;
       }
     },
   };

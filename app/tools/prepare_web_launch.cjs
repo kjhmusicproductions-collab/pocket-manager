@@ -22,11 +22,20 @@ function prepareWebLaunch(directory) {
   if (!entrypoint.test(generated)) throw new Error('Missing Flutter JS entry point');
   write(flutterBootstrap, generated.replace(entrypoint, `"mainJsPath":"${versioned('main.dart.js')}"`));
 
+  const sourceIndex = read('index.html').toString();
   const manifest = JSON.parse(read('manifest.json'));
+  if (manifest.id == null) {
+    // Web Install needs an explicit ID. Match Chrome's previously inferred ID
+    // (start_url) so existing installations keep the same identity.
+    const base = sourceIndex.match(/<base href="([^"]+)">/)?.[1];
+    if (!base?.startsWith('/')) throw new Error('Missing Flutter web base path');
+    const startUrl = new URL(manifest.start_url, new URL(base, 'https://build.invalid'));
+    manifest.id = startUrl.pathname + startUrl.search;
+  }
   manifest.icons.forEach((icon) => { icon.src = iconPath(icon.src); });
   write('manifest.json', JSON.stringify(manifest, null, 2) + '\n');
 
-  const index = read('index.html').toString()
+  const index = sourceIndex
     .replace('src="app-launch.js"', `src="${versioned('app-launch.js')}"`)
     .replace('data-bootstrap="flutter_bootstrap.js"', `data-bootstrap="${versioned(flutterBootstrap)}"`)
     .replace('href="favicon.png"', `href="${iconPath('favicon.png')}"`)

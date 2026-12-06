@@ -15,6 +15,7 @@ const macChrome = 'Mozilla/5.0 (Macintosh) Chrome/154.0 Safari/537.36';
 async function launch({
   userAgent = macChrome, maxTouchPoints = 0, standalone = false,
   current = '', latest = '', query = '', offline = false,
+  nativeInstall,
 } = {}) {
   const calls = { scripts: [], fetch: [], navigations: [], history: [] };
   const events = new Map();
@@ -46,7 +47,7 @@ async function launch({
     return { ok: true, text: async () => '' };
   };
   vm.runInNewContext(launchScript, {
-    window, document, navigator: { userAgent, maxTouchPoints }, fetch,
+    window, document, navigator: { userAgent, maxTouchPoints, install: nativeInstall }, fetch,
     Date, URL, DOMParser, AbortController, setTimeout, clearTimeout,
   });
   await new Promise(setImmediate);
@@ -118,12 +119,60 @@ test('Chrome install is opt-in, handles cancel or unavailable, and hides when in
   assert.equal(ios.app.action(), 'iosInstall');
 });
 
+test('Chrome uses Web Install on the first click without a legacy event', async () => {
+  let complete;
+  let requests = 0;
+  const { app } = await launch({
+    nativeInstall: () => {
+      requests++;
+      return new Promise((resolve) => { complete = resolve; });
+    },
+  });
+  assert.equal(requests, 0);
+  const installation = app.install();
+  assert.equal(requests, 1);
+  assert.equal(await app.install(), 'pending');
+  complete();
+  assert.equal(await installation, 'accepted');
+  assert.equal(app.action(), '');
+});
+
+test('native cancel keeps installation available without opening another prompt', async () => {
+  let requests = 0;
+  let legacyRequests = 0;
+  const { app, events } = await launch({
+    nativeInstall: async () => {
+      requests++;
+      if (requests === 1) throw { name: 'AbortError' };
+    },
+  });
+  events.get('beforeinstallprompt')({
+    preventDefault() {},
+    prompt() { legacyRequests++; },
+  });
+  assert.equal(await app.install(), 'dismissed');
+  assert.equal(app.action(), 'install');
+  assert.equal(legacyRequests, 0);
+  assert.equal(await app.install(), 'accepted');
+});
+
+test('a native setup error falls back to installation options and permits retry', async () => {
+  const { app } = await launch({
+    nativeInstall: async () => { throw { name: 'DataError' }; },
+  });
+  assert.equal(await app.install(), 'unavailable');
+  assert.equal(app.action(), 'install');
+  assert.equal(await app.install(), 'unavailable');
+});
+
 test('build fingerprints executable inputs and all install icons without changing the app identity', (t) => {
   const directory = mkdtempSync(join(tmpdir(), 'pm-launch-test-'));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const manifestSource = JSON.parse(readFileSync(join(web, 'manifest.json')));
-  const build = (code) => {
+  const build = (code, base = '/pocket-manager/') => {
     cpSync(web, directory, { recursive: true, filter: (path) => !path.includes('dsp_level_worker') });
+    const index = readFileSync(join(web, 'index.html'), 'utf8');
+    writeFileSync(join(directory, 'index.html'), index.replace('$FLUTTER_BASE_HREF', base));
     writeFileSync(join(directory, 'main.dart.js'), code);
     writeFileSync(join(directory, 'flutter_bootstrap.js'), '{"mainJsPath":"main.dart.js"}');
     prepareWebLaunch(directory);
@@ -141,6 +190,9 @@ test('build fingerprints executable inputs and all install icons without changin
   assert.match(b.index, /href="manifest.json"/);
   assert.equal(b.manifest.start_url, manifestSource.start_url);
   assert.equal(b.manifest.scope, manifestSource.scope);
+  assert.equal(b.manifest.id, '/pocket-manager/');
+  assert.equal(build('preview code', '/pocket-manager-preview/').manifest.id, '/pocket-manager-preview/');
+  assert.equal(build('root code', '/').manifest.id, '/');
   for (const [i, icon] of b.manifest.icons.entries()) {
     const original = manifestSource.icons[i].src;
     assert.notEqual(icon.src, original);

@@ -40,7 +40,7 @@ bash tools/build_web.sh --release --base-href /pocket-manager/
 
 The build script includes the existing DSP worker; a bare Flutter web build omits that worker. GitHub Pages uses `.github/workflows/pages.yml`, branch `main`. `/build-info.json` records the deployed source SHA and preview status. Original native packaging remains historical upstream configuration and is not a released Pocket Manager installer.
 
-Each new web or installed-app launch checks the published shell before the editor starts. An open editing session can be left running while a release is published. Safari offers a Chrome handoff with a copy-link fallback. Chrome offers **Install App** with its own confirmation, or menu instructions when the prompt is unavailable. Fresh installs use the current Pocket Manager artwork. Chrome may ask for approval before updating the icon of an existing installation.
+Each new web or installed-app launch checks the published shell before the editor starts. An open editing session can be left running while a release is published. Safari offers a Chrome handoff with a copy-link fallback. Chrome offers **Install App** through the browser’s Web Install API or its legacy install prompt. Installation uses Chrome’s own confirmation. Older browsers may show menu instructions. Fresh installs use the current Pocket Manager artwork. Chrome may ask for approval before updating the icon of an existing installation.
 
 See [P0 acceptance](docs/p0-acceptance.md), [verification](docs/P0_VERIFICATION.md) and [hardware compatibility](docs/HARDWARE_COMPATIBILITY.md). Full local suite: 909 passed, 2 skipped due to the absent upstream local-only NAM fixture. Golden images were reviewed on macOS / Flutter 3.44.2; Linux and Windows pixel parity is unverified.
 

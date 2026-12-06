@@ -36,7 +36,7 @@ class _BrowserLaunchButtonState extends State<BrowserLaunchButton> {
               'If Chrome doesn’t open, copy the link and paste it into Chrome.'
         : appleMobile
         ? 'In Chrome, tap Share → Add to Home Screen.'
-        : 'In Chrome, open the ⋮ menu → Cast, save, and share → Install page as app.';
+        : 'If Chrome can’t start installation here, open ⋮ → Cast, save, and share → Install page as app.';
 
     return Padding(
       padding: EdgeInsets.only(top: widget.inQuickStart ? 0 : 12),
