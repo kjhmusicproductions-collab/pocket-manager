@@ -451,12 +451,6 @@ class _PresetWell extends HookWidget {
                           ),
                           const SizedBox(width: 6),
                           Flexible(flex: 4, child: nameBox),
-                          const SizedBox(width: 3),
-                          const Icon(
-                            Icons.expand_more,
-                            size: 14,
-                            color: Palette.textMuted,
-                          ),
                         ],
                       ),
                     ),

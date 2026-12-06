@@ -147,19 +147,16 @@ void main() {
     },
   );
 
-  testWidgets('preset name and menu chevron share a compact centered control', (
+  testWidgets('clicking the preset name opens its browser below the toolbar', (
     tester,
   ) async {
     await pumpPage(tester, size: const Size(1440, 900));
     final well = find.byKey(const ValueKey('current-preset-well'));
     final title = find.descendant(of: well, matching: find.text('Clean'));
-    final chevron = find.descendant(
-      of: well,
-      matching: find.byIcon(Icons.expand_more),
-    );
+    expect(title.hitTestable(), findsOneWidget);
     expect(
-      tester.getRect(chevron).left - tester.getRect(title).right,
-      lessThan(10),
+      find.descendant(of: well, matching: find.byIcon(Icons.expand_more)),
+      findsNothing,
     );
     await tester.tap(find.bySemanticsLabel(RegExp('Choose preset · P01')));
     await tester.pumpAndSettle();

@@ -8,13 +8,13 @@ class FooterMarblePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (size.isEmpty) return;
-    final pale = Paint()..color = const Color(0x29E8DFD0);
-    final warm = Paint()..color = const Color(0x23D6B17D);
+    final pale = Paint()..color = const Color(0x17E8DFD0);
+    final warm = Paint()..color = const Color(0x13D6B17D);
     final vein = Paint()
-      ..color = const Color(0x17C6B79F)
+      ..color = const Color(0x09C6B79F)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 0.65;
-    for (var i = 0; i < (size.width / 5).ceil(); i++) {
+    for (var i = 0; i < (size.width / 9).ceil(); i++) {
       final x = ((i * 137) % 997) / 997 * size.width;
       final y = ((i * 271 + 43) % 101) / 101 * size.height;
       canvas.drawCircle(
@@ -23,7 +23,7 @@ class FooterMarblePainter extends CustomPainter {
         i % 5 == 0 ? warm : pale,
       );
     }
-    for (var n = 0; n < 3; n++) {
+    for (var n = 0; n < 1; n++) {
       final path = Path()
         ..moveTo(-20, size.height * (n + 1) / 4)
         ..cubicTo(
