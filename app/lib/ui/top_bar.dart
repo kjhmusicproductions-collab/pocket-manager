@@ -56,7 +56,7 @@ class SonicLogo extends StatelessWidget {
         mainAxisSize: .min,
         children: [
           SvgPicture.asset(
-            'assets/images/pocket_manager.svg',
+            'assets/images/pocket_manager_mark.svg',
             width: 26,
             height: 26,
           ),

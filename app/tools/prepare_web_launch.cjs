@@ -39,7 +39,7 @@ function prepareWebLaunch(directory) {
     .replace('href="manifest.json"', `href="${versioned('manifest.json')}"`)
     .replace('src="app-launch.js"', `src="${versioned('app-launch.js')}"`)
     .replace('data-bootstrap="flutter_bootstrap.js"', `data-bootstrap="${versioned(flutterBootstrap)}"`)
-    .replace('href="favicon.png"', `href="${iconPath('favicon.png')}"`)
+    .replace(/href="(favicon(?:-light)?\.png)"/g, (_, icon) => `href="${iconPath(icon)}"`)
     .replace('href="icons/apple-touch-icon.png"', `href="${iconPath('icons/apple-touch-icon.png')}"`);
   const revision = digest(index + '\n' + JSON.stringify(manifest));
   write('index.html', index.replace(

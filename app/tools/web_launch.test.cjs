@@ -200,4 +200,6 @@ test('build fingerprints executable inputs and all install icons without changin
   }
   assert.match(b.index, /apple-touch-icon-\w+\.png/);
   assert.match(b.index, /favicon-\w+\.png/);
+  const lightFavicon = b.index.match(/href="(favicon-light-[a-f0-9]{16}\.png)" media="\(prefers-color-scheme: light\)"/)[1];
+  assert.deepEqual(readFileSync(join(directory, lightFavicon)), readFileSync(join(web, 'favicon-light.png')));
 });
