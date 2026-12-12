@@ -2,6 +2,32 @@
   const bootstrap = document.currentScript.dataset.bootstrap;
   const revisionMeta = 'meta[name="pocket-manager-launch-revision"]';
   const base = new URL(document.baseURI);
+  const retry = 'pm-launch';
+  const currentRevision = document.querySelector(revisionMeta)?.content;
+
+  function freshLaunchUrl() {
+    const url = new URL(window.location.href);
+    url.searchParams.set(retry, Date.now().toString(36));
+    return url;
+  }
+
+  async function checkForUpdate(url = freshLaunchUrl()) {
+    if (!currentRevision) return 'unavailable';
+    const request = new AbortController();
+    const timer = setTimeout(() => request.abort(), 2500);
+    try {
+      const response = await fetch(url, { cache: 'no-store', signal: request.signal });
+      if (!response.ok) return 'unavailable';
+      const html = new DOMParser().parseFromString(await response.text(), 'text/html');
+      const latest = html.querySelector(revisionMeta)?.content;
+      if (!latest) return 'unavailable';
+      return latest === currentRevision ? 'current' : 'available';
+    } catch {
+      return 'unavailable';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
   const ua = navigator.userAgent;
   const appleMobile = /iPhone|iPad|iPod/.test(ua) ||
     (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
@@ -34,6 +60,10 @@
     },
     url() {
       return base.href;
+    },
+    checkForUpdate,
+    reloadForUpdate() {
+      window.location.replace(freshLaunchUrl());
     },
     openChrome() {
       if (base.protocol !== 'https:' && base.protocol !== 'http:') return;
@@ -69,33 +99,16 @@
   };
 
   async function launch() {
-    const currentRevision = document.querySelector(revisionMeta)?.content;
     const page = new URL(window.location.href);
-    const retry = 'pm-launch';
     if (page.searchParams.has(retry)) {
-      // The fresh navigation already happened. Remove the internal marker
-      // before Flutter starts so it cannot become an installed launch URL.
+      // Keep the update marker out of the installed app's launch URL.
       page.searchParams.delete(retry);
       window.history.replaceState(window.history.state, '', page);
     } else if (currentRevision) {
-      const freshPage = new URL(page);
-      freshPage.searchParams.set(retry, Date.now().toString(36));
-      const request = new AbortController();
-      const timer = setTimeout(() => request.abort(), 2000);
-      try {
-        const response = await fetch(freshPage, { cache: 'no-store', signal: request.signal });
-        if (response.ok) {
-          const html = new DOMParser().parseFromString(await response.text(), 'text/html');
-          const latest = html.querySelector(revisionMeta)?.content;
-          if (latest && latest !== currentRevision) {
-            window.location.replace(freshPage);
-            return;
-          }
-        }
-      } catch {
-        // If the version check is unavailable, still try the current shell.
-      } finally {
-        clearTimeout(timer);
+      const freshPage = freshLaunchUrl();
+      if (await checkForUpdate(freshPage) === 'available') {
+        window.location.replace(freshPage);
+        return;
       }
     }
 

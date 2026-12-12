@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../device/device_model.dart';
 import '../device/firmware_profile.dart';
+import '../state/browser_launch.dart';
 import '../state/connection_prefs.dart';
 import '../state/data_providers.dart';
 import '../state/device_providers.dart';
+import '../state/external_links.dart';
 import '../state/preset_providers.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text.dart';
@@ -73,6 +75,10 @@ class GlobalSettingsDialog extends ConsumerWidget {
         crossAxisAlignment: .stretch,
         children: [
           const Text('Settings', style: AppText.dialogTitle),
+          if (browserLaunchUrl.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const _AppSupport(),
+          ],
           const SizedBox(height: 8),
           if (g == null)
             Flexible(
@@ -289,6 +295,96 @@ class GlobalSettingsDialog extends ConsumerWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+class _AppSupport extends ConsumerStatefulWidget {
+  const _AppSupport();
+
+  @override
+  ConsumerState<_AppSupport> createState() => _AppSupportState();
+}
+
+class _AppSupportState extends ConsumerState<_AppSupport> {
+  String? _status;
+
+  Future<void> _check() async {
+    setState(() => _status = 'checking');
+    String result;
+    try {
+      result = await checkForAppUpdate();
+    } catch (_) {
+      result = 'unavailable';
+    }
+    if (mounted) setState(() => _status = result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final connected = ref.watch(connectionStateProvider);
+    final dirty = ref.watch(presetModifiedProvider);
+    final loading = ref.watch(presetLoadingProvider);
+    final canReload = !connected && !dirty && !loading;
+    final message = switch (_status) {
+      'checking' => 'Checking…',
+      'current' => 'You’re up to date.',
+      'available' when dirty =>
+        'Update available. Save or export changes first.',
+      'available' when loading =>
+        'Update available. Wait for the current operation.',
+      'available' when connected =>
+        'Update available. Disconnect the pedal first.',
+      'available' =>
+        'Update available. Local copies and recovery stay on this browser.',
+      'unavailable' => 'Couldn’t check for updates. Try again.',
+      _ => null,
+    };
+
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            SonicButton(
+              label: 'Manual',
+              height: 36,
+              onPressed: () => openExternalPage(
+                Uri.parse(browserLaunchUrl).resolve('manual/').toString(),
+              ),
+            ),
+            SonicButton(
+              label: 'Check for Updates',
+              height: 36,
+              onPressed: _status == 'checking' ? null : _check,
+            ),
+            if (_status == 'available' && canReload)
+              SonicButton(
+                label: 'Reload to update',
+                height: 36,
+                onPressed: () {
+                  if (ref.read(connectionStateProvider) ||
+                      ref.read(presetModifiedProvider) ||
+                      ref.read(presetLoadingProvider)) {
+                    return;
+                  }
+                  reloadForAppUpdate();
+                },
+              ),
+          ],
+        ),
+        if (message != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(
+              liveRegion: true,
+              child: Text(message, style: AppText.uiHint),
+            ),
+          ),
+      ],
     );
   }
 }

@@ -19,6 +19,7 @@ async function launch({
 } = {}) {
   const calls = { scripts: [], fetch: [], navigations: [], history: [] };
   const events = new Map();
+  let server = { latest, offline };
   const location = {
     href: `${base}${query}`,
     replace: (url) => calls.navigations.push(url.href),
@@ -38,12 +39,12 @@ async function launch({
   };
   class DOMParser {
     parseFromString() {
-      return { querySelector: () => ({ content: latest }) };
+      return { querySelector: () => ({ content: server.latest }) };
     }
   }
   const fetch = async (url, { cache }) => {
     calls.fetch.push({ url: url.href, cache });
-    if (offline) throw new Error('offline');
+    if (server.offline) throw new Error('offline');
     return { ok: true, text: async () => '' };
   };
   vm.runInNewContext(launchScript, {
@@ -51,7 +52,8 @@ async function launch({
     Date, URL, DOMParser, AbortController, setTimeout, clearTimeout,
   });
   await new Promise(setImmediate);
-  return { calls, events, location, app: window.pocketManagerLaunch };
+  return { calls, events, location, app: window.pocketManagerLaunch,
+    setServer: (state) => { server = state; } };
 }
 
 test('updated shell replaces a stale initial URL before Flutter starts', async () => {
@@ -78,6 +80,26 @@ test('matching, offline, dev and retried launches each start Flutter once', asyn
       assert.deepEqual(calls.fetch, []);
     }
   }
+});
+
+test('Settings retries errors and reports updates without leaving an open editor', async () => {
+  const { app, calls, setServer } = await launch({
+    current: 'loaded', latest: 'loaded', query: '?keep=1#editor',
+  });
+  assert.equal(await app.checkForUpdate(), 'current');
+  setServer({ offline: true });
+  assert.equal(await app.checkForUpdate(), 'unavailable');
+  setServer({ latest: '' });
+  assert.equal(await app.checkForUpdate(), 'unavailable');
+  setServer({ latest: 'published' });
+  assert.equal(await app.checkForUpdate(), 'available');
+  assert.deepEqual(calls.navigations, []);
+  assert.equal(calls.scripts.length, 1);
+  app.reloadForUpdate();
+  const next = new URL(calls.navigations[0]);
+  assert(next.searchParams.has('pm-launch'));
+  assert.equal(next.searchParams.get('keep'), '1');
+  assert.equal(next.hash, '#editor');
 });
 
 test('Safari chooses the Chrome handoff for macOS and desktop-style iPad', async () => {

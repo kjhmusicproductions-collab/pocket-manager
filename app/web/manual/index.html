@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Connect a pedal, organize presets and keep backups with Pocket Manager.">
+  <title>Pocket Manager User Manual</title>
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<main>
+  <article>
+    <header>
+      <div class="wordmark"><img src="../favicon.png" alt=""> KJH Productions</div>
+      <h1>Pocket Manager</h1>
+      <p class="edition">User manual · V1.0.0 build 13 · English</p>
+      <p>Connect your pedal, organize presets and keep copies of your sounds. Pocket Manager is a free web app.</p>
+      <nav aria-label="On this page">
+        <a href="https://kjhmusicproductions-collab.github.io/pocket-manager/">Open Pocket Manager</a>
+        <a href="#presets">Presets</a>
+        <a href="#backup">Backup and recovery</a>
+        <a href="#updates">Installation and updates</a>
+        <a href="Pocket-Manager-User-Manual-EN.pdf" download>Download PDF</a>
+      </nav>
+    </header>
+    <div class="spread">
+      <figure><img src="editor-dark.png" alt="Dark editor with the gear and Connect at upper right."><figcaption>Editor after Quick start · public build 13</figcaption></figure>
+      <figure><img src="first-launch.png" alt="The Quick start panel with Got it and Choose a device."><figcaption>First launch · macOS Chrome · public build 13</figcaption></figure>
+    </div>
+    <h2>Connect your pedal</h2>
+    <ol>
+      <li>Open the editor in Chrome on a Mac or Windows computer. Power on the pedal.</li>
+      <li>Choose <strong>Connect</strong> at the top right. Select your USB or Bluetooth device and allow the browser’s device permission if asked.</li>
+      <li>Wait for the device name and connection indicator. Use the gear to open <strong>Settings</strong> and confirm the device model and firmware profile before editing.</li>
+    </ol>
+    <p class="note">If the device is missing, check the cable or Bluetooth, close other pedal editors and retry. Use desktop Chrome if your phone or tablet cannot connect.</p>
+    <section class="chapter" id="presets">
+      <h2>Find, edit and save presets</h2>
+      <ol>
+        <li>Open the preset list and choose <strong>Factory</strong> or <strong>User</strong>. With a pedal connected, select a row or click the current preset name in the top bar to pick another sound.</li>
+        <li>Select a signal-chain block to view its controls. Use the switch to change bypass. Click the value to type a number. Alt/Option-click restores the loaded preset value.</li>
+        <li>Use the pencil to rename a User preset. Use <strong>Save</strong> to review its destination, and wait for verification before unplugging. Choose a different User destination to preserve the original.</li>
+        <li>Drag the right-hand grip to move a User preset. Check the insertion line and review the affected slots before confirming.</li>
+      </ol>
+      <figure><img src="manager.png" alt="Preset Manager with Import, Export, Backup, and IR and Clone tools."><figcaption>Preset Manager · public build 13.</figcaption></figure>
+      <h3>Setlist Range and Smart Gain</h3>
+      <p>With the pedal connected, choose <strong>Edit or reset Setlist Range</strong> in the toolbar. Enter a range such as <code>1-10</code> or an order such as <code>1,3,7</code>. Choose <strong>Loop navigation</strong> or <strong>Hide unused slots</strong>, then <strong>Apply</strong>. Loop needs an active pedal connection. Hide filters the editor list.</p>
+      <p>In <strong>Smart Gain · Measure</strong>, choose a processed audio input and play comparable passages for each measurement. Review any suggested Preset Volume change, listen and save when satisfied.</p>
+    </section>
+    <section class="chapter" id="backup">
+      <h2>Export, back up and recover</h2>
+      <ol>
+        <li>Open <strong>Preset Manager → Local preset copies</strong>. Use <strong>Batch import JSON</strong> to add complete presets or <strong>Keep current copy</strong> with a loaded pedal preset.</li>
+        <li>Choose <strong>Export local copies</strong> to save a JSON file you can import later, including when switching computers or Chrome profiles.</li>
+      </ol>
+      <figure><img src="local-copies.png" alt="The Local preset copies section with the batch import and export actions and a sample preset."><figcaption>A sample imported on Chrome · public build 13.</figcaption></figure>
+      <h3>Pedal backup and recovery</h3>
+      <p>Use <strong>Export</strong> for a preset or the active setlist, or <strong>Backup</strong> for the User bank. With supported Stock firmware, attach your original IR and Clone files when building the archive. Use the CFW editor for a complete CFW backup, including scenes and its extended asset slots.</p>
+      <p>After an interrupted write, use <strong>Recovery / Restore</strong>. Choose a recovery point or <strong>Open backup JSON</strong>. Export a copy, review the slot list and restore with a supported device connected. Keep original audio files available for the matching slots.</p>
+      <p class="note">Local copies and recovery points belong to this Chrome profile and site. Clearing site data removes them. Keep exported files separately.</p>
+    </section>
+    <section class="chapter" id="updates">
+      <h2>Install and check for updates</h2>
+      <ol>
+        <li>On desktop Chrome, open <strong>Settings → Install App</strong> and confirm in Chrome. If the prompt is unavailable, use Chrome’s <strong>Cast, save, and share → Install page as app</strong> menu where offered.</li>
+        <li>On public build 13, save or export your edits, disconnect the pedal, and close and reopen the app to pick up updates. Use the same Chrome profile for your local copies.</li>
+        <li>On the build 14 candidate, open <strong>Settings → Manual</strong> for this guide. Select <strong>Check for Updates</strong>. If an update is available, save or export your edits, disconnect and select <strong>Reload to update</strong>.</li>
+      </ol>
+      <div class="spread settings-spread">
+        <figure><img src="settings.png" alt="Public build Settings with Install App above the device selectors."><figcaption>Public build 13 in a browser tab.</figcaption></figure>
+        <figure><img src="settings-candidate.png" alt="Candidate Settings with Manual and Check for Updates next to each other."><figcaption>Build 14 candidate in the installed app.</figcaption></figure>
+      </div>
+      <p>If the update check fails, verify your connection and try again. After reopening, use <strong>Preset Manager → Local preset copies</strong> to find your collection.</p>
+      <p class="note">Physical verification remains open for pedal writes and power-cycle persistence, device recovery, and Bluetooth on phones and tablets.</p>
+    </section>
+  </article>
+  <footer>© 2026 KJH Productions · <a href="https://kjhmusicproductions-collab.github.io/pocket-manager/">Open Pocket Manager</a> · Based on <a href="https://github.com/Skyggedans/SonicMaster">SonicMaster</a>.</footer>
+</main>
+</body>
+</html>
