@@ -173,19 +173,21 @@ class TopBar extends HookConsumerWidget {
     final toolbarKey = useMemoized(GlobalKey.new);
     final connectionKey = useMemoized(GlobalKey.new);
     final chromeKey = useMemoized(GlobalKey.new);
-    final settings = SonicIconButton(
-      icon: Icons.settings_outlined,
-      label: 'Settings and open source credits',
-      padding: metrics.topBarIconPadding,
-      onPressed: isLoading
-          ? null
-          : () {
-              if (isConnected) refreshGlobalSettings(ref);
-              showSonicDialog<void>(
-                context: context,
-                builder: (_) => const GlobalSettingsDialog(),
-              );
-            },
+    final settings = SettingsButtonShortcuts(
+      child: SonicIconButton(
+        icon: Icons.settings_outlined,
+        label: 'Settings and open source credits',
+        padding: metrics.topBarIconPadding,
+        onPressed: isLoading
+            ? null
+            : () {
+                if (isConnected) refreshGlobalSettings(ref);
+                showSonicDialog<void>(
+                  context: context,
+                  builder: (_) => const GlobalSettingsDialog(),
+                );
+              },
+      ),
     );
     return TopBarDragArea(
       child: SizedBox(

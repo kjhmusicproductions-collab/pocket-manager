@@ -271,21 +271,6 @@ class SonicRecess extends StatelessWidget {
   }
 }
 
-Map<Type, Action<Intent>> _buttonActions(VoidCallback? onPressed) {
-  Object? activate(Intent _) {
-    onPressed?.call();
-    return null;
-  }
-
-  return {
-    ActivateIntent: CallbackAction<ActivateIntent>(onInvoke: activate),
-    // Flutter web dispatches Enter as a button-specific intent.
-    ButtonActivateIntent: CallbackAction<ButtonActivateIntent>(
-      onInvoke: activate,
-    ),
-  };
-}
-
 /// The kit's PUSH button: a raised (convex) plate that presses into a recessed
 /// (concave) well with an orange label while held — the same relief vocabulary
 /// as the toggle knob (raised) and body (recessed). [accent] keeps the label
@@ -321,7 +306,14 @@ class SonicButton extends HookWidget {
         enabled: enabled,
         onShowHoverHighlight: (v) => hovered.value = v,
         onShowFocusHighlight: (v) => focused.value = v,
-        actions: _buttonActions(onPressed),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPressed?.call();
+              return null;
+            },
+          ),
+        },
         mouseCursor: enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,
@@ -1326,7 +1318,14 @@ class SonicIconButton extends HookWidget {
         enabled: enabled,
         onShowHoverHighlight: (v) => hover.value = v,
         onShowFocusHighlight: (v) => focus.value = v,
-        actions: _buttonActions(onPressed),
+        actions: {
+          ActivateIntent: CallbackAction<ActivateIntent>(
+            onInvoke: (_) {
+              onPressed?.call();
+              return null;
+            },
+          ),
+        },
         mouseCursor: enabled
             ? SystemMouseCursors.click
             : SystemMouseCursors.basic,

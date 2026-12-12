@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -77,7 +78,7 @@ class GlobalSettingsDialog extends ConsumerWidget {
           const Text('Settings', style: AppText.dialogTitle),
           if (browserLaunchUrl.isNotEmpty) ...[
             const SizedBox(height: 12),
-            const _AppSupport(),
+            const SettingsButtonShortcuts(child: _AppSupport()),
           ],
           const SizedBox(height: 8),
           if (g == null)
@@ -297,6 +298,22 @@ class GlobalSettingsDialog extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Allow Enter on the Settings entry and its support controls only.
+class SettingsButtonShortcuts extends StatelessWidget {
+  const SettingsButtonShortcuts({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Shortcuts(
+    shortcuts: const {
+      SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+      SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+    },
+    child: child,
+  );
 }
 
 class _AppSupport extends ConsumerStatefulWidget {
